@@ -2637,12 +2637,26 @@ background:var(--mayo-card);border:1px solid var(--mayo-line);border-radius:14px
 padding:12px 16px}
 /* まよいの印：朱色の落款風 */
 .mayo-avatar{flex-shrink:0;width:52px;height:52px;border-radius:12px;
-display:flex;align-items:center;justify-content:center;color:#fff;
+display:flex;align-items:center;justify-content:center;color:#fff;overflow:hidden;
 font-family:var(--serif);font-size:1.5rem;font-weight:700;letter-spacing:.02em;
 background:var(--mayo-shu);box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
+.mayo-avatar img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
 .mayo-avatar.small{width:36px;height:36px;font-size:1.05rem;border-radius:9px}
 .mayo-avatar.mini{width:34px;height:34px;font-size:.95rem;border-radius:50%;
 font-family:inherit;font-weight:700;background:#93a5b5;box-shadow:none}
+.mayo-avatar.sender{width:44px;height:44px;font-size:1.05rem;border-radius:50%;
+font-family:inherit;font-weight:700;background:#93a5b5;box-shadow:none}
+.mayo-avatar.profile{width:72px;height:72px;font-size:1.9rem;border-radius:50%;
+font-family:inherit;font-weight:700;background:#93a5b5;box-shadow:none}
+.mayo-avatar.mini.mayoi,.mayo-avatar.sender.mayoi,.mayo-avatar.profile.mayoi{
+background:var(--mayo-shu);font-family:var(--serif);
+box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
+.mayo-avatar.mini.mayoi,.mayo-avatar.sender.mayoi{border-radius:9px}
+.mayo-avatar.profile.mayoi{border-radius:16px}
+/* 発言者のアイコン：押すと基本情報が見られる */
+button.mayo-avatar-btn{border:none;padding:0;cursor:pointer;font-family:inherit}
+button.mayo-avatar-btn:hover{filter:brightness(1.06)}
+button.mayo-avatar-btn:focus-visible{outline:2px solid var(--mayo-ai);outline-offset:2px}
 .mayo-title{line-height:1.35;min-width:0}
 .mayo-title h1{font-family:var(--serif);font-size:1.45rem;font-weight:700;
 letter-spacing:.14em;color:var(--mayo-ink)}
@@ -2730,6 +2744,8 @@ box-shadow:inset 0 0 0 1px var(--mayo-ai)}
 border-radius:12px;padding:12px 16px;cursor:pointer;font-family:inherit;
 color:var(--mayo-ai);font-weight:700;font-size:.95rem;min-height:64px}
 .mayo-room-new:hover{border-color:var(--mayo-ai);background:var(--mayo-ai-soft)}
+.mayo-room-new:disabled{opacity:.55;cursor:not-allowed}
+.mayo-room-new:disabled:hover{border-color:#c9bda3;background:#fff}
 .mayo-room-form{border:1px solid var(--mayo-line);background:#fbf9f4;border-radius:12px;
 padding:16px;margin-bottom:16px;display:grid;gap:10px}
 .mayo-room-form label{font-size:.8rem;font-weight:700;color:var(--mayo-ink)}
@@ -2770,7 +2786,43 @@ font-size:.72rem;text-decoration:underline;cursor:pointer;font-family:inherit;mi
 .mayo-sender-row label{font-size:.8rem;font-weight:700;color:var(--mayo-ink)}
 .mayo-sender-row select{flex:1;min-width:0;max-width:28em}
 .mayo-sender-note{font-size:.78rem;color:var(--mayo-muted)}
+.mayo-icon-note{flex:1 1 100%;line-height:1.7}
+.mayo-icon-change{cursor:pointer}
+.mayo-no-speaker{border:1px dashed #c9bda3;background:#fbf9f4;border-radius:12px;
+padding:16px 18px;margin-top:16px;font-size:.9rem;line-height:1.9}
+.mayo-no-speaker p+p{margin-top:6px}
 .mayo-chat-form textarea{flex:1;min-width:0}
+/* アイコンを押したときの、軽い基本情報 */
+.mayo-profile-overlay{position:fixed;inset:0;z-index:250;display:flex;
+align-items:center;justify-content:center;padding:16px;
+background:rgba(63,58,52,.45)}
+.mayo-profile{position:relative;width:100%;max-width:420px;
+max-height:calc(100dvh - 32px);overflow-y:auto;background:#fff;color:var(--mayo-ink);
+border:1px solid var(--mayo-line);border-radius:16px;padding:24px 24px 20px;
+box-shadow:0 18px 44px rgba(63,58,52,.28)}
+.mayo-profile-close{position:absolute;top:10px;right:10px;width:40px;height:40px;
+border:none;border-radius:50%;background:none;color:var(--mayo-muted);
+font-size:1.35rem;line-height:1;cursor:pointer;font-family:inherit}
+.mayo-profile-close:hover{background:var(--mayo-ai-soft);color:var(--mayo-ink)}
+.mayo-profile-close:focus-visible{outline:2px solid var(--mayo-ai);outline-offset:1px}
+.mayo-profile-head{display:flex;align-items:center;gap:16px;margin-bottom:18px;
+padding-right:36px}
+.mayo-profile-name{min-width:0}
+.mayo-profile-name h3{font-size:1.3rem;font-weight:700;line-height:1.4;
+word-break:break-word}
+.mayo-profile-name p{font-size:.82rem;color:var(--mayo-muted);margin-top:2px}
+.mayo-profile-rows{display:grid;gap:0;border-top:1px solid var(--mayo-line)}
+.mayo-profile-rows .row{display:grid;grid-template-columns:7.5em minmax(0,1fr);
+gap:12px;padding:9px 2px;border-bottom:1px solid var(--mayo-line);
+font-size:.9rem;line-height:1.75}
+.mayo-profile-rows dt{color:var(--mayo-muted);font-weight:700;font-size:.82rem;
+padding-top:2px}
+.mayo-profile-rows dd{word-break:break-word;white-space:pre-wrap}
+.mayo-profile-rows dd.summary{display:-webkit-box;-webkit-box-orient:vertical;
+-webkit-line-clamp:10;overflow:hidden}
+.mayo-profile-note{font-size:.85rem;color:var(--mayo-muted);line-height:1.8;
+margin-top:12px}
+.mayo-profile-ok{display:flex;margin:18px auto 0}
 .mayo-note{font-size:.78rem;color:var(--mayo-muted);line-height:1.8;margin-top:14px;
 display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .mayo-foot{text-align:center;color:var(--mayo-muted);font-size:.8rem;line-height:1.9;margin-top:30px}
@@ -2798,6 +2850,9 @@ color:var(--mayo-ink);margin-bottom:10px;justify-content:center}
 .mayo-room,.mayo-room-new{flex-basis:100%}
 .mayo-msg{max-width:100%}
 .mayo-chat-form .mayo-btn{width:100%}
+.mayo-sender-row .mayo-btn{width:auto}
+.mayo-profile{padding:20px 18px 16px}
+.mayo-profile-rows .row{grid-template-columns:6.2em minmax(0,1fr);gap:10px}
 }
 @media(prefers-reduced-motion:reduce){.mayo-room{transition:none}}
 </style>
@@ -4867,7 +4922,8 @@ let mayoRoomDescDraft = ""; /* 作成中のルーム説明の下書き */
 let mayoRoomDeleting = ""; /* 削除確認中のルームID */
 let loginReturnMayo = false; /* まよちゃんねるからログインへ来た場合、入室後に戻る */
 let mayoiDraft = ""; /* まよいからのお知らせの下書き（運営者のみ） */
-let chatSpeaker = ""; /* まよちゃんねる談話室の発信者。""=本人、"staff:職員ID"／"tsukimono:協力憑物ID" */
+let chatSpeaker = ""; /* まよちゃんねる談話室の発信者。"staff:職員ID"／"tsukimono:協力憑物ID"／"mayoi"（運営者のみ）。登録者としては発言できない */
+let mayoProfileKey = ""; /* まよちゃんねるで基本情報を開いている発言者。"staff:職員ID"／"tsukimono:協力憑物ID"／"mayoi" */
 let chatMessages = {}; /* roomId -> [{from, no, text, time, ts, system, mine, rid}]（共有データと同期） */
 let editingChar = null; /* {kind, id} 編集中の自分の担当 */
 let viewingChar = null; /* {kind, id} 登録票を表示中の登録 */
@@ -5449,6 +5505,7 @@ function logoutShared(){
   mayoRoomDeleting = "";
   mayoiDraft = "";
   chatSpeaker = "";
+  mayoProfileKey = "";
   /* 非公開データは画面からも消す（公開データは公開設定で読み直す） */
   PARTICIPANTS.splice(0, PARTICIPANTS.length);
   STAFF_MEMBERS.splice(0, STAFF_MEMBERS.length);
@@ -5582,6 +5639,17 @@ function startSharedSync(){
     const btn = e.target && e.target.closest
       ? e.target.closest("[data-chat-delete]") : null;
     if(btn) deleteChatMessage(btn.dataset.chatDelete);
+    /* まよちゃんねる：発言者のアイコンで基本情報を開閉する。
+       発言一覧だけを描き直しても効くよう、ここでまとめて受ける */
+    if(!e.target || !e.target.closest) return;
+    const profileBtn = e.target.closest("[data-mayo-profile]");
+    if(profileBtn){ openMayoProfile(profileBtn.dataset.mayoProfile); return; }
+    if(e.target.closest("[data-mayo-profile-close]")){ closeMayoProfile(); return; }
+    if(e.target.hasAttribute && e.target.hasAttribute("data-mayo-profile-backdrop"))
+      closeMayoProfile();
+  });
+  document.addEventListener("keydown", e => {
+    if(e.key === "Escape" && mayoProfileKey) closeMayoProfile();
   });
 }
 
@@ -7507,9 +7575,12 @@ btn.addEventListener("click",()=>{ viewingArchive = null; rerenderPortal(false);
 
 /* 登録者相談所・まよちゃんねる */
 /* 部屋と発言は共有データに保存されます。登録者相談所では登録者として
-   のみ発信でき、まよちゃんねるの談話室では自分の担当登録の職員・
-   協力憑物としても発信できます。既存の部屋（事案相談・登録票相談）と
-   その発言はそのまま登録者相談所に残ります。 */
+   のみ発信でき、まよちゃんねるの談話室では登録者としては発言できず、
+   自分の担当登録の職員・協力憑物（運営者はまよい）としてのみ発信
+   できます。発言者のアイコンは登録票の画像が基本で、談話室用に
+   変更もでき、押すと登録票の軽い基本情報が見られます。
+   既存の部屋（事案相談・登録票相談）とその発言はそのまま
+   登録者相談所に残ります。 */
 function consultationRooms(){
 const rooms = CHAT_ROOMS.filter(r=>r.id!=="mayoi");
 if(rooms.length) return rooms;
@@ -7545,22 +7616,47 @@ return msgs.map(m=>'<div class="pp-chat-msg'+(m.mine?" mine": m.system?" system"
 + '</div>'
 + '<div class="bubble">'+esc(m.text)+'</div></div>').join("");
 }
+/* まよちゃんねるの発信者。登録者としては発言できないため、
+   自分の担当登録の職員・協力憑物（運営者はまよいも）だけが選べる */
+function mayoSpeaker(){
+if(chatSpeaker === "mayoi")
+  return isOperator()? { kind:"mayoi", char:null, name:"まよい" }: null;
+if(chatSpeaker.startsWith("staff:")){
+  const c = myStaff().find(m=>m.id===chatSpeaker.slice(6));
+  return c? { kind:"staff", char:c, name:c.name }: null;
+}
+if(chatSpeaker.startsWith("tsukimono:")){
+  const c = myTsukimono().find(m=>m.id===chatSpeaker.slice(10));
+  return c? { kind:"tsukimono", char:c, name:c.name }: null;
+}
+return null;
+}
+function ensureMayoSpeaker(){
+const current = mayoSpeaker();
+if(current) return current;
+const s = myStaff()[0], t = myTsukimono()[0];
+chatSpeaker = s? "staff:"+s.id
+  : t? "tsukimono:"+t.id
+  : isOperator()? "mayoi": "";
+return mayoSpeaker();
+}
 function chatSpeakerOptionsHtml(){
+ensureMayoSpeaker();
 const myS = myStaff(), myT = myTsukimono();
-const speakerValid = chatSpeaker === ""
-  || (chatSpeaker.startsWith("staff:") && myS.some(m=>m.id===chatSpeaker.slice(6)))
-  || (chatSpeaker.startsWith("tsukimono:") && myT.some(m=>m.id===chatSpeaker.slice(10)));
-if(!speakerValid) chatSpeaker = "";
-return '<option value=""'+(chatSpeaker===""?' selected':'')+'>本人：'
-  + esc(participantUser.name)+'（'+esc(participantUser.id)+'）</option>'
-  + (myS.length? '<optgroup label="自分の担当登録（職員）">'
-    + myS.map(m=>'<option value="staff:'+esc(m.id)+'"'+(chatSpeaker==="staff:"+m.id?' selected':'')+'>'
-      + esc(m.name)+'（'+esc([m.dept,m.division].filter(Boolean).join(" "))+')</option>').join("")
+return (myS.length? '<optgroup label="自分の担当登録（職員）">'
+    + myS.map(m=>{
+      const sub = [m.dept,m.division].filter(Boolean).join(" ");
+      return '<option value="staff:'+esc(m.id)+'"'+(chatSpeaker==="staff:"+m.id?' selected':'')+'>'
+        + esc(m.name)+(sub? '（'+esc(sub)+'）': '')+'</option>';
+    }).join("")
     + '</optgroup>': '')
   + (myT.length? '<optgroup label="自分の担当登録（協力憑物）">'
     + myT.map(m=>'<option value="tsukimono:'+esc(m.id)+'"'+(chatSpeaker==="tsukimono:"+m.id?' selected':'')+'>'
       + esc(m.name)+'（協力憑物）</option>').join("")
-    + '</optgroup>': '');
+    + '</optgroup>': '')
+  + (isOperator()
+    ? '<option value="mayoi"'+(chatSpeaker==="mayoi"?' selected':'')+'>まよい（管理人）</option>'
+    : '');
 }
 
 /* 登録者相談所：登録者としてのみ発信できる相談場所 */
@@ -7677,6 +7773,141 @@ return rooms.find(r=>r.id===mayoRoomId) || rooms[0];
 }
 const mayoCanDeleteRoom = room => !!room && !room.legacy && !!participantUser
   && (isOperator() || normalizeId(room.creatorNo || "") === normalizeId(participantUser.id));
+/* 発言者のアイコン。基本は登録票の画像で、談話室用に変えた場合は
+   登録票の mayoIcon が優先される（登録票の画像自体は変わらない） */
+function mayoIconOf(c){
+const v = String((c && c.mayoIcon) || "").trim();
+return (/^data:image\//.test(v) || /^https?:\/\//.test(v))? v: charImage(c);
+}
+/* 発言から発信した子を引く。定番ルームの既存の会話は名前で照合し、
+   登録者として発信された古い発言は子として扱わない */
+function mayoMessageSpeaker(m){
+if(m.speakerKind === "mayoi" || (m.seed && m.from === "まよい"))
+  return { kind:"mayoi", char:null, name:"まよい" };
+if((m.speakerKind === "staff" || m.speakerKind === "tsukimono") && m.speakerNo){
+  const list = m.speakerKind === "staff"? STAFF_MEMBERS: TSUKIMONO_RECORDS;
+  const c = list.find(x=>x.id===m.speakerNo);
+  return c? { kind:m.speakerKind, char:c, name:c.name }: null;
+}
+if(m.seed){
+  const staff = STAFF_MEMBERS.filter(c=>c.name===m.from && (isPublished(c) || isMine(c)));
+  const s = staff.find(isMine) || staff[0];
+  if(s) return { kind:"staff", char:s, name:s.name };
+  const tsuki = TSUKIMONO_RECORDS.filter(c=>c.name===m.from && (isPublished(c) || isMine(c)));
+  const t = tsuki.find(isMine) || tsuki[0];
+  if(t) return { kind:"tsukimono", char:t, name:t.name };
+}
+return null;
+}
+/* 談話室の発言アイコン。子が引ける場合は押して基本情報が見られる */
+function mayoAvatarHtml(m){
+const sp = mayoMessageSpeaker(m);
+if(!sp)
+  return '<span class="mayo-avatar mini" aria-hidden="true">'+esc(initialOf(m.from))+'</span>';
+if(sp.kind === "mayoi")
+  return '<button type="button" class="mayo-avatar mini mayoi mayo-avatar-btn"'
+    + ' data-mayo-profile="mayoi" aria-label="まよいの基本情報を見る">ま</button>';
+const img = mayoIconOf(sp.char);
+return '<button type="button" class="mayo-avatar mini mayo-avatar-btn"'
+  + ' data-mayo-profile="'+sp.kind+':'+esc(sp.char.id)+'"'
+  + ' aria-label="'+esc(sp.name)+'の基本情報を見る">'
+  + (img? '<img src="'+esc(img)+'" alt="">': esc(initialOf(sp.name)))
+  + '</button>';
+}
+/* 発信者欄のアイコン見本。押すと自分の子の基本情報が見られる */
+function mayoSenderAvatarHtml(sp){
+if(sp.kind === "mayoi")
+  return '<button type="button" class="mayo-avatar sender mayoi mayo-avatar-btn"'
+    + ' data-mayo-profile="mayoi" aria-label="まよいの基本情報を見る">ま</button>';
+const img = mayoIconOf(sp.char);
+return '<button type="button" class="mayo-avatar sender mayo-avatar-btn"'
+  + ' data-mayo-profile="'+sp.kind+':'+esc(sp.char.id)+'"'
+  + ' aria-label="'+esc(sp.name)+'の基本情報を見る">'
+  + (img? '<img src="'+esc(img)+'" alt="">': esc(initialOf(sp.name)))
+  + '</button>';
+}
+/* 登録票の軽い基本情報（本名・秘密・登録者は出さない） */
+function mayoProfileRows(kind,c){
+let rows;
+if(kind === "staff"){
+  rows = [["区分", (/対策官/.test(c.role || "")? "特祀官": "登録職員")+"（"+c.id+"）"],
+    ["所属", ((c.dept || "")+" "+(c.division || "")).trim()],
+    ["役職・区分", c.role], ["年齢", c.age], ["性別", c.gender],
+    ["専門・担当", c.specialty], ["状態", c.status], ["概要", c.profile]];
+} else {
+  const comps = Array.isArray(c.classificationComponents)? c.classificationComponents: [];
+  const classification = (c.type || "")
+    + (c.type === "複合性" && comps.length? "（"+comps.join("・")+"）"
+      : (c.sub? "（"+c.sub+"）": ""));
+  rows = [["区分", "協力憑物（"+c.id+"）"], ["分類", classification],
+    ["危険度", c.danger], ["状態", c.status], ["顕現形態", c.manifestation],
+    ["場所・事案サイト", ((c.site || "")+(c.area? "（"+c.area+"）": ""))],
+    ["担当部署", c.dept], ["概要", c.summary]];
+}
+return rows.filter(([label,value])=>String(value || "").trim());
+}
+function mayoProfileHtml(key){
+let name, yomi = "", img = "", initial = "", mayoi = false, rows = [], note = "";
+if(key === "mayoi"){
+  mayoi = true; name = "まよい"; initial = "ま";
+  rows = [["区分", "憑物（まよちゃんねる管理人）"],
+    ["概要", "まよちゃんねるの管理人だよ。お知らせを届けたり、談話室を見守ったりしているの。みんながのんびりお話しできる場所にしたいな。"]];
+} else {
+  const i = String(key || "").indexOf(":");
+  if(i < 0) return "";
+  const kind = key.slice(0,i), id = key.slice(i+1);
+  const list = kind === "staff"? STAFF_MEMBERS
+    : kind === "tsukimono"? TSUKIMONO_RECORDS: null;
+  if(!list) return "";
+  const c = list.find(x=>x.id===id);
+  if(!c) return "";
+  name = c.name; yomi = c.yomi || ""; img = mayoIconOf(c); initial = initialOf(c.name);
+  if(!isPublished(c) && !isMine(c)){
+    rows = [["区分", (kind === "staff"
+      ? (/対策官/.test(c.role || "")? "特祀官": "登録職員")
+      : "協力憑物")+"（"+c.id+"）"]];
+    note = "この子の登録票は非公開だよ。";
+  } else rows = mayoProfileRows(kind,c);
+}
+return '<div class="mayo-profile-overlay" data-mayo-profile-backdrop>'
++ '<section class="mayo-profile" role="dialog" aria-modal="true"'
++ ' aria-label="'+esc(name)+'の基本情報">'
++ '<button type="button" class="mayo-profile-close" data-mayo-profile-close'
++ ' aria-label="閉じる">×</button>'
++ '<div class="mayo-profile-head"><span class="mayo-avatar profile'
++ (mayoi? " mayoi": "")+'" aria-hidden="true">'
++ (img? '<img src="'+esc(img)+'" alt="">': esc(initial))+'</span>'
++ '<div class="mayo-profile-name"><h3>'+esc(name)+'</h3>'
++ (yomi? '<p>'+esc(yomi)+'</p>': '')+'</div></div>'
++ '<dl class="mayo-profile-rows">'
++ rows.map(([label,value])=>'<div class="row"><dt>'+esc(label)+'</dt>'
+  + '<dd'+(label === "概要"? ' class="summary"': '')+'>'+esc(value)+'</dd></div>').join("")
++ '</dl>'
++ (note? '<p class="mayo-profile-note">'+esc(note)+'</p>': '')
++ '<button type="button" class="mayo-btn soft small mayo-profile-ok"'
++ ' data-mayo-profile-close>閉じる</button>'
++ '</section></div>';
+}
+function openMayoProfile(key){
+mayoProfileKey = key;
+const root = document.getElementById("mayoProfileRoot");
+if(!root) return;
+root.innerHTML = mayoProfileHtml(key);
+if(!root.innerHTML){ mayoProfileKey = ""; return; }
+const close = root.querySelector(".mayo-profile-close");
+if(close) close.focus();
+}
+function closeMayoProfile(){
+const key = mayoProfileKey;
+mayoProfileKey = "";
+const root = document.getElementById("mayoProfileRoot");
+if(root) root.innerHTML = "";
+if(key){
+  const btn = document.querySelector(
+    '[data-mayo-profile="'+String(key).replace(/"/g,"")+'"]');
+  if(btn) btn.focus();
+}
+}
 /* まよいからのお知らせ：以前の形（まよいの吹き出しを古い順に並べる一覧） */
 function mayoiAnnouncementsHtml(){
 const room = mayoiRoom();
@@ -7687,7 +7918,8 @@ const posts = (room.announcements || []).map(text=>({ from:room.from || "まよ�
 if(!posts.length)
   return '<p class="mayo-empty">まだお知らせはないよ。まよいが聞いたことがあったら、ここに書くね。</p>';
 return posts.map(p=>'<div class="mayoi-msg">'
-  + '<span class="mayo-avatar small" aria-hidden="true">ま</span>'
+  + '<button type="button" class="mayo-avatar small mayo-avatar-btn"'
+  + ' data-mayo-profile="mayoi" aria-label="まよいの基本情報を見る">ま</button>'
   + '<div class="mayoi-msg-main"><div class="who"><b>'+esc(p.from)+'</b>'
   + (p.time? '　'+esc(p.time): '')+'</div>'
   + '<div class="bubble">'+esc(p.text)+'</div></div></div>').join("");
@@ -7701,7 +7933,7 @@ if(!msgs.length)
   return '<p class="mayo-empty">まだ誰もお話ししていないよ。最初の一言をどうぞ。</p>';
 return msgs.map(m=>'<div class="mayo-msg'+(m.mine? " mine": "")
   + (m.seed && m.from==="まよい"? " seed-mayoi": "")+'">'
-+ '<span class="mayo-avatar mini" aria-hidden="true">'+esc(initialOf(m.from))+'</span>'
++ mayoAvatarHtml(m)
 + '<div class="mayo-msg-main"><div class="who"><b>'+esc(m.from)+'</b>'
 + ((m.speakerNo || m.no)? '（'+esc(m.speakerNo || m.no)+'）': '')
 + (m.time? '　'+esc(m.time): '')
@@ -7740,7 +7972,7 @@ ensureChatSeeded();
 const rooms = mayoRooms();
 const room = mayoCurrentRoom();
 mayoRoomId = room.id;
-const myS = myStaff(), myT = myTsukimono();
+const speaker = ensureMayoSpeaker();
 const plum = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2c1.5 0 2.6 1.4 2.6 3.1 0 .5-.1 1-.3 1.4.4-.2.9-.3 1.4-.3 1.7 0 3.1 1.1 3.1 2.6 0 1.4-1.2 2.5-2.8 2.6.4.3.7.8.9 1.3.5 1.6-.2 3.3-1.6 3.8-1.3.4-2.8-.3-3.3-1.7-.5 1.4-2 2.1-3.3 1.7-1.4-.5-2.1-2.2-1.6-3.8.2-.5.5-1 .9-1.3C6.4 12.5 5.2 11.4 5.2 10c0-1.5 1.4-2.6 3.1-2.6.5 0 1 .1 1.4.3-.2-.4-.3-.9-.3-1.4 0-1.7 1.1-3.1 2.6-3.1z"/></svg>';
 const bubbleIco = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4c5 0 9 3.6 9 8s-4 8-9 8c-1 0-2-.1-2.9-.4L4 21l1.5-3.9C4.2 15.7 3 13.9 3 12c0-4.4 4-8 9-8z"/></svg>';
 return '<div class="mayo-page"><div class="mayo-wrap">'
@@ -7763,7 +7995,9 @@ return '<div class="mayo-page"><div class="mayo-wrap">'
 + '</section>'
 + '<section class="mayo-panel" aria-label="談話室">'
 + '<h2><span class="mayo-h-ico" aria-hidden="true">'+bubbleIco+'</span>談話室</h2>'
-+ '<p class="mayo-panel-desc">自分の担当登録の職員・協力憑物として発信できるよ。'
++ '<p class="mayo-panel-desc">ここでは登録者としては発言できないよ。'
++ '自分の担当登録の職員・協力憑物としてお話ししてね。'
++ 'アイコンを押すと、その子の基本情報が見られるよ。'
 + '話したい話題があったら、新しいルームを作ってね。'
 + '登録者同士の相談は、職員ポータルの「登録者相談所」でどうぞ。</p>'
 + '<div class="mayo-rooms" role="list" aria-label="談話室のルーム一覧">'
@@ -7774,6 +8008,7 @@ return '<div class="mayo-page"><div class="mayo-wrap">'
   + '<span class="rm">'+esc(r.creator? r.creator+"が作ったルーム": "")
   + (r.creator? '　': '')+'発言 '+r.count+'件</span></button>').join("")
 + '<button type="button" class="mayo-room-new" data-mayo-room-new'
++ (speaker? '': ' disabled')
 + ' aria-expanded="'+String(mayoRoomFormOpen)+'">＋ 新しいルームを作る</button>'
 + '</div>'
 + (mayoRoomFormOpen
@@ -7800,17 +8035,33 @@ return '<div class="mayo-page"><div class="mayo-wrap">'
     + '<button type="button" class="mayo-btn soft small" data-mayo-room-delete-cancel>やめる</button></div>'
   : '')
 + '<div class="mayo-log" id="chatLog">'+mayoLogHtml(room.id)+'</div>'
-+ '<form class="mayo-chat-form" id="mayoChatForm">'
-+ '<div class="mayo-sender-row"><label for="chatSpeaker">発信者</label>'
-+ '<select id="chatSpeaker" aria-label="発信者">'+chatSpeakerOptionsHtml()+'</select>'
-+ (myS.length || myT.length? ''
-  : '<span class="mayo-sender-note">担当登録を追加すると、その職員・協力憑物として発信できるよ。</span>')
-+ '</div>'
-+ '<textarea id="mayoChatInput" rows="2" placeholder="メッセージを入力" aria-label="メッセージ">'
-+ esc(mayoDrafts[room.id] || "")+'</textarea>'
-+ '<button type="submit" class="mayo-btn">送信</button></form>'
-+ '<p class="mayo-note">投稿した発言は共有されて、ほかの端末にも表示されるよ。自分の発言は削除できるよ。</p>'
++ (speaker
+  ? '<form class="mayo-chat-form" id="mayoChatForm">'
+    + '<div class="mayo-sender-row"><label for="chatSpeaker">発信者</label>'
+    + mayoSenderAvatarHtml(speaker)
+    + '<select id="chatSpeaker" aria-label="発信者">'+chatSpeakerOptionsHtml()+'</select>'
+    + (speaker.char
+      ? '<label class="mayo-btn soft small mayo-icon-change" for="mayoIconInput">アイコンを変える</label>'
+        + '<input type="file" id="mayoIconInput" accept="image/*" hidden>'
+        + (speaker.char.mayoIcon
+          ? '<button type="button" class="mayo-btn soft small" data-mayo-icon-reset>登録票の画像に戻す</button>'
+          : '')
+      : '')
+    + '</div>'
+    + '<p class="mayo-sender-note mayo-icon-note">アイコンは登録票の画像が基本だよ。'
+    + (speaker.char? '「アイコンを変える」で、まよちゃんねるだけのアイコンにもできるよ。': '')
+    + '</p>'
+    + '<textarea id="mayoChatInput" rows="2" placeholder="メッセージを入力" aria-label="メッセージ">'
+    + esc(mayoDrafts[room.id] || "")+'</textarea>'
+    + '<button type="submit" class="mayo-btn">送信</button></form>'
+    + '<p class="mayo-note">投稿した発言は共有されて、ほかの端末にも表示されるよ。自分の発言は削除できるよ。</p>'
+  : '<div class="mayo-no-speaker"><p>発言できる子がまだいないよ。'
+    + 'ここでは登録者としては発言できないから、自分の担当登録の職員・協力憑物が必要なの。</p>'
+    + '<p><a href="#/staff-portal" data-mayo-goto-mine>職員ポータルの「自分の担当登録」</a>'
+    + 'から登録してね。</p></div>')
 + '</section></div>'
++ '<div id="mayoProfileRoot">'
++ (mayoProfileKey? mayoProfileHtml(mayoProfileKey): '')+'</div>'
 + '<footer class="mayo-foot">まよちゃんねるは、まよいが管理しているページだよ。<br>'
 + '<a href="#/staff-portal">職員ポータルへ戻る</a>　<a href="#/home">公開サイト</a></footer>'
 + '</div></div>';
@@ -9939,7 +10190,8 @@ input.focus();
 });
 }
 /* まよちゃんねる談話室：話題ルームの切り替え・作成・削除と発信。
-   担当登録の職員・協力憑物としても発信できる */
+   登録者としては発言できず、担当登録の職員・協力憑物
+   （運営者はまよい）としてのみ発信できる */
 document.querySelectorAll("[data-mayo-room]").forEach(btn=>{
 btn.addEventListener("click",()=>{
 mayoRoomId = btn.dataset.mayoRoom;
@@ -9987,9 +10239,16 @@ const input = document.getElementById("mayoRoomTitle");
 if(input) input.focus();
 return;
 }
+const sp = ensureMayoSpeaker();
+if(!sp){
+portalMsg = "発言できる子がいないと、ルームは作れないよ。";
+portalMsgErr = true;
+rerenderPortal(true);
+return;
+}
 const roomId = syncNewId("mayo-room");
 chatMessages[roomId] = [{
-from:participantUser.name, no:participantUser.id,
+from:sp.name, no:participantUser.id,
 speakerKind:"mayo-room", speakerNo:"",
 text:JSON.stringify({ title:title, desc:desc }),
 time:chatTimeNow(), ts:Date.now(), system:false, mine:true,
@@ -10045,22 +10304,74 @@ const mayoiLogEl = document.getElementById("mayoiLog");
 if(mayoiLogEl) mayoiLogEl.scrollTop = mayoiLogEl.scrollHeight;
 input.addEventListener("input",()=>{ mayoDrafts[mayoRoomId] = input.value; });
 const speakerSel = document.getElementById("chatSpeaker");
-if(speakerSel) speakerSel.addEventListener("change",()=>{ chatSpeaker = speakerSel.value; });
+if(speakerSel) speakerSel.addEventListener("change",()=>{
+chatSpeaker = speakerSel.value;
+portalMsg = "";
+rerenderPortal(true);
+const sel = document.getElementById("chatSpeaker");
+if(sel) sel.focus();
+});
+/* アイコンの変更：登録票の画像はそのままに、まよちゃんねる用の
+   アイコン（mayoIcon）を正方形に切り取って登録票へ保存する */
+const mayoIconInput = document.getElementById("mayoIconInput");
+if(mayoIconInput) mayoIconInput.addEventListener("change",()=>{
+const file = mayoIconInput.files && mayoIconInput.files[0];
+const sp = mayoSpeaker();
+if(!file || !sp || !sp.char) return;
+const reader = new FileReader();
+reader.onload = ev=>{
+const img = new Image();
+img.onload = ()=>{
+const size = 256;
+const canvas = document.createElement("canvas");
+canvas.width = size; canvas.height = size;
+const ctx = canvas.getContext("2d");
+ctx.fillStyle = "#fff"; ctx.fillRect(0,0,size,size);
+const side = Math.min(img.width,img.height);
+ctx.drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,size,size);
+sp.char.mayoIcon = canvas.toDataURL("image/jpeg",.85);
+scheduleSync(0);
+portalMsg = "「"+sp.char.name+"」のアイコンを変えたよ。";
+portalMsgErr = false;
+rerenderPortal(true);
+};
+img.onerror = ()=>{
+portalMsg = "画像を読み込めなかったよ。別の画像で試してね。";
+portalMsgErr = true;
+rerenderPortal(true);
+};
+img.src = ev.target.result;
+};
+reader.readAsDataURL(file);
+});
+document.querySelectorAll("[data-mayo-icon-reset]").forEach(btn=>{
+btn.addEventListener("click",()=>{
+const sp = mayoSpeaker();
+if(!sp || !sp.char) return;
+delete sp.char.mayoIcon;
+scheduleSync(0);
+portalMsg = "「"+sp.char.name+"」のアイコンを登録票の画像に戻したよ。";
+portalMsgErr = false;
+rerenderPortal(true);
+});
+});
 mayoChatForm.addEventListener("submit", e=>{
 e.preventDefault();
 const text = input.value.trim();
 if(!text) return;
 ensureChatSeeded();
-let speaker = null;
-if(chatSpeaker.startsWith("staff:"))
-  speaker = myStaff().find(m=>m.id===chatSpeaker.slice(6)) || null;
-else if(chatSpeaker.startsWith("tsukimono:"))
-  speaker = myTsukimono().find(m=>m.id===chatSpeaker.slice(10)) || null;
+const sp = ensureMayoSpeaker();
+if(!sp){
+portalMsg = "ここでは登録者としては発言できないよ。担当登録の職員・協力憑物として発信してね。";
+portalMsgErr = true;
+rerenderPortal(true);
+return;
+}
 if(!chatMessages[mayoRoomId]) chatMessages[mayoRoomId] = [];
 chatMessages[mayoRoomId].push({
-from:speaker? speaker.name: participantUser.name, no:participantUser.id,
-speakerKind:speaker? chatSpeaker.split(":")[0]: "",
-speakerNo:speaker? speaker.id: "",
+from:sp.name, no:participantUser.id,
+speakerKind:sp.kind,
+speakerNo:sp.char? sp.char.id: "",
 text:text, time:chatTimeNow(),
 ts:Date.now(), system:false, mine:true, rid:syncNewId("chat")
 });
@@ -10072,6 +10383,10 @@ logEl.scrollTop = logEl.scrollHeight;
 input.focus();
 });
 }
+/* 発言できる子がいない場合の案内から、自分の担当登録へ */
+document.querySelectorAll("[data-mayo-goto-mine]").forEach(a=>{
+a.addEventListener("click",()=>{ portalTab = "mine"; });
+});
 /* まよいからのお知らせ：運営者だけがまよいとして発信する */
 const mayoiForm = document.getElementById("mayoiForm");
 if(mayoiForm){
