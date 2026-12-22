@@ -717,8 +717,6 @@ display:flex;align-items:center;justify-content:center;font-family:var(--serif);
 .staff-id{margin-left:auto;text-align:right;font-family:ui-monospace,Menlo,Consolas,monospace;
 font-size:.78rem;color:var(--navy);white-space:nowrap}
 .status-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
-.st-勤務中{background:#2e8b57}.st-出動中{background:var(--red)}.st-鎮守滞在中{background:#5b4a8a}
-.st-休暇中{background:#b9c4cf}
 .staff-rows{font-size:.8125rem;line-height:1.75}
 .staff-rows dt{float:left;width:5.2em;color:var(--muted);font-weight:700}
 .staff-rows dd{margin-left:5.2em;margin-bottom:3px}
@@ -881,7 +879,7 @@ background:var(--sheet-accent-light,var(--pp-chip));color:var(--sheet-ink,var(--
 border:1px solid var(--pp-line);color:var(--pp-accent);background:var(--pp-chip)}
 .tsukimono-status{font-size:.8125rem;color:var(--pp-ink);white-space:nowrap}
 .ts-監視中{background:#2f9ec4}.ts-鎮護中{background:#c9a227}.ts-契約中{background:#2e9e5b}
-.ts-協力中{background:#2e9e5b}.ts-見守り中{background:#2f9ec4}.ts-連絡待ち{background:#7a68c9}.ts-討伐対象{background:#d63a2c}.ts-所在不明{background:#7a68c9}.ts-休眠中{background:#8aa0b4}
+.ts-討伐対象{background:#d63a2c}.ts-所在不明{background:#7a68c9}
 .ts-封印対象{background:#5b4a8a}.ts-制圧対象{background:#e07b24}.ts-処置待ち{background:#c9a227}
 /* 処置対象憑物（協力憑物とは別枠） */
 .target-badge{display:inline-block;background:#b02a20;color:#fff;font-weight:700;font-size:.75rem;padding:2px 10px;border-radius:999px;white-space:nowrap;line-height:1.7}
@@ -3904,7 +3902,6 @@ const HISTORY = [
    realName / realNameYomi … 本名とその読み（登録名と異なる場合）
    ownerId … 担当登録者の登録番号／ creator … 担当登録者名
    published … 職員・協力憑物名簿に掲載するか（false で非公開）
-   status … "勤務中" / "出動中" / "鎮守滞在中" / "休暇中"
    能力値・技能・契約・相性・性格・秘密などの項目は登録フォームから入力します。 */
 const STAFF_MEMBERS = [];
 
@@ -3926,7 +3923,6 @@ const STAFF_NOTICES = [];
    danger … "特" / "高" / "中" / "低"。手動設定ではなく、登録票の
      「03 憑物個体評価」5項目の総合で自動判定する（表示も保存も自動。
      個体評価がすべて測定不能な場合だけ、保存済みの値を判定保留として使う）
-   status … "協力中" / "契約中" / "鎮護中" / "見守り中" / "連絡待ち" / "休眠中"
    published … 職員・協力憑物名簿に掲載するか（false で非公開） */
 const TSUKIMONO_RECORDS = [];
 
@@ -5156,8 +5152,8 @@ let mineKind = "staff"; /* staff / tsukimono */
 let othersKind = "staff";
 let noticeCat = "すべて";
 let noticeKeyword = "";
-let staffSearch = { keyword:"", dept:"すべて", status:"すべて", owner:"すべて" };
-let tsukimonoSearch = { keyword:"", type:"すべて", danger:"すべて", status:"すべて", sort:"danger", attention:false, owner:"すべて" };
+let staffSearch = { keyword:"", dept:"すべて", owner:"すべて" };
+let tsukimonoSearch = { keyword:"", type:"すべて", danger:"すべて", sort:"danger", owner:"すべて" };
 let caseSearch = { keyword:"", region:"すべて", kind:"すべて", danger:"すべて", status:"すべて", activity:"すべて", sort:"danger" };
 let archiveSearch = { keyword:"", region:"すべて", status:"すべて", access:"すべて" };
 let viewingArchive = null; /* 憑物管理部書庫の記録詳細を表示中の記録番号 */
@@ -5197,7 +5193,6 @@ const STAFF_DIVISIONS = {
 "憑物管理部":["調査課","研究課","管理課","記録管理課"],
 "公安部":["捜査課","鎮定課","特殊事案対策室"]};
 const STAFF_ROLE_CLASSES = ["祀事特殊事案対策官（一級）","祀事特殊事案対策官（二級）","一般職員","専門職"];
-const STAFF_STATUSES = ["勤務中","出動中","鎮守滞在中","休暇中"];
 const staffDivisionOptions = dept =>
 [["","未設定"]].concat(STAFF_DIVISIONS[dept] || []);
 /* 役職は所属部・課・室から作る（例：公安部長／鎮定課長／鎮定課長補佐）。
@@ -6527,7 +6522,6 @@ basicRows = nameRows.concat([
 ["所属", esc(((c.dept||"")+" "+(c.division||"")).trim() || "―")],
 ["役職・区分", esc(c.role || "―")], ["専門・担当", esc(c.specialty || "―")],
 ["参加制限（等級による担当範囲）", esc(officerGradeScope(c.role))],
-["状態", esc(c.status || "―")],
 ["概要", preText(c.profile)]]);
 } else {
 const comps = Array.isArray(c.classificationComponents)? c.classificationComponents: [];
@@ -6541,7 +6535,6 @@ basicRows = nameRows.concat([
 return esc(tsukimonoDanger(c))
 + (a? "（憑物個体評価の総合 "+a.score+"／25で自動判定）": "（個体評価が測定不能のため判定保留）");
 })()],
-["状態", esc(c.status || "―")],
 ["場所・事案サイト", esc(((c.site||"")+(c.area? "（"+c.area+"）": "")) || "―")],
 ["担当部署", esc(c.dept || "―")], ["最終確認", esc(fmtDate(c.lastSeen))],
 ["固有能力・異能", uniqueAbilitiesHtml(c)],
@@ -6653,7 +6646,6 @@ return '<article class="staff-card sheet-card'+(mine?" is-self":"")+'">'
 + '<div class="sheet-card-info">'
 + '<div class="info-row"><span>所属</span><span>'+esc(((s.dept||"")+" "+(s.division||"")).trim()||"―")+'</span></div>'
 + '<div class="info-row"><span>区分</span><span>'+esc(s.role||"―")+'</span></div>'
-+ '<div class="info-row"><span>状態</span><span><span class="status-dot st-'+esc(s.status)+'"></span>'+esc(s.status||"―")+'</span></div>'
 + '<div class="info-row"><span>登録職員</span><span>'+esc(creatorName(s))+'</span></div>'
 + '</div>'
 + sheetCardFootHtml("staff",s,own)
@@ -6674,7 +6666,6 @@ return '<article class="tsukimono-card sheet-card danger-' + esc(danger) + '">'
 + '<div class="tsukimono-badges" style="margin-top:10px">'
 + '<span class="danger-badge d-' + esc(danger) + '">危険度 ' + esc(danger) + '</span>'
 + '<span class="type-badge">' + esc(r.type) + (r.sub ? '（' + esc(r.sub) + '）' : '') + '</span>'
-+ '<span class="tsukimono-status"><span class="status-dot ts-' + esc(r.status) + '"></span>' + esc(r.status) + '</span>'
 + '</div>'
 + '<div class="sheet-card-info">'
 + '<div class="info-row"><span>場所</span><span>'+esc(r.site||"―")+'</span></div>'
@@ -6688,23 +6679,18 @@ function filteredStaff(){
 const kw = staffSearch.keyword.trim();
 return allStaff().filter(s => isPublished(s) &&
 (staffSearch.dept==="すべて" || s.dept===staffSearch.dept) &&
-(staffSearch.status==="すべて" || s.status===staffSearch.status) &&
 (staffSearch.owner==="すべて" || normalizeId(s.ownerId||"")===normalizeId(staffSearch.owner)) &&
 (!kw || (s.id+s.name+(s.yomi||"")+(s.realName||"")+(s.realNameYomi||"")+s.dept+s.division+s.role+(s.specialty||"")+creatorName(s)).includes(kw)));
 }
 const TSUKIMONO_DANGERS = ["特","高","中","低"];
-const TSUKIMONO_STATUSES = ["協力中","契約中","鎮護中","見守り中","連絡待ち","休眠中"];
 const TARGET_STATUSES = ["討伐対象","封印対象","制圧対象","処置待ち","所在不明"];
 const dangerRank = d => { const i = TSUKIMONO_DANGERS.indexOf(d); return i < 0 ? 99 : i; };
-const attentionRecords = () => TSUKIMONO_RECORDS.filter(r => r.status === "連絡待ち");
 function filteredTsukimono(){
 const kw = tsukimonoSearch.keyword.trim();
 const list = allTsukimono().filter(r => isPublished(r) &&
 (tsukimonoSearch.type === "すべて" || r.type === tsukimonoSearch.type) &&
 (tsukimonoSearch.danger === "すべて" || tsukimonoDanger(r) === tsukimonoSearch.danger) &&
-(tsukimonoSearch.status === "すべて" || r.status === tsukimonoSearch.status) &&
 (tsukimonoSearch.owner === "すべて" || normalizeId(r.ownerId||"")===normalizeId(tsukimonoSearch.owner)) &&
-(!tsukimonoSearch.attention || r.status === "連絡待ち") &&
 (!kw || (r.id + r.name+(r.realName||"")+(r.realNameYomi||"") + (r.yomi || "") + r.type + (r.sub || "") + r.site + r.area + r.dept + r.summary + creatorName(r)).includes(kw)));
 if(tsukimonoSearch.sort === "recent") list.sort((a,b) => b.lastSeen.localeCompare(a.lastSeen));
 else if(tsukimonoSearch.sort === "id") list.sort((a,b) => a.id.localeCompare(b.id));
@@ -6884,8 +6870,7 @@ basicFields += ppField("age","年齢",v.age,{placeholder:"例：32歳、20代後
 {options:staffRoleTitleOptions(v.dept||"公安部", v.division||"")})
 + ppField("roleClass","区分",roleParts.roleClass,{options:STAFF_ROLE_CLASSES,
 hint:"役職が「なし」の場合は区分だけが表示されます（例：祀事特殊事案対策官（一級））。役職がある場合は「鎮定課長・祀事特殊事案対策官（一級）」のように表示されます。特祀官の等級（一級・二級）は、神霊感応力などの測定値・契約の安定性・対応実績を踏まえ、等級試験を受けて判定されます。任官時は原則として二級で、対応実績を積んで等級試験に合格した者が一級となります。"})
-+ ppField("specialty","専門・担当",v.specialty,{wide:true})
-+ ppField("status","状態",v.status||"勤務中",{options:STAFF_STATUSES});
++ ppField("specialty","専門・担当",v.specialty,{wide:true});
 } else {
 const comps = Array.isArray(v.classificationComponents)? v.classificationComponents: [];
 /* 危険度の初期表示は、03の各項目の初期値（未設定はD）から自動判定する */
@@ -6911,7 +6896,6 @@ hint:"副次的な性質がある場合に選びます。複合性の場合は�
 + '<div class="danger-auto" data-danger-auto aria-live="polite">'
 + dangerAutoHtml(initialDanger) + '</div>'
 + '<p class="hint">「03 憑物個体評価」の5項目の総合で自動的に決まります。ここでは設定できません。</p></div>'
-+ ppField("status","状態",v.status||"協力中",{options:TSUKIMONO_STATUSES})
 + ppField("site","場所・事案サイト",v.site,{wide:true,placeholder:"例：鬼手山（山岳サイト）"})
 + ppField("area","地域",v.area)
 + ppField("dept","担当部署",v.dept,{placeholder:"例：憑物管理部 管理課"});
@@ -7044,8 +7028,6 @@ body = '<form class="staff-search-bar" id="staffSearchForm">'
 + '<input id="sKw" type="search" placeholder="例：登録名、番号、交渉" value="'+esc(staffSearch.keyword)+'"></div>'
 + '<div><label for="sDept">所属部局</label><select id="sDept"><option>すべて</option>'
 + STAFF_DEPTS.map(d=>'<option'+(staffSearch.dept===d?' selected':'')+'>'+d+'</option>').join("")+'</select></div>'
-+ '<div><label for="sStatus">状態</label><select id="sStatus"><option>すべて</option>'
-+ STAFF_STATUSES.map(d=>'<option'+(staffSearch.status===d?' selected':'')+'>'+d+'</option>').join("")+'</select></div>'
 + '<div><label for="sOwner">登録職員</label><select id="sOwner">'+ownerOptionsHtml(staffSearch.owner)+'</select></div>'
 + '<div><button type="button" class="chip" data-staff-clear>条件をクリア</button></div>'
 + '</form><div id="staffResults">'+staffResultsHtml(list)+'</div>';
@@ -7058,8 +7040,6 @@ body = '<form class="staff-search-bar" id="tsukimonoSearchForm">'
 + TSUKIMONO_TYPES.map(t=>'<option'+(tsukimonoSearch.type===t.name?' selected':'')+'>'+esc(t.name)+'</option>').join("")+'</select></div>'
 + '<div><label for="tDanger">危険度</label><select id="tDanger"><option>すべて</option>'
 + TSUKIMONO_DANGERS.map(d=>'<option'+(tsukimonoSearch.danger===d?' selected':'')+'>'+d+'</option>').join("")+'</select></div>'
-+ '<div><label for="tStatus">状態</label><select id="tStatus"><option>すべて</option>'
-+ TSUKIMONO_STATUSES.map(d=>'<option'+(tsukimonoSearch.status===d?' selected':'')+'>'+d+'</option>').join("")+'</select></div>'
 + '<div><label for="tOwner">登録職員</label><select id="tOwner">'+ownerOptionsHtml(tsukimonoSearch.owner)+'</select></div>'
 + '<div><label for="tSort">並び順</label><select id="tSort">'
 + '<option value="danger"'+(tsukimonoSearch.sort==="danger"?' selected':'')+'>危険度の高い順</option>'
@@ -7067,7 +7047,6 @@ body = '<form class="staff-search-bar" id="tsukimonoSearchForm">'
 + '<option value="id"'+(tsukimonoSearch.sort==="id"?' selected':'')+'>登録番号順</option>'
 + '</select></div></form>'
 + '<div class="chip-row" role="group" aria-label="憑物の絞り込み">'
-+ '<button type="button" class="chip" data-tsukimono-attention aria-pressed="'+String(tsukimonoSearch.attention)+'">連絡待ちのみ（'+attentionRecords().length+'件）</button>'
 + '<button type="button" class="chip" data-tsukimono-clear>条件をクリア</button></div>'
 + '<div id="tsukimonoResults">'+tsukimonoResultsHtml(list)+'</div>';
 }
@@ -8396,21 +8375,16 @@ return m>=3 && m<=5? "spring" : m>=6 && m<=8? "summer"
    一般職員は全員 g1）。季節・部屋で顔ぶれを替えるときは、同じ
    口調を割り当てられた子同士でだけ入れ替えるので、同じ子が
    季節や部屋によって別の口調で話すことはない。
-   休暇中・休眠中かどうかは割り当てに影響させない（状態が
-   変わっても口調がずれないように）。配役では活動中の子を優先し、
-   その口調の子が全員休んでいるときだけ、休んでいる子に出て
-   もらう。その口調の子が一人もいなければ、その発言は出さない
+   その口調の子が一人もいなければ、その発言は出さない
    （別の口調の子に言わせて口調を崩さない）。 */
 function mayoSeedPool(list){
 return list.filter(c=>isPublished(c) && c.name)
   .slice().sort((a,b)=> String(a.id||a.name) < String(b.id||b.name)? -1: 1);
 }
-function mayoSeedSpeaker(pool, toneIdx, toneCount, keep, turn){
+function mayoSeedSpeaker(pool, toneIdx, toneCount, turn){
 const group = pool.filter((c,i)=> i % toneCount === toneIdx);
 if(!group.length) return null;
-const active = group.filter(keep);
-const list = active.length? active: group;
-return list[turn % list.length];
+return group[turn % group.length];
 }
 function mayoSeedTalk(roomId){
 const season = mayoSeason();
@@ -8425,19 +8399,16 @@ const isOfficer = c => /対策官|特祀官|（一級）|（二級）/.test(c.ro
 const speakers = {};
 const officerPool = mayoSeedPool(STAFF_MEMBERS.filter(isOfficer));
 for(let i=0;i<5;i++){
-  const c = mayoSeedSpeaker(officerPool, i, 5,
-    x=>x.status!=="休暇中", turn);
+  const c = mayoSeedSpeaker(officerPool, i, 5, turn);
   if(c) speakers["o"+(i+1)] = { c:c, kind:"staff" };
 }
 const general = mayoSeedSpeaker(
-  mayoSeedPool(STAFF_MEMBERS.filter(c=>!isOfficer(c))), 0, 1,
-  x=>x.status!=="休暇中", turn);
+  mayoSeedPool(STAFF_MEMBERS.filter(c=>!isOfficer(c))), 0, 1, turn);
 if(general) speakers.g1 = { c:general, kind:"staff" };
 const tsukimonoPool = mayoSeedPool(
   TSUKIMONO_RECORDS.filter(c=>sheetNameKey(c.name)!=="まよい"));
 for(let i=0;i<4;i++){
-  const c = mayoSeedSpeaker(tsukimonoPool, i, 4,
-    x=>x.status!=="休眠中" && x.status!=="連絡待ち", turn);
+  const c = mayoSeedSpeaker(tsukimonoPool, i, 4, turn);
   if(c) speakers["t"+(i+1)] = { c:c, kind:"tsukimono" };
 }
 const msgs = [];
@@ -8706,14 +8677,14 @@ if(kind === "staff"){
   rows = [["区分", (/対策官/.test(c.role || "")? "特祀官": "登録職員")+"（"+c.id+"）"],
     ["所属", ((c.dept || "")+" "+(c.division || "")).trim()],
     ["役職・区分", c.role], ["年齢", c.age], ["性別", c.gender],
-    ["専門・担当", c.specialty], ["状態", c.status], ["概要", c.profile]];
+    ["専門・担当", c.specialty], ["概要", c.profile]];
 } else {
   const comps = Array.isArray(c.classificationComponents)? c.classificationComponents: [];
   const classification = (c.type || "")
     + (c.type === "複合性" && comps.length? "（"+comps.join("・")+"）"
       : (c.sub? "（"+c.sub+"）": ""));
   rows = [["区分", "協力憑物（"+c.id+"）"], ["分類", classification],
-    ["危険度", tsukimonoDanger(c)], ["状態", c.status], ["顕現形態", c.manifestation],
+    ["危険度", tsukimonoDanger(c)], ["顕現形態", c.manifestation],
     ["場所・事案サイト", ((c.site || "")+(c.area? "（"+c.area+"）": ""))],
     ["担当部署", c.dept], ["概要", c.summary]];
 }
@@ -10838,19 +10809,18 @@ if(searchForm){
 const update = ()=>{
 staffSearch = { keyword:document.getElementById("sKw").value,
 dept:document.getElementById("sDept").value,
-status:document.getElementById("sStatus").value,
 owner:document.getElementById("sOwner").value};
 document.getElementById("staffResults").innerHTML = staffResultsHtml(filteredStaff());
 bindCardToggles(); bindSheetButtons();
 };
 searchForm.addEventListener("submit",e=>{ e.preventDefault(); update();});
-["sKw","sDept","sStatus","sOwner"].forEach(id=>{
+["sKw","sDept","sOwner"].forEach(id=>{
 document.getElementById(id).addEventListener("input",update);
 document.getElementById(id).addEventListener("change",update);
 });
 const staffClear = document.querySelector("[data-staff-clear]");
 if(staffClear) staffClear.addEventListener("click",()=>{
-staffSearch = { keyword:"", dept:"すべて", status:"すべて", owner:"すべて"}; route();
+staffSearch = { keyword:"", dept:"すべて", owner:"すべて"}; route();
 });
 }
 /* 職員・協力憑物名簿：憑物検索 */
@@ -10860,26 +10830,19 @@ const updateTsukimono = ()=>{
 tsukimonoSearch.keyword = document.getElementById("tKw").value;
 tsukimonoSearch.type = document.getElementById("tType").value;
 tsukimonoSearch.danger = document.getElementById("tDanger").value;
-tsukimonoSearch.status = document.getElementById("tStatus").value;
 tsukimonoSearch.owner = document.getElementById("tOwner").value;
 tsukimonoSearch.sort = document.getElementById("tSort").value;
 document.getElementById("tsukimonoResults").innerHTML = tsukimonoResultsHtml(filteredTsukimono());
 bindCardToggles(); bindSheetButtons();
 };
 tsukimonoForm.addEventListener("submit",e=>{ e.preventDefault(); updateTsukimono();});
-["tKw","tType","tDanger","tStatus","tOwner","tSort"].forEach(id=>{
+["tKw","tType","tDanger","tOwner","tSort"].forEach(id=>{
 document.getElementById(id).addEventListener("input",updateTsukimono);
 document.getElementById(id).addEventListener("change",updateTsukimono);
 });
-const attentionBtn = document.querySelector("[data-tsukimono-attention]");
-if(attentionBtn) attentionBtn.addEventListener("click",()=>{
-tsukimonoSearch.attention =!tsukimonoSearch.attention;
-attentionBtn.setAttribute("aria-pressed", String(tsukimonoSearch.attention));
-updateTsukimono();
-});
 const tsukimonoClear = document.querySelector("[data-tsukimono-clear]");
 if(tsukimonoClear) tsukimonoClear.addEventListener("click",()=>{
-tsukimonoSearch = { keyword:"", type:"すべて", danger:"すべて", status:"すべて", sort:"danger", attention:false, owner:"すべて"};
+tsukimonoSearch = { keyword:"", type:"すべて", danger:"すべて", sort:"danger", owner:"すべて"};
 route();
 });
 }
@@ -11073,7 +11036,7 @@ role:[get("roleTitle"), get("roleClass")].filter(Boolean).join("・")||"一般�
 specialty:get("specialty"),
 partner: contracts.length && contracts[0].partner? contracts[0].partner: "なし",
 partnerRelation: contracts.length? contracts[0].condition: "",
-status:get("status"), profile:get("profile"), aptitude });
+profile:get("profile"), aptitude });
 } else {
 char = Object.assign({}, common, {
 id: editing? editing.id: "TM-新規-"+Date.now().toString(36)+Math.floor(Math.random()*46656).toString(36),
@@ -11084,7 +11047,7 @@ uniqueAbilities,
 /* 危険度は憑物個体評価の総合で自動判定して保存する（判定保留時は従来値を維持） */
 danger:(()=>{ const a = dangerAssessmentFromEvaluations(evaluations);
 return a? a.danger: (editing && editing.danger) || "中"; })(),
-status:get("status"), site:get("site"), area:get("area"),
+site:get("site"), area:get("area"),
 dept:get("dept"), lastSeen: editing? editing.lastSeen: "2226-12-22",
 contractor: contracts.length? contracts[0].partner: "",
 contractorRelation: contracts.length? contracts[0].condition: "",
