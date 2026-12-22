@@ -3994,9 +3994,9 @@ const STAFF_NOTICES = [];
 /* ---------- 9. 憑物台帳（非公開：共有データから読み込み） ---------- */
 /* 職員ポータルに表示される協力憑物です。人間に協力する協力憑物として
    扱います。内容はこのファイルに置かず、ログイン後に共有データから
-   読み込みます（秘密・真名を含むため）。
+   読み込みます（秘密・真名・呼び名・表記ゆれを含むため）。
    name … 登録名（呼びやすいニックネーム的な名前。「」で囲みません）
-   realName / realNameYomi … 本名（真名）とその読み
+   realName / realNameYomi … 真名・呼び名・表記ゆれとその読み
    ownerId … 担当登録者の登録番号
    danger … "特" / "高" / "中" / "低"。手動設定ではなく、登録票の
      「03 憑物個体評価」5項目の総合で自動判定する（表示も保存も自動。
@@ -7074,9 +7074,9 @@ const basic = c.basicAbilities || {};
 let basicRows;
 const nameRows = [
 [staff? "登録名（祀名）": "登録名（呼び名）", esc(c.name || "―") + (c.yomi? "（" + esc(c.yomi) + "）": "")],
-[staff? "本名": "本名（真名）", (c.realName && c.realName !== c.name)
+[staff? "本名": "真名・呼び名・表記ゆれ", (c.realName && c.realName !== c.name)
 ? esc(c.realName) + (c.realNameYomi? "（" + esc(c.realNameYomi) + "）": "")
-: "登録名と同じ"]];
+: (staff? "登録名と同じ": "―")]];
 if(staff){
 basicRows = nameRows.concat([
 ["年齢", esc(c.age || "―")], ["性別", esc(c.gender || "―")],
@@ -7124,7 +7124,7 @@ return '<div class="sheet-form-head"><div class="pp-actions" style="margin:0 0 1
 + (staff? "特祀官登録票": "協力憑物登録票")+'　'+esc(c.id)+'</div>'
 + '<h1>'+esc(c.name)+'</h1><div class="sheet-detail-yomi">'+esc(c.yomi||"")+'</div>'
 + ((c.realName && c.realName !== c.name)
-? '<div class="sheet-card-realname">'+(staff? "本名：": "本名（真名）：")+esc(c.realName)
+? '<div class="sheet-card-realname">'+(staff? "本名：": "真名・呼び名・表記ゆれ：")+esc(c.realName)
 + (c.realNameYomi? '（'+esc(c.realNameYomi)+'）': '')+'</div>': '')
 + '<div class="sheet-detail-meta"><span class="sheet-pub'+(isPublished(c)? "": " private")+'">● '
 + (isPublished(c)? "公開登録": "非公開登録")+'</span>'
@@ -7191,7 +7191,7 @@ return '<div class="sheet-card-foot">'
 }
 
 const realNameLineHtml = (c, staff) => (c.realName && c.realName !== c.name)
-? '<div class="sheet-card-realname">' + (staff? "本名：": "本名（真名）：") + esc(c.realName)
+? '<div class="sheet-card-realname">' + (staff? "本名：": "真名・呼び名・表記ゆれ：") + esc(c.realName)
 + (c.realNameYomi? '（' + esc(c.realNameYomi) + '）': "") + '</div>': "";
 function staffCard(s, own){
 const mine = isMine(s);
@@ -7414,12 +7414,12 @@ placeholder:staff? "例：潮騒": "例：ふわり",
 hint:staff? ""
 : "識別しやすく呼びやすい、ニックネーム的な名前を付けてください（例：ふわり・みぞれ・はなび）。一覧・名簿・登録票にはこの登録名が表示され、庁内では原則として登録名で呼びます。「」は付けません。"})
 + ppField("yomi","登録名の読み",v.yomi,{wide:true,placeholder:staff? "例：しおさい": "例：ふわり"})
-+ ppField("realName",staff? "本名": "本名（真名）",v.realName,{wide:true,
-placeholder:staff? "例：山田 花子": "例：真名（不明な場合は「不明（真名未確認）」）",
++ ppField("realName",staff? "本名": "真名・呼び名・表記ゆれ",v.realName,{wide:true,
+placeholder:staff? "例：山田 花子": "例：マヨイガ、迷い家、マヨヒガ",
 hint:staff? "本名は登録名（祀名）と別に記入します。庁内では原則として登録名で呼び、本名は登録票の本名欄でのみ扱います。"
-: "本名（真名）は登録名（呼び名）と別に記入します。真名が不明な場合は「不明（真名未確認）」と記入してください。"})
-+ ppField("realNameYomi",staff? "本名の読み": "本名（真名）の読み",v.realNameYomi,{wide:true,
-placeholder:staff? "": "例：まことのな"});
+: "真名・呼び名・表記ゆれは登録名（呼び名）と別に記入します。伝承・記録に見られる呼び名や表記の違いを、読点で区切って並べてください。不明な場合は「不明」と記入してください。"})
++ ppField("realNameYomi",staff? "本名の読み": "真名・呼び名・表記ゆれの読み",v.realNameYomi,{wide:true,
+placeholder:""});
 if(staff){
 const roleParts = parseStaffRole(v.role);
 basicFields += ppField("age","年齢",v.age,{placeholder:"例：32歳、20代後半"})
@@ -7569,7 +7569,7 @@ const mineS = myStaff(), mineT = myTsukimono();
 const list = mineKind==="staff"? mineS: mineT;
 return '<div class="intra-page-head"><h1>自分の担当登録</h1>'
 + '<p>'+esc(participantUser.name)+'（'+esc(participantUser.id)+'）の担当登録です。職員と憑物はタブで切り替えます。'
-+ '憑物は、人間に協力する協力憑物として登録され、登録名（呼び名）で表示されます。本名（真名）は登録票に分けて記録されます。</p></div>'
++ '憑物は、人間に協力する協力憑物として登録され、登録名（呼び名）で表示されます。真名・呼び名・表記ゆれは登録票に分けて記録されます。</p></div>'
 + portalMsgHtml()
 + subtabsHtml(mineKind, mineS.length, mineT.length, "mine-kind")
 + '<div class="reg-card-size-row">'+regCardSizeHtml()+'</div>'
@@ -7613,7 +7613,7 @@ body = '<form class="staff-search-bar" id="tsukimonoSearchForm">'
 }
 return '<div class="intra-page-head"><h1>職員・協力憑物名簿</h1>'
 + '<p>職員が登録した職員・協力憑物の一覧です。職員と憑物はタブで切り替えます。登録職員でも絞り込めます。'
- + '憑物は、人間に協力する協力憑物として登録され、登録名（呼び名）で表示されます。本名（真名）は各登録票に分けて記録されます。</p></div>'
+ + '憑物は、人間に協力する協力憑物として登録され、登録名（呼び名）で表示されます。真名・呼び名・表記ゆれは各登録票に分けて記録されます。</p></div>'
 + subtabsHtml(othersKind, allStaff().filter(isPublished).length, allTsukimono().filter(isPublished).length, "others-kind")
 + (othersKind==="tsukimono"
 ? '<div class="chip-row"><button type="button" class="chip" data-portal-tab="targets">処置すべき憑物は「処置対象憑物一覧」へ</button></div>'
