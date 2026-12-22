@@ -871,6 +871,12 @@ white-space:nowrap;line-height:1.7}
 .danger-badge.d-高{background:#c95f16;color:#fff}
 .danger-badge.d-中{background:#a8861a;color:#fff}
 .danger-badge.d-低{background:#147d72;color:#fff}
+/* 危険度は憑物個体評価の総合で自動判定する（手動設定はしない） */
+.danger-auto{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:44px;
+padding:8px 11px;border:1px dashed var(--sheet-line,var(--pp-line));
+background:var(--sheet-accent-light,var(--pp-chip));color:var(--sheet-ink,var(--pp-ink))}
+.danger-auto .danger-score{font-size:.78rem;color:var(--sheet-muted,var(--pp-muted))}
+.danger-auto-result{margin-top:14px}
 .type-badge{display:inline-block;font-size:.75rem;padding:2px 10px;border-radius:999px;line-height:1.7;
 border:1px solid var(--pp-line);color:var(--pp-accent);background:var(--pp-chip)}
 .tsukimono-status{font-size:.8125rem;color:var(--pp-ink);white-space:nowrap}
@@ -1402,6 +1408,29 @@ color:var(--pp-muted)}
 .participant-portal .intra-shell{max-width:1360px;grid-template-columns:254px minmax(0,1fr);
 gap:22px;padding:26px 22px 52px}
 .participant-portal .intra-side{position:sticky;top:122px}
+/* 左メニューバー：「メニュー」「その他」は見出しでたためる。
+   バー全体は画面に追従しつつ、はみ出す分はバー自体をスクロールして動かせる */
+@media(min-width:721px){
+.participant-portal .intra-side{max-height:calc(100vh - 138px);max-height:calc(100dvh - 138px);
+overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
+scrollbar-color:var(--pp-accent2) transparent;padding-right:2px}
+.participant-portal .intra-side::-webkit-scrollbar{width:6px}
+.participant-portal .intra-side::-webkit-scrollbar-thumb{background:var(--pp-accent2);border-radius:3px}
+.participant-portal .intra-side::-webkit-scrollbar-track{background:transparent}
+}
+.participant-portal .side-panel>h3.side-fold-head{padding:0}
+.side-fold-btn{display:flex;align-items:center;gap:8px;width:100%;min-height:42px;
+padding:10px 14px;background:none;border:none;color:inherit;font:inherit;
+letter-spacing:inherit;text-align:left;cursor:pointer}
+.side-fold-btn:focus-visible{outline:2px solid #57d7e8;outline-offset:-2px}
+.side-fold-btn .cnt{background:var(--pp-danger,#b02a20);color:#fff;font-size:.68rem;
+padding:1px 8px;border-radius:9px;font-weight:700;white-space:nowrap;letter-spacing:normal}
+.theme-dark .side-fold-btn .cnt{color:#2a0a08}
+.side-fold-btn[aria-expanded="true"] .cnt{display:none}
+.side-fold-btn .fold-hint::before{content:"たたむ"}
+.side-fold-btn[aria-expanded="false"] .fold-hint::before{content:"開く"}
+.side-fold-btn[aria-expanded="true"] .fold-hint::after{transform:rotate(180deg)}
+.side-nav[hidden]{display:none}
 .participant-portal .side-panel,.participant-portal .widget,.participant-portal .intra-greet,
 .participant-portal .intra-page-head,.participant-portal .notice-card,
 .participant-portal .staff-search-bar,.participant-portal .staff-card,.participant-portal .tsukimono-card,
@@ -2926,6 +2955,58 @@ font-size:.8rem;white-space:normal;text-align:center;box-shadow:none}
 .mayo-profile-rows .row{grid-template-columns:6.2em minmax(0,1fr);gap:10px}
 }
 @media(prefers-reduced-motion:reduce){.mayo-room{transition:none}}
+
+/* 登録キャラクターのアイコン・登録画像の大きさ（小／中／大）。
+   大が今までの大きさで、小・中はそこから縮める。
+   一覧カード・登録票の画像は大きく、まよちゃんねるのアイコンは
+   押せる大きさを保つため控えめに縮める */
+body{--char-img-scale:1;--char-icon-scale:1}
+body.char-icon-m{--char-img-scale:.76;--char-icon-scale:.88}
+body.char-icon-s{--char-img-scale:.54;--char-icon-scale:.76}
+.sheet-card-image{height:calc(190px*var(--char-img-scale))}
+.sheet-detail-image{height:calc(330px*var(--char-img-scale))}
+@media(min-width:621px){
+.sheet-detail-head{grid-template-columns:calc(250px*var(--char-img-scale)) minmax(0,1fr)}
+}
+@media(max-width:620px){.sheet-detail-image{height:calc(320px*var(--char-img-scale))}}
+@media(max-width:480px){.sheet-detail-image{height:calc(260px*var(--char-img-scale))}}
+.mayo-avatar{width:calc(52px*var(--char-icon-scale));height:calc(52px*var(--char-icon-scale));
+font-size:calc(1.5rem*var(--char-icon-scale))}
+.mayo-avatar.small{width:calc(36px*var(--char-icon-scale));height:calc(36px*var(--char-icon-scale));
+font-size:calc(1.05rem*var(--char-icon-scale))}
+.mayo-panel-notice .mayo-avatar.small{width:calc(40px*var(--char-icon-scale));
+height:calc(40px*var(--char-icon-scale))}
+.mayo-avatar.mini{width:calc(34px*var(--char-icon-scale));height:calc(34px*var(--char-icon-scale));
+font-size:calc(.95rem*var(--char-icon-scale))}
+.mayo-avatar.sender{width:calc(44px*var(--char-icon-scale));height:calc(44px*var(--char-icon-scale));
+font-size:calc(1.05rem*var(--char-icon-scale))}
+.mayo-avatar.profile{width:calc(72px*var(--char-icon-scale));height:calc(72px*var(--char-icon-scale));
+font-size:calc(1.9rem*var(--char-icon-scale))}
+.mayo-greet .mayo-avatar{width:calc(56px*var(--char-icon-scale));height:calc(56px*var(--char-icon-scale));
+font-size:calc(1.6rem*var(--char-icon-scale))}
+.mayo-gate .mayo-avatar{width:calc(80px*var(--char-icon-scale));height:calc(80px*var(--char-icon-scale));
+font-size:calc(2.1rem*var(--char-icon-scale))}
+@media(max-width:560px){
+.mayo-greet .mayo-avatar{width:calc(50px*var(--char-icon-scale));height:calc(50px*var(--char-icon-scale));
+font-size:calc(1.4rem*var(--char-icon-scale))}
+}
+/* 大きさの切替（小・中・大） */
+.char-icon-size{display:inline-flex;align-items:center;gap:8px;font-size:.8rem}
+.char-icon-size .cis-label{font-weight:700;white-space:nowrap}
+.char-icon-size .cis-btns{display:inline-flex;border:1px solid var(--pp-line,#cbd5e1);
+border-radius:999px;overflow:hidden;background:var(--pp-panel,#fff)}
+.char-icon-size button{border:0;background:transparent;color:inherit;cursor:pointer;
+font:inherit;min-width:40px;min-height:36px;padding:5px 11px;line-height:1.2}
+.char-icon-size button+button{border-left:1px solid var(--pp-line,#cbd5e1)}
+.char-icon-size button[aria-pressed="true"]{background:var(--pp-accent,#40566b);
+color:#fff;font-weight:700}
+.char-icon-size button:focus-visible{outline:2px solid var(--pp-accent2,#0077a8);outline-offset:2px}
+.char-icon-size-row{display:flex;justify-content:flex-end;margin:0 0 12px}
+.mayo-page .char-icon-size{color:var(--mayo-ink)}
+.mayo-page .char-icon-size .cis-btns{border-color:var(--mayo-line)}
+.mayo-page .char-icon-size button+button{border-left-color:var(--mayo-line)}
+.mayo-page .char-icon-size button[aria-pressed="true"]{background:var(--mayo-ai)}
+.mayo-page .char-icon-size button:focus-visible{outline-color:var(--mayo-ai)}
 </style>
 </head>
 <body>
@@ -3747,7 +3828,9 @@ const STAFF_NOTICES = [];
    name … 登録名（呼びやすいニックネーム的な名前。「」で囲みません）
    realName / realNameYomi … 本名（真名）とその読み
    ownerId … 担当登録者の登録番号
-   danger … "特" / "高" / "中" / "低"
+   danger … "特" / "高" / "中" / "低"。手動設定ではなく、登録票の
+     「03 憑物個体評価」5項目の総合で自動判定する（表示も保存も自動。
+     個体評価がすべて測定不能な場合だけ、保存済みの値を判定保留として使う）
    status … "協力中" / "契約中" / "鎮護中" / "見守り中" / "連絡待ち" / "休眠中"
    published … 職員・協力憑物名簿に掲載するか（false で非公開） */
 const TSUKIMONO_RECORDS = [];
@@ -4972,6 +5055,8 @@ let recogRunning = false;
 let loginBusy = false;
 let portalTab = "home"; /* home / mine / others / targets / sites / archive / hyakki / chat（登録者相談所） / notices / operator。まよちゃんねるは別ページ（#/mayochan） */
 let portalTheme = "light"; /* light / dark（この画面を開いている間だけ保持） */
+let portalSideFolded = { menu:false, other:false }; /* 左メニューバー「メニュー」「その他」の折りたたみ（この画面を開いている間だけ保持） */
+let charIconSize = "large"; /* 登録キャラクターのアイコン・登録画像の大きさ small / medium / large（large が今までの大きさ。この画面を開いている間だけ保持） */
 let mineKind = "staff"; /* staff / tsukimono */
 let othersKind = "staff";
 let noticeCat = "すべて";
@@ -5009,7 +5094,44 @@ let portalMsgErr = false;
 
 const NOTICE_CATS = ["すべて","緊急討伐","監視業務","研究","祭祀・鎮護","訓練","事務連絡"];
 const STAFF_DEPTS = ["総務部","祭祀部","憑物管理部","公安部"];
+/* 課・室は所属部ごとに決まっている（「祀務庁とは」の組織表と同じ） */
+const STAFF_DIVISIONS = {
+"総務部":["総務課","人事課","会計課","広報課"],
+"祭祀部":["祭祀・鎮護課"],
+"憑物管理部":["調査課","研究課","管理課","記録管理課"],
+"公安部":["捜査課","鎮定課","特殊事案対策室"]};
+const STAFF_ROLE_CLASSES = ["祀事特殊事案対策官（一級）","祀事特殊事案対策官（二級）","一般職員","専門職"];
 const STAFF_STATUSES = ["勤務中","出動中","鎮守滞在中","休暇中"];
+const staffDivisionOptions = dept =>
+[["","未設定"]].concat(STAFF_DIVISIONS[dept] || []);
+/* 役職は所属部・課・室から作る（例：公安部長／鎮定課長／鎮定課長補佐）。
+   「なし」は平で、表示は区分だけになる */
+const staffRoleTitleOptions = (dept,division)=>{
+const opts = [["","なし"]];
+if(dept) opts.push(dept+"長");
+if(division) opts.push(division+"長", division+"長補佐");
+opts.push("係長","班長","主任");
+return opts;
+};
+/* 役職・区分は「鎮定課長・祀事特殊事案対策官（一級）」のように1つの文字列で保存する。
+   編集時は役職と区分に分けてプルダウンへ戻す（候補にない旧表記もそのまま残す） */
+function parseStaffRole(role){
+const parts = String(role||"").split("・").map(s=>s.trim()).filter(Boolean);
+if(!parts.length) return {title:"", roleClass:"一般職員"};
+return {title:parts.slice(0,-1).join("・"), roleClass:parts[parts.length-1]};
+}
+/* プルダウンの候補を入れ替える。現在の値が候補にない場合は先頭に残して消えないようにする */
+/* 協力憑物の副分類は、主分類と複合性を除いた分類から選ぶ */
+const tsukimonoSubOptions = mainType =>
+[["","なし"]].concat(TSUKIMONO_TYPES.map(t=>t.name)
+.filter(name=>name!=="複合性" && name!==mainType));
+function setSelectOptions(select, options, value){
+const pairs = options.map(o=>Array.isArray(o)? o: [o,o]);
+if(value && !pairs.some(([v])=>v===value)) pairs.unshift([value,value]);
+select.innerHTML = pairs.map(([v,label])=>
+'<option value="'+esc(v)+'"'+(v===value?' selected':'')+'>'+esc(label)+'</option>').join("");
+select.value = value || "";
+}
 const PORTAL_TABS = [["home","ホーム"],["mine","自分の担当登録"],["others","職員・協力憑物名簿"],
 ["targets","処置対象憑物一覧"],["sites","事案サイト一覧"],["archive","憑物管理部書庫"],["hyakki","百鬼夜行"],
 ["chat","登録者相談所"],["notices","業務連絡"],["operator","運営"]];
@@ -5748,6 +5870,16 @@ return '<header class="intra-top"><div class="intra-top-inner">'
 : '<a class="intra-public-link" href="#/home">公開サイトへ戻る</a>')
 + '</div></div></header>';
 }
+/* 登録キャラクターのアイコン・登録画像の大きさ切替（小／中／大。大が今までの大きさ） */
+function charIconSizeHtml(showLabel){
+return '<span class="char-icon-size" role="group" aria-label="登録キャラクターのアイコンの大きさ">'
++ (showLabel===false? '': '<span class="cis-label">登録アイコン</span>')
++ '<span class="cis-btns">'
++ [["small","小"],["medium","中"],["large","大"]].map(([v,label])=>
+'<button type="button" data-char-icon-size="'+v+'" aria-pressed="'
++ String(charIconSize===v)+'" title="'+label+'">'+label+'</button>').join("")
++ '</span></span>';
+}
 function loginStepsHtml(current){
 const steps = [["STEP 1","番号・パスワード"],["STEP 2","認識"],["STEP 3","入室"]];
 return '<ol class="login-steps">'+steps.map(([b,label],i)=>{
@@ -6120,6 +6252,46 @@ const v = Number(n);
 return v>=90? "S": v>=75? "A": v>=60? "B": v>=45? "C": "D";
 };
 const gradeToNumber = g => ({"S":95,"A":85,"B":70,"C":55,"D":35}[g] ?? "");
+/* 協力憑物の危険度は手動で設定せず、「03 憑物個体評価」5項目の総合で
+   自動判定する。S=5・A=4・B=3・C=2・D=1 とし、制御可能性だけは
+   高いほど安全なので逆転して数える（S=1 … D=5）。
+   総合（25点満点）20以上=特／16〜19=高／12〜15=中／11以下=低。
+   「測定不能または測定限界以下」の項目は除き、残りの項目で25点満点に
+   換算する。測定できる項目が一つもなければ判定保留とし、保存済みの
+   危険度（なければ「中」）をそのまま使う。
+   処置対象憑物・事案サイトには個体評価がないため、そちらの危険度は
+   従来どおり運営側で設定する。 */
+const EVAL_GRADE_POINTS = {S:5,A:4,B:3,C:2,D:1};
+function dangerAssessmentFromEvaluations(evaluations){
+let total = 0, count = 0;
+TSUKIMONO_EVALUATIONS.forEach(([name])=>{
+const p = EVAL_GRADE_POINTS[evaluations? evaluations[name]: ""];
+if(!p) return;
+total += name==="制御可能性"? 6-p: p;
+count++;
+});
+if(!count) return null;
+const score = Math.round(total/count*5);
+return { score, count,
+danger: score>=20? "特": score>=16? "高": score>=12? "中": "低" };
+}
+function dangerAssessmentOf(c){
+const evaluations = {};
+TSUKIMONO_EVALUATIONS.forEach(([name,desc,legacy])=>{
+evaluations[name] = (c && c.evaluations && c.evaluations[name])
+|| gradeFromNumber(c && c[legacy]) || "";
+});
+return dangerAssessmentFromEvaluations(evaluations);
+}
+const tsukimonoDanger = c=>{
+const a = dangerAssessmentOf(c);
+if(a) return a.danger;
+return ["特","高","中","低"].includes(c && c.danger)? c.danger: "中";
+};
+const dangerAutoHtml = a=> a
+? '<span class="danger-badge d-'+esc(a.danger)+'">危険度 '+esc(a.danger)+'</span>'
++ '<span class="danger-score">憑物個体評価の総合 '+a.score+'／25</span>'
+: '<span class="danger-score">判定保留（測定できる項目がありません）</span>';
 function charImage(c){
 const v = String((c && (c.image || c.imageUrl)) || "").trim();
 return (/^data:image\//.test(v) || /^https?:\/\//.test(v))? v: "";
@@ -6240,7 +6412,11 @@ const classification = (c.type||"―")
 : (c.sub? "（"+c.sub+"）": ""));
 basicRows = nameRows.concat([
 ["登録年", esc(c.registeredYear || "―")], ["顕現形態", esc(c.manifestation || "―")],
-["分類", esc(classification)], ["危険度", esc(c.danger || "―")],
+["分類", esc(classification)],
+["危険度", (()=>{ const a = dangerAssessmentOf(c);
+return esc(tsukimonoDanger(c))
++ (a? "（憑物個体評価の総合 "+a.score+"／25で自動判定）": "（個体評価が測定不能のため判定保留）");
+})()],
 ["状態", esc(c.status || "―")],
 ["場所・事案サイト", esc(((c.site||"")+(c.area? "（"+c.area+"）": "")) || "―")],
 ["担当部署", esc(c.dept || "―")], ["最終確認", esc(fmtDate(c.lastSeen))],
@@ -6262,6 +6438,7 @@ const noteValue = staff? c.note: (c.note || c.taboo);
 return '<div class="sheet-form-head"><div class="pp-actions" style="margin:0 0 14px">'
 + '<button type="button" class="sheet-btn secondary" data-sheet-back>一覧へ戻る</button>'
 + (isMine(c)? '<button type="button" class="sheet-btn" data-char-edit="'+kind+':'+esc(c.id)+'">この登録票を編集</button>': '')
++ '<span style="margin-left:auto">'+charIconSizeHtml()+'</span>'
 + '</div></div>'
 + '<div class="sheet-detail-head">'
 + '<div class="sheet-detail-image">'+(img? '<img src="'+esc(img)+'" alt="'+esc(c.name)+'の画像">'
@@ -6281,7 +6458,11 @@ return '<div class="sheet-form-head"><div class="pp-actions" style="margin:0 0 1
 '<div class="sheet-notice">各項目は S / A / B / C / D / 測定不能または測定限界以下 の6段階で評価します。</div>'
 + ratingGridHtml(BASIC_ABILITIES.map(([name,desc])=>({name,desc,value:basic[name]||""}))))
 + sheetSectionHtml("03", staff? "祀事特殊事案適性": "憑物個体評価",
-'<div class="sheet-notice">各項目は S / A / B / C / D / 測定不能または測定限界以下 の6段階で評価します。</div>'
+'<div class="sheet-notice">各項目は S / A / B / C / D / 測定不能または測定限界以下 の6段階で評価します。'
++ (staff? ''
+: '危険度はこの5項目の総合で自動判定します（S=5・A=4・B=3・C=2・D=1、制御可能性のみ逆転。'
++ '総合20以上＝特、16〜19＝高、12〜15＝中、11以下＝低。測定不能または測定限界以下の項目は除いて換算します）。')
++ '</div>'
 + ratingGridHtml(aptitudeItems))
 + sheetSectionHtml("04","技能", skillsDetailHtml(c))
 + sheetSectionHtml("05","契約", contractsDetailHtml(kind,c))
@@ -6357,7 +6538,8 @@ return '<article class="staff-card sheet-card'+(mine?" is-self":"")+'">'
 }
 function tsukimonoCard(r, own){
 const mine = isMine(r);
-return '<article class="tsukimono-card sheet-card danger-' + esc(r.danger) + '">'
+const danger = tsukimonoDanger(r);
+return '<article class="tsukimono-card sheet-card danger-' + esc(danger) + '">'
 + sheetCardImageHtml(r)
 + '<div class="sheet-card-body">'
 + '<div class="sheet-card-type">協力憑物（登録名）　'+esc(r.id)+'</div>'
@@ -6367,7 +6549,7 @@ return '<article class="tsukimono-card sheet-card danger-' + esc(r.danger) + '">
 + '<div class="sheet-card-yomi">' + esc(r.yomi || "") + '</div>'
 + realNameLineHtml(r, false)
 + '<div class="tsukimono-badges" style="margin-top:10px">'
-+ '<span class="danger-badge d-' + esc(r.danger) + '">危険度 ' + esc(r.danger) + '</span>'
++ '<span class="danger-badge d-' + esc(danger) + '">危険度 ' + esc(danger) + '</span>'
 + '<span class="type-badge">' + esc(r.type) + (r.sub ? '（' + esc(r.sub) + '）' : '') + '</span>'
 + '<span class="tsukimono-status"><span class="status-dot ts-' + esc(r.status) + '"></span>' + esc(r.status) + '</span>'
 + '</div>'
@@ -6396,14 +6578,14 @@ function filteredTsukimono(){
 const kw = tsukimonoSearch.keyword.trim();
 const list = allTsukimono().filter(r => isPublished(r) &&
 (tsukimonoSearch.type === "すべて" || r.type === tsukimonoSearch.type) &&
-(tsukimonoSearch.danger === "すべて" || r.danger === tsukimonoSearch.danger) &&
+(tsukimonoSearch.danger === "すべて" || tsukimonoDanger(r) === tsukimonoSearch.danger) &&
 (tsukimonoSearch.status === "すべて" || r.status === tsukimonoSearch.status) &&
 (tsukimonoSearch.owner === "すべて" || normalizeId(r.ownerId||"")===normalizeId(tsukimonoSearch.owner)) &&
 (!tsukimonoSearch.attention || r.status === "連絡待ち") &&
 (!kw || (r.id + r.name+(r.realName||"")+(r.realNameYomi||"") + (r.yomi || "") + r.type + (r.sub || "") + r.site + r.area + r.dept + r.summary + creatorName(r)).includes(kw)));
 if(tsukimonoSearch.sort === "recent") list.sort((a,b) => b.lastSeen.localeCompare(a.lastSeen));
 else if(tsukimonoSearch.sort === "id") list.sort((a,b) => a.id.localeCompare(b.id));
-else list.sort((a,b) => dangerRank(a.danger) - dangerRank(b.danger) || b.lastSeen.localeCompare(a.lastSeen));
+else list.sort((a,b) => dangerRank(tsukimonoDanger(a)) - dangerRank(tsukimonoDanger(b)) || b.lastSeen.localeCompare(a.lastSeen));
 return list;
 }
 const ownerOptionsHtml = current => '<option value="すべて">すべて</option>'
@@ -6425,8 +6607,12 @@ opts = opts||{};
 const id = "ppf-"+name;
 let control;
 if(opts.options){
+/* 候補は文字列、または [値, 表示名]。現在の値が候補にない旧データも消えないよう残す */
+const pairs = opts.options.map(o=>Array.isArray(o)? o: [o,o]);
+if(value && !pairs.some(([v])=>v===value)) pairs.unshift([value,value]);
 control = '<select id="'+id+'" name="'+name+'">'
-+ opts.options.map(o=>'<option'+(o===value?' selected':'')+'>'+esc(o)+'</option>').join("")+'</select>';
++ pairs.map(([v,label])=>'<option value="'+esc(v)+'"'+(v===value?' selected':'')+'>'
++ esc(label)+'</option>').join("")+'</select>';
 } else if(opts.textarea){
 control = '<textarea id="'+id+'" name="'+name+'" rows="'+(opts.rows||4)+'">'+esc(value||"")+'</textarea>';
 } else {
@@ -6565,20 +6751,32 @@ hint:staff? "本名は登録名（祀名）と別に記入します。庁内で�
 + ppField("realNameYomi",staff? "本名の読み": "本名（真名）の読み",v.realNameYomi,{wide:true,
 placeholder:staff? "": "例：まことのな"});
 if(staff){
+const roleParts = parseStaffRole(v.role);
 basicFields += ppField("age","年齢",v.age,{placeholder:"例：32歳、20代後半"})
 + ppField("gender","性別",v.gender)
 + ppField("dept","所属部",v.dept||"公安部",{options:STAFF_DEPTS})
-+ ppField("division","課・室",v.division,{placeholder:"例：鎮定課"})
-+ ppField("role","役職・区分",v.role,{wide:true,placeholder:"例：鎮定課長・祀事特殊事案対策官（一級）",
-hint:"役職持ちは「鎮定課長・…」のように役職を先に書き、平は役職を付けず区分だけを書きます。特祀官の等級（一級・二級）は、神霊感応力などの測定値・契約の安定性・対応実績を踏まえ、等級試験を受けて判定されます。任官時は原則として二級で、対応実績を積んで等級試験に合格した者が一級となります。"})
++ ppField("division","課・室",v.division||"",
+{options:staffDivisionOptions(v.dept||"公安部")})
++ ppField("roleTitle","役職",roleParts.title,
+{options:staffRoleTitleOptions(v.dept||"公安部", v.division||"")})
++ ppField("roleClass","区分",roleParts.roleClass,{options:STAFF_ROLE_CLASSES,
+hint:"役職が「なし」の場合は区分だけが表示されます（例：祀事特殊事案対策官（一級））。役職がある場合は「鎮定課長・祀事特殊事案対策官（一級）」のように表示されます。特祀官の等級（一級・二級）は、神霊感応力などの測定値・契約の安定性・対応実績を踏まえ、等級試験を受けて判定されます。任官時は原則として二級で、対応実績を積んで等級試験に合格した者が一級となります。"})
 + ppField("specialty","専門・担当",v.specialty,{wide:true})
 + ppField("status","状態",v.status||"勤務中",{options:STAFF_STATUSES});
 } else {
 const comps = Array.isArray(v.classificationComponents)? v.classificationComponents: [];
+/* 危険度の初期表示は、03の各項目の初期値（未設定はD）から自動判定する */
+const initialEvaluations = {};
+TSUKIMONO_EVALUATIONS.forEach(([name,desc,legacy])=>{
+initialEvaluations[name] = (v.evaluations && v.evaluations[name])
+|| gradeFromNumber(v[legacy]) || "D";
+});
+const initialDanger = dangerAssessmentFromEvaluations(initialEvaluations);
 basicFields += ppField("registeredYear","登録年",v.registeredYear,{placeholder:"例：2208年、平成期、推定100年以上前"})
 + ppField("manifestation","顕現形態",v.manifestation)
 + ppField("type","分類",v.type||"妖性",{options:TSUKIMONO_TYPES.map(t=>t.name)})
-+ ppField("sub","副分類",v.sub,{hint:"複合性以外で副分類がある場合。例：情報性"})
++ ppField("sub","副分類",v.sub||"",{options:tsukimonoSubOptions(v.type||"妖性"),
+hint:"副次的な性質がある場合に選びます。複合性の場合は、下の「複合する分類」で選びます。"})
 + '<div class="pp-field wide" id="classificationComponents"'
 + (v.type==="複合性"? '': ' hidden')+'>'
 + '<label>複合する分類</label><div class="pp-check-group">'
@@ -6586,7 +6784,10 @@ basicFields += ppField("registeredYear","登録年",v.registeredYear,{placeholde
 '<label><input type="checkbox" name="classificationComponents" value="'+esc(t.name)+'"'
 + (comps.includes(t.name)? ' checked':'')+'>'+esc(t.name)+'</label>').join("")
 + '</div></div>'
-+ ppField("danger","危険度",v.danger||"中",{options:TSUKIMONO_DANGERS})
++ '<div class="pp-field"><label>危険度（自動判定）</label>'
++ '<div class="danger-auto" data-danger-auto aria-live="polite">'
++ dangerAutoHtml(initialDanger) + '</div>'
++ '<p class="hint">「03 憑物個体評価」の5項目の総合で自動的に決まります。ここでは設定できません。</p></div>'
 + ppField("status","状態",v.status||"協力中",{options:TSUKIMONO_STATUSES})
 + ppField("site","場所・事案サイト",v.site,{wide:true,placeholder:"例：鬼手山（山岳サイト）"})
 + ppField("area","地域",v.area)
@@ -6629,13 +6830,19 @@ const cur = (v.aptitude && v.aptitude[name]) || gradeFromNumber(v[key]) || "D";
 return gradeSelectHtml("apt_"+key,name,desc,cur,false);
 }).join("") + '</div>';
 } else {
+const formEvaluations = {};
 aptitudeSection = '<div class="sheet-rating-grid">'
 + TSUKIMONO_EVALUATIONS.map(([name,desc,legacy])=>{
 const cur = (v.evaluations && v.evaluations[name]) || gradeFromNumber(v[legacy]) || "D";
+formEvaluations[name] = cur;
 return gradeSelectHtml("eval_"+name,name,desc,cur,false);
 }).join("") + '</div>'
 + '<p class="hint" style="color:var(--sheet-muted);font-size:.75rem;margin-top:12px">'
-+ '各項目は S / A / B / C / D / 測定不能または測定限界以下 の6段階で評価します。</p>';
++ '各項目は S / A / B / C / D / 測定不能または測定限界以下 の6段階で評価します。'
++ '危険度はこの5項目の総合で自動判定します（S=5・A=4・B=3・C=2・D=1、制御可能性のみ逆転。'
++ '総合20以上＝特、16〜19＝高、12〜15＝中、11以下＝低。測定不能または測定限界以下の項目は除いて換算します）。</p>'
++ '<div class="danger-auto danger-auto-result" data-danger-auto aria-live="polite">'
++ dangerAutoHtml(dangerAssessmentFromEvaluations(formEvaluations)) + '</div>';
 }
 /* 05 契約 */
 const contracts = contractsOf(kind,v);
@@ -6697,6 +6904,7 @@ return '<div class="intra-page-head"><h1>自分の担当登録</h1>'
 + '憑物は、人間に協力する協力憑物として登録され、登録名（呼び名）で表示されます。本名（真名）は登録票に分けて記録されます。</p></div>'
 + portalMsgHtml()
 + subtabsHtml(mineKind, mineS.length, mineT.length, "mine-kind")
++ '<div class="char-icon-size-row">'+charIconSizeHtml()+'</div>'
 + (list.length
 ? '<div class="staff-grid" style="margin-bottom:16px">'
 + list.map(c=> mineKind==="staff"? staffCard(c,true): tsukimonoCard(c,true)).join("")+'</div>'
@@ -6747,6 +6955,7 @@ return '<div class="intra-page-head"><h1>職員・協力憑物名簿</h1>'
 + (othersKind==="tsukimono"
 ? '<div class="chip-row"><button type="button" class="chip" data-portal-tab="targets">処置すべき憑物は「処置対象憑物一覧」へ</button></div>'
 : '')
++ '<div class="char-icon-size-row">'+charIconSizeHtml()+'</div>'
 + body;
 }
 function staffResultsHtml(list){
@@ -8381,7 +8590,7 @@ if(kind === "staff"){
     + (c.type === "複合性" && comps.length? "（"+comps.join("・")+"）"
       : (c.sub? "（"+c.sub+"）": ""));
   rows = [["区分", "協力憑物（"+c.id+"）"], ["分類", classification],
-    ["危険度", c.danger], ["状態", c.status], ["顕現形態", c.manifestation],
+    ["危険度", tsukimonoDanger(c)], ["状態", c.status], ["顕現形態", c.manifestation],
     ["場所・事案サイト", ((c.site || "")+(c.area? "（"+c.area+"）": ""))],
     ["担当部署", c.dept], ["概要", c.summary]];
 }
@@ -8522,7 +8731,9 @@ return '<header class="mayo-head">'
     + '<a class="mayo-pill" href="#/home">公開サイト</a>'
     + '<button type="button" class="mayo-pill" data-participant-logout>ログアウト</button>'
   : '<a class="mayo-pill" href="#/home">公開サイトへ戻る</a>')
-+ '</nav></header>';
++ '</nav>'
++ (loggedIn? charIconSizeHtml(): '')
++ '</header>';
 }
 function viewMayochan(){
 setBreadcrumb(null);
@@ -8995,7 +9206,15 @@ return '<div class="intra participant-portal theme-'+portalTheme+(hyakkiNoiseOn(
 + '<div class="meta"><span class="mono">登録番号 '+esc(u.id)+'</span>'
 + (isOperator()? '<br>運営者': '')+'</div>'
 + '</div></div>'
-+ '<nav class="side-panel" aria-label="職員ポータル内メニュー"><h3>メニュー</h3><ul class="side-nav">'
++ '<nav class="side-panel" aria-label="職員ポータル内メニュー">'
++ '<h3 class="side-fold-head"><button type="button" class="side-fold-btn" data-side-fold="menu"'
++ ' aria-expanded="'+String(!portalSideFolded.menu)+'" aria-controls="portalSideMenu">メニュー'
++ ((unreadNotices || urgentCount)
+  ? '<span class="cnt">'+(unreadNotices? '未読 '+unreadNotices: '')
+    + (unreadNotices && urgentCount? '・': '')
+    + (urgentCount? '緊急 '+urgentCount: '')+'</span>': '')
++ '<span class="fold-hint" aria-hidden="true"></span></button></h3>'
++ '<ul class="side-nav" id="portalSideMenu"'+(portalSideFolded.menu? ' hidden': '')+'>'
 + PORTAL_TABS.filter(([k])=>k!=="operator" || isOperator()).map(([k,label])=>'<li><button type="button" data-portal-tab="'+k+'"'
 + (portalTab===k? ' aria-current="page"': '')+'>'+label+(k==="archive"? ' <span aria-hidden="true">↗</span>': '')
   + (k==="hyakki"? '<span class="cnt">'+hyakkiSideBadge()+'</span>'
@@ -9006,7 +9225,12 @@ return '<div class="intra participant-portal theme-'+portalTheme+(hyakkiNoiseOn(
 : k==="mine"? '<span class="cnt cnt-reg">登録 '+(myStaff().length+myTsukimono().length)+'件</span>': '')
 + '</button></li>').join("")
 + '</ul></nav>'
-+ '<div class="side-panel"><h3>その他</h3><ul class="side-nav">'
++ '<div class="side-panel">'
++ '<h3 class="side-fold-head"><button type="button" class="side-fold-btn" data-side-fold="other"'
++ ' aria-expanded="'+String(!portalSideFolded.other)+'" aria-controls="portalSideOther">その他'
++ (mayoUnread? '<span class="cnt">未読 '+mayoUnread+'</span>': '')
++ '<span class="fold-hint" aria-hidden="true"></span></button></h3>'
++ '<ul class="side-nav" id="portalSideOther"'+(portalSideFolded.other? ' hidden': '')+'>'
 + '<li><a href="#/mayochan">まよちゃんねる ↗'
 + (mayoUnread? '<span class="cnt">未読 '+mayoUnread+'</span>': '')+'</a></li>'
 + '<li><a href="#/home">公開サイトへ戻る</a></li>'
@@ -9018,6 +9242,7 @@ return '<div class="intra participant-portal theme-'+portalTheme+(hyakkiNoiseOn(
 + '<div class="side-panel"><h3>表示</h3><dl class="side-info">'
 + '<dt>テーマ</dt><dd>'+(portalTheme==="dark"? "ダークモード": "ライトモード")
 + '　<button type="button" class="pp-btn small" data-theme-toggle>切り替える</button></dd>'
++ '<dt>登録アイコン</dt><dd>'+charIconSizeHtml(false)+'</dd>'
 + '<dt>百鬼夜行</dt><dd><span id="hyakkiNoiseStatus">'+esc(hyakkiNoiseUi().status)+'</span></dd>'
 + '<dt>登録者</dt><dd>'+esc(u.name)+(isOperator()? '（運営者）': '')+'</dd>'
 + '<dt>登録番号</dt><dd>'+esc(u.id)+'</dd>'
@@ -10161,6 +10386,8 @@ document.body.classList.toggle("portal-dark", page==="staff-portal" && !!partici
 document.body.classList.toggle("portal-light", page==="staff-portal" && !!participantUser && portalTheme!=="dark");
 document.body.classList.toggle("archive-mode", page==="staff-portal" && !!participantUser && portalTab==="archive");
 document.body.classList.toggle("mayochan-mode", page==="mayochan");
+document.body.classList.toggle("char-icon-s", charIconSize==="small");
+document.body.classList.toggle("char-icon-m", charIconSize==="medium");
 document.body.classList.toggle("hyakki-noise", page==="staff-portal" && !!participantUser && hyakkiNoiseOn());
 document.body.classList.toggle("editor-page", page==="edit");
 document.body.classList.toggle("emergency-page", page==="emergency");
@@ -10363,6 +10590,28 @@ document.querySelectorAll("[data-theme-toggle]").forEach(btn=>{
 btn.addEventListener("click",()=>{
 portalTheme = portalTheme==="dark"? "light": "dark";
 rerenderPortal(true);
+});
+});
+/* 登録キャラクターのアイコン・登録画像の大きさ（小／中／大。大が今までの大きさ）。
+   描き直さずその場で変えるので、スクロール位置や下書きはそのまま */
+document.querySelectorAll("[data-char-icon-size]").forEach(btn=>{
+btn.addEventListener("click",()=>{
+charIconSize = btn.dataset.charIconSize;
+document.body.classList.toggle("char-icon-s", charIconSize==="small");
+document.body.classList.toggle("char-icon-m", charIconSize==="medium");
+document.querySelectorAll("[data-char-icon-size]").forEach(b=>
+b.setAttribute("aria-pressed", String(b.dataset.charIconSize===charIconSize)));
+});
+});
+/* 左メニューバー「メニュー」「その他」の折りたたみ。
+   描き直さずその場で開閉するので、ページとバー自体のスクロール位置はそのまま */
+document.querySelectorAll("[data-side-fold]").forEach(btn=>{
+btn.addEventListener("click",()=>{
+const key = btn.dataset.sideFold;
+portalSideFolded[key] = !portalSideFolded[key];
+btn.setAttribute("aria-expanded", String(!portalSideFolded[key]));
+const list = document.getElementById(btn.getAttribute("aria-controls"));
+if(list) list.hidden = portalSideFolded[key];
 });
 });
 /* ポータル内メニュー・タブ */
@@ -10686,7 +10935,7 @@ char = Object.assign({}, common, {
 id: editing? editing.id: "SH-新規-"+Date.now().toString(36)+Math.floor(Math.random()*46656).toString(36),
 age:get("age"), gender:get("gender"),
 dept:get("dept"), division:get("division"),
-role:get("role")||"一般職員",
+role:[get("roleTitle"), get("roleClass")].filter(Boolean).join("・")||"一般職員",
 specialty:get("specialty"),
 partner: contracts.length && contracts[0].partner? contracts[0].partner: "なし",
 partnerRelation: contracts.length? contracts[0].condition: "",
@@ -10698,7 +10947,10 @@ registeredYear:get("registeredYear"), manifestation:get("manifestation"),
 type:get("type"), sub:get("sub"),
 classificationComponents: getAll("classificationComponents").filter(Boolean),
 uniqueAbilities,
-danger:get("danger"), status:get("status"), site:get("site"), area:get("area"),
+/* 危険度は憑物個体評価の総合で自動判定して保存する（判定保留時は従来値を維持） */
+danger:(()=>{ const a = dangerAssessmentFromEvaluations(evaluations);
+return a? a.danger: (editing && editing.danger) || "中"; })(),
+status:get("status"), site:get("site"), area:get("area"),
 dept:get("dept"), lastSeen: editing? editing.lastSeen: "2226-12-22",
 contractor: contracts.length? contracts[0].partner: "",
 contractorRelation: contracts.length? contracts[0].condition: "",
@@ -11208,12 +11460,55 @@ const input = form.querySelector("#sheetImageInput");
 if(input) input.value = "";
 }
 });
+/* 登録職員：所属部を変えると課・室の候補が、所属部・課・室を変えると役職の候補が切り替わる。
+   課長・室長などの役職は新しい課・室名に合わせて付け替える */
+const deptSelect = form.querySelector("#ppf-dept");
+const divisionSelect = form.querySelector("#ppf-division");
+const roleTitleSelect = form.querySelector("#ppf-roleTitle");
+if(deptSelect && divisionSelect && roleTitleSelect){
+let prevDept = deptSelect.value, prevDivision = divisionSelect.value;
+const refreshRoleTitles = ()=>{
+let title = roleTitleSelect.value;
+if(prevDivision && divisionSelect.value && title === prevDivision+"長")
+title = divisionSelect.value+"長";
+else if(prevDivision && divisionSelect.value && title === prevDivision+"長補佐")
+title = divisionSelect.value+"長補佐";
+else if(prevDivision && !divisionSelect.value
+&& (title === prevDivision+"長" || title === prevDivision+"長補佐")) title = "";
+else if(prevDept && title === prevDept+"長") title = deptSelect.value+"長";
+setSelectOptions(roleTitleSelect,
+staffRoleTitleOptions(deptSelect.value, divisionSelect.value), title);
+prevDept = deptSelect.value; prevDivision = divisionSelect.value;
+};
+deptSelect.addEventListener("change",()=>{
+const keep = (STAFF_DIVISIONS[deptSelect.value] || []).includes(divisionSelect.value)
+? divisionSelect.value: "";
+setSelectOptions(divisionSelect, staffDivisionOptions(deptSelect.value), keep);
+refreshRoleTitles();
+});
+divisionSelect.addEventListener("change", refreshRoleTitles);
+}
 const typeSelect = form.querySelector("#ppf-type");
 const compBox = form.querySelector("#classificationComponents");
+const subSelect = form.querySelector("#ppf-sub");
 if(typeSelect && compBox){
 typeSelect.addEventListener("change",()=>{
 compBox.hidden = typeSelect.value !== "複合性";
+/* 副分類の候補から新しい主分類を外す（主分類と同じだった副分類は「なし」に戻す） */
+if(subSelect) setSelectOptions(subSelect, tsukimonoSubOptions(typeSelect.value),
+subSelect.value === typeSelect.value? "": subSelect.value);
 });
+}
+/* 憑物個体評価を変えると、危険度の自動判定表示（01と03）をその場で更新する */
+const evalSelects = form.querySelectorAll('select[name^="eval_"]');
+if(evalSelects.length){
+const refreshDangerAuto = ()=>{
+const evaluations = {};
+evalSelects.forEach(sel=>{ evaluations[sel.name.slice(5)] = sel.value; });
+const html = dangerAutoHtml(dangerAssessmentFromEvaluations(evaluations));
+form.querySelectorAll("[data-danger-auto]").forEach(el=>{ el.innerHTML = html; });
+};
+evalSelects.forEach(sel=>sel.addEventListener("change", refreshDangerAuto));
 }
 const imageInput = form.querySelector("#sheetImageInput");
 if(imageInput){
