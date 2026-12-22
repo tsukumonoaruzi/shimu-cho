@@ -5363,24 +5363,297 @@ STAFF_NOTICES.forEach(n => {
 STAFF_MEMBERS.forEach(m => { delete m.clearance; });
 PARTICIPANTS.forEach(p => { delete p.dept; delete p.division; delete p.role;
   delete p.password; });
-/* 一般職員の登録は廃止したため、旧データに残っていた
-   特祀官でない職員9名の登録は、運営者がログインしたときに
-   共有データからも削除する（他の参加者の画面では名簿に出ないだけ）。
-   削除は同期の差分として送られ、共有側のレコード自体が消える。 */
-if(participantUser && isOperator()){
-  const removedNames = ["久遠寺律","高嶺司","倉持悠真","氷室慧","速水涼",
-    "日向結衣","文月栞","天宮葵","春日野咲"];
-  const nameKey = v => String(v || "").replace(/[\s　「」]/g, "");
-  const before = STAFF_MEMBERS.length;
-  for(let i = STAFF_MEMBERS.length - 1; i >= 0; i--){
-    const m = STAFF_MEMBERS[i];
-    const mine = !m.ownerId
-      || normalizeId(m.ownerId) === normalizeId(participantUser.id);
-    if(mine && (removedNames.includes(nameKey(m.name))
-      || removedNames.includes(nameKey(m.realName))))
-      STAFF_MEMBERS.splice(i, 1);
+/* 運営登録の入れ替え（2226-12-23、一度だけ）。
+   運営が登録する特祀官3名（化野・四二・〆）と協力憑物4体
+   （まよい・ときめき・8番・模普）を運営者の担当登録として登録し、
+   それ以外の職員・協力憑物の登録はすべて削除する。
+   処置対象憑物（TARGET_TSUKIMONO）は残す。
+   共有データへの反映は、運営者がログインしたときに同期の差分として
+   送られる（追加は upsert、削除はレコード自体の削除）。
+   実施済みの印を SITE_REGISTRY に残し、二度目は行わない
+   （後から参加者が登録した子や、運営者が編集・削除した登録を
+   勝手に戻したり消したりしないため）。印が共有側に保存される前に
+   通信が切れた場合は、次回ログイン時に不足分だけ補って再実行する。 */
+if(participantUser && isOperator() && !SITE_REGISTRY.operatorRegistry2226){
+  const skillsOf = spec => {
+    const skills = {運動:0,器用:0,格闘:0,操作:[],武器:[],武術:[],
+      視覚:0,聴覚:0,嗅覚:0,直感:0,検索:0,学術:[],芸術:[],
+      祀事知識:0,祀事技術:[],交渉:0,威圧:0,魅了:0,演技:0};
+    Object.entries(spec).forEach(([k,v])=>{
+      skills[k] = Array.isArray(v)
+        ? v.map(([name,level])=>({name:name, level:level})): v;
+    });
+    return skills;
+  };
+  const owner = { ownerId:participantUser.id, creator:participantUser.name,
+    image:"", imageUrl:"", sheetUrl:"", published:true, freeText:"" };
+  const staffSeeds = [
+    Object.assign({}, owner, {
+      id:"SH-0001", name:"化野", yomi:"あだしの",
+      realName:"化野 歩", realNameYomi:"あだしの あゆみ",
+      age:"34歳", gender:"女性", dept:"憑物管理部", division:"調査課",
+      role:"班長・祀事特殊事案対策官（一級）",
+      specialty:"処置サイトの現地調査・巡回監視",
+      profile:"境界耐性と霊的出力量の高い特祀官。数多くの事案サイトの監視・調査・発見を担当する。",
+      basicAbilities:{肉体:"A",持久:"S",知性:"A",意思:"A",敏捷:"B",幸運:"B"},
+      aptitude:{神霊感応力:"A",霊的親和性:"B",契約安定性:"B",境界耐性:"S",霊的出力量:"S"},
+      abSense:85, abAffinity:70, abContract:70, abBoundary:95, abOutput:95,
+      skills:skillsOf({運動:4,器用:3,格闘:2,操作:[["自動車",3],["馬",5]],
+        武器:[["薙刀",4],["和弓",3]],視覚:4,聴覚:5,嗅覚:3,直感:3,検索:2,
+        学術:[["民俗学",2],["生物学",4],["地学",3],["気象学",2]],
+        芸術:[["書道",4]],祀事知識:5,
+        祀事技術:[["結界術",5],["お祓い",2]],交渉:4,威圧:3,魅了:3,演技:2}),
+      contracts:[], partner:"なし", partnerRelation:"",
+      goodSites:"山岳サイト、森林サイト、祭祀サイト", badSites:"電脳サイト",
+      goodTypes:"神性、霊性、妖性、獣性、異界性", badTypes:"情報性",
+      personality:"常に笑顔を絶やさない。おっとりマイペースだが頑固。お世話焼き。",
+      likes:"散歩が好き。毎日数万歩歩く。",
+      goal:"異界入りし行方不明になった人を全員必ず助け出す。",
+      secret:"一緒に迷子になってしまい帰ってこなかった友人のさっちゃん（恵庭幸子）を探している。",
+      note:"公安部に通報された未登録の異界性憑物の調査には必ず当人を同行させること。"
+    }),
+    Object.assign({}, owner, {
+      id:"SH-0002", name:"四二", yomi:"よつじ",
+      realName:"八辻 万希", realNameYomi:"やつじ まき",
+      age:"28歳", gender:"女性", dept:"公安部", division:"特殊事案対策室",
+      role:"班長・祀事特殊事案対策官（一級）",
+      specialty:"危険憑物の制圧・緊急調査",
+      profile:"現場調査と制圧を専門とする特祀官。直感に優れており、撤退の見切りも速い。",
+      basicAbilities:{肉体:"B",持久:"A",知性:"B",意思:"A",敏捷:"B",幸運:"S"},
+      aptitude:{神霊感応力:"S",霊的親和性:"C",契約安定性:"B",境界耐性:"B",霊的出力量:"A"},
+      abSense:95, abAffinity:55, abContract:70, abBoundary:70, abOutput:85,
+      skills:skillsOf({運動:4,器用:5,格闘:2,
+        操作:[["大型車両",4],["重機",4],["自動車",4],["馬",3]],
+        武器:[["日本刀",3],["拳銃",3]],武術:[["空手",3]],
+        視覚:3,聴覚:3,嗅覚:3,直感:5,検索:3,
+        学術:[["言語学",3],["文学",4],["建築学",2],["美術",1]],
+        芸術:[["絵画",2]],祀事知識:4,
+        祀事技術:[["結界術",2],["浄化",5]],交渉:3,威圧:2,魅了:2,演技:3}),
+      contracts:[{partner:"8番", name:"対価関係",
+        condition:"四二が定期的に8番の生成する異界に迷い込む見返りとして、8番の力を借りることができる。",
+        strength:4, erosion:3}],
+      partner:"8番",
+      partnerRelation:"四二が定期的に8番の生成する異界に迷い込む見返りとして、8番の力を借りることができる。",
+      goodSites:"建築サイト、交通サイト、市街サイト", badSites:"森林サイト、祭祀サイト",
+      goodTypes:"獣性、情報性、異界性", badTypes:"神性、霊性",
+      personality:"常に冷静で判断が速い。賭けに強いが本人は無理に突っ込まない性格。私生活では大雑把だが、部屋は几帳面に片づけている。",
+      likes:"激辛料理が好き。未知の食べ物や味のものは積極的に試す。甘いものはそれ程は好まない。",
+      goal:"8番の根源を見つけ、8番から解放されること。",
+      secret:"最近あまりよく眠れない。",
+      note:"8番による侵食の深刻化の傾向あり。定期的な状態確認と、契約継続の可否の検討を行うこと。"
+    }),
+    Object.assign({}, owner, {
+      id:"SH-0003", name:"〆", yomi:"しめ",
+      realName:"風戸 正一", realNameYomi:"かざと しょういち",
+      age:"48歳", gender:"男性", dept:"総務部", division:"広報課",
+      role:"広報課長・祀事特殊事案対策官（二級）",
+      specialty:"公開文書の文面審査・報道対応",
+      profile:"国民に公開する文書の文面審査と報道対応を担当する特祀官。一日数百通のメールをさばいているので返信がめちゃくちゃ速い。",
+      basicAbilities:{肉体:"C",持久:"C",知性:"A",意思:"B",敏捷:"B",幸運:"B"},
+      aptitude:{神霊感応力:"B",霊的親和性:"B",契約安定性:"A",境界耐性:"C",霊的出力量:"D"},
+      abSense:70, abAffinity:70, abContract:85, abBoundary:55, abOutput:35,
+      skills:skillsOf({運動:3,器用:3,格闘:1,操作:[["自動車",3]],
+        視覚:2,聴覚:3,嗅覚:3,直感:3,検索:5,
+        学術:[["法学",3],["文学",2]],祀事知識:4,
+        祀事技術:[["祈祷",2],["おはらい",2]],交渉:5,威圧:3,魅了:2,演技:5}),
+      contracts:[{partner:"模普", name:"雇用関係",
+        condition:"〆が力を借りる対価として、模普を養う（庁公認）。",
+        strength:3, erosion:1}],
+      partner:"模普",
+      partnerRelation:"〆が力を借りる対価として、模普を養う（庁公認）。",
+      goodSites:"電脳サイト", badSites:"",
+      goodTypes:"情報性", badTypes:"神性、異界性",
+      personality:"温厚で話好き。話始めるとやや話が長い。二児の父、娘たちを溺愛している。お菓子を買っては課内で配っている。",
+      likes:"特に好き嫌いは無い。コーヒーをよく飲んでいる。日本酒が好きで日本各地の日本酒を飲み比べたい。",
+      goal:"祀事に関する情報をコントロールして情報災害を未然に防ぐ。",
+      secret:"最近健康診断の数値が気になる。",
+      note:"なし"
+    })
+  ];
+  const tsukimonoSeeds = [
+    Object.assign({}, owner, {
+      id:"TM-0001", name:"まよい", yomi:"",
+      realName:"マヨイガ、迷い家、マヨヒガ", realNameYomi:"",
+      registeredYear:"2135年", manifestation:"人間の児童の姿をとる",
+      type:"妖性", sub:"異界性", classificationComponents:[],
+      site:"東北・関東地方の山中（山岳サイト・森林サイト）",
+      area:"東北・関東地方全般", dept:"総務部 総務課", lastSeen:"2226-12-23",
+      uniqueAbilities:[{name:"まぼろし屋敷",
+        effect:"任意の地点に無人の屋敷を顕現させる。"}],
+      summary:"山中に突然現れる無人の不思議な屋敷の伝承をもとにした憑物。訪れた人に富をもたらす存在。人間のことが好き。",
+      handling:"人間に協力的かつ好意的な個体。固有能力を鎮守へ活用した。適度な距離感と礼節を保ち、接すること。",
+      caution:"重度の人見知り。登録済み特祀官とは話すことができるが、それ以外の職員や外部の人間との接触は可能な限り避けること。",
+      basicAbilities:{肉体:"C",持久:"C",知性:"B",意思:"B",敏捷:"B",幸運:"B"},
+      evaluations:{認識度:"A",境界干渉力:"A",制御可能性:"S",怪異耐性:"A",異能出力:"A"},
+      abManifest:85, abInfluence:85, abContractFit:95, abExistence:85, abOutput:85,
+      danger:"高",
+      skills:skillsOf({運動:2,器用:3,格闘:1,視覚:3,聴覚:3,嗅覚:4,直感:3,検索:3,
+        学術:[["建築学",4],["歴史",2]],祀事知識:3,
+        祀事技術:[["結界術",5]],交渉:4,威圧:2,魅了:4,演技:3}),
+      contracts:[{partner:"祀務庁長官", name:"感謝と畏敬による信仰",
+        condition:"協力を得る代わりに祀務庁が神恩感謝の儀を執り行う。",
+        strength:4, erosion:0}],
+      contractor:"祀務庁長官",
+      contractorRelation:"協力を得る代わりに祀務庁が神恩感謝の儀を執り行う。",
+      goodSites:"山岳サイト、森林サイト、水辺サイト", badSites:"市街サイト、建築サイト",
+      goodTypes:"神性、霊性、妖性、物性、異界性", badTypes:"獣性",
+      personality:"無邪気。基本的に好意的に接してくるが、見知らぬ人間への警戒心が強い。鎮守を大事にしてくれる人やお供えをしてくれる人を多少ひいきするきらいがある。",
+      likes:"人と話すのが好き。和菓子、駄菓子が好き。",
+      goal:"人間を喜ばせる。",
+      secret:"なし",
+      note:"特定の特祀官と契約関係を結んでいないが、全体に奉仕する存在。",
+      taboo:"特定の特祀官と契約関係を結んでいないが、全体に奉仕する存在。"
+    }),
+    Object.assign({}, owner, {
+      id:"TM-0002", name:"ときめき", yomi:"",
+      realName:"流行、時流、時めく", realNameYomi:"",
+      registeredYear:"2200年",
+      manifestation:"十代半ば～後半程度の人間の女性の姿をとる",
+      type:"情報性", sub:"", classificationComponents:[],
+      site:"全国（市街サイト・電脳サイト）", area:"全国",
+      dept:"憑物管理部 研究課", lastSeen:"2226-12-23",
+      uniqueAbilities:[{name:"時めかし",
+        effect:"任意のあらゆるもの、事柄の世間的な注目度を上昇あるいは下降させる。"}],
+      summary:"物事が流行するという事柄を具現化した存在な憑物。インフルエンサー。",
+      handling:"人間に好意的な個体だが協力的とは限らない。適度な距離感を保って接し、この憑物が興味を持つ事柄について常に注意を払うこと。能力の遂行そのものは邪魔できないため、有害な事柄に能力を行使した場合は、模普をはじめとする他の憑物の能力を駆使して効果の無効化を図ること。",
+      caution:"この憑物が興味を持った事柄が有害な事物の場合、過度に否定する、取り上げるなどといった刺激をしないこと。この憑物が有害事物に対して固有能力を行使したことを確認した場合、速やかに管理課及び鎮定課に知らせ、他の憑物の能力による無効化の手配を待つこと。",
+      basicAbilities:{肉体:"C",持久:"B",知性:"B",意思:"A",敏捷:"S",幸運:"B"},
+      evaluations:{認識度:"B",境界干渉力:"S",制御可能性:"C",怪異耐性:"B",異能出力:"A"},
+      abManifest:70, abInfluence:95, abContractFit:55, abExistence:70, abOutput:85,
+      danger:"高",
+      skills:skillsOf({運動:3,器用:3,格闘:2,視覚:4,聴覚:4,嗅覚:4,直感:3,検索:5,
+        学術:[["言語学",4],["歴史",4]],祀事知識:3,
+        祀事技術:[["浄化",2]],交渉:4,威圧:3,魅了:5,演技:3}),
+      contracts:[{partner:"祀務庁職員", name:"気まぐれ日雇い契約",
+        condition:"この憑物の固有能力を稀に活用する代わりに、能力の遂行そのものは邪魔しない。ただし、模普をはじめとする他の憑物の能力等により、能力の効果を打ち消すことは妨げない。",
+        strength:1, erosion:0}],
+      contractor:"祀務庁職員",
+      contractorRelation:"この憑物の固有能力を稀に活用する代わりに、能力の遂行そのものは邪魔しない。ただし、模普をはじめとする他の憑物の能力等により、能力の効果を打ち消すことは妨げない。",
+      goodSites:"市街サイト、電脳サイト、祭祀サイト", badSites:"山岳サイト",
+      goodTypes:"霊性、妖性、情報性、異界性", badTypes:"神性、獣性",
+      personality:"気まぐれで飽きっぽい。基本的に好意的に接してくるが、興味を持ったことが人間に有害なものでもあまり気にしない。インフルエンサー気質。",
+      likes:"人と話すのが好き。面白いもの、楽しそうなことが好き。ときめかないつまらない時間が嫌い。",
+      goal:"ときめくものを見つける。",
+      secret:"なし",
+      note:"特定の特祀官と強度の高い契約関係を結んでいないため気分で日々契約者を変える。他憑物との二重契約をタブーとする憑物との契約関係を結んでいる特祀官は接触不可とする。",
+      taboo:"特定の特祀官と強度の高い契約関係を結んでいないため気分で日々契約者を変える。他憑物との二重契約をタブーとする憑物との契約関係を結んでいる特祀官は接触不可とする。"
+    }),
+    Object.assign({}, owner, {
+      id:"TM-0003", name:"8番", yomi:"はちばん",
+      realName:"Backrooms、8番出口", realNameYomi:"",
+      registeredYear:"2162年",
+      manifestation:"不定形であり、特定の姿を持たないが、見る者に恐怖を覚えさせる見た目であることが多い。稀に十代半ばとみられる人間の少年の姿を取る",
+      type:"異界性", sub:"情報性", classificationComponents:[],
+      site:"全国（建築サイト・電脳サイト）", area:"全国",
+      dept:"公安部 特殊事案対策室", lastSeen:"2226-12-23",
+      uniqueAbilities:[{name:"Liminal Space",
+        effect:"何らかの条件を達成した対象を異界へと引き込む。"}],
+      summary:"リミナルスペースを具現化した存在な憑物。人間の常識は通じず、言葉もおそらく通じていない。捕獲はできなかったが、四二が保護されたことにより庁の管理下に置かれた。協力的ではないが、契約を通じてその力を利用している。",
+      handling:"協力的ではないため、できる限り接触を避ける。この憑物の生成した異界に引き込まれた際は速やかに身の安全を確保し、特殊事案対策室に連絡すること。",
+      caution:"不明",
+      basicAbilities:{肉体:"測定不能または測定限界以下",持久:"測定不能または測定限界以下",
+        知性:"測定不能または測定限界以下",意思:"測定不能または測定限界以下",
+        敏捷:"S",幸運:"B"},
+      evaluations:{認識度:"S",境界干渉力:"S",
+        制御可能性:"測定不能または測定限界以下",怪異耐性:"A",異能出力:"A"},
+      abManifest:95, abInfluence:95, abContractFit:"", abExistence:85, abOutput:85,
+      danger:"特",
+      skills:skillsOf({運動:5,器用:2,格闘:4,視覚:3,聴覚:3,嗅覚:5,直感:3,検索:1,
+        交渉:0,威圧:5,魅了:3,演技:3}),
+      contracts:[{partner:"四二", name:"対価関係",
+        condition:"四二が定期的に8番の生成する異界に迷い込む見返りとして、8番の力を借りることができる。",
+        strength:4, erosion:3}],
+      contractor:"四二",
+      contractorRelation:"四二が定期的に8番の生成する異界に迷い込む見返りとして、8番の力を借りることができる。",
+      goodSites:"", badSites:"", goodTypes:"", badTypes:"",
+      personality:"不明", likes:"不明", goal:"不明", secret:"不明",
+      note:"固有能力発動のトリガーとなる行為の解明を急ぐ。サイト・憑物分類との相性は判定不能。",
+      taboo:"固有能力発動のトリガーとなる行為の解明を急ぐ。サイト・憑物分類との相性は判定不能。"
+    }),
+    Object.assign({}, owner, {
+      id:"TM-0004", name:"模普", yomi:"もぶ",
+      realName:"無貌の群衆、有象無象", realNameYomi:"",
+      registeredYear:"2147年",
+      manifestation:"顔のない人間の姿を取る。容姿が常に一定ではなく老若男女に変貌するが、背格好は中肉中背。基本若者の姿を好む",
+      type:"情報性", sub:"", classificationComponents:[],
+      site:"全国（市街サイト・電脳サイト）", area:"全国",
+      dept:"総務部 広報課", lastSeen:"2226-12-23",
+      uniqueAbilities:[{name:"烏合の群衆",
+        effect:"匿名の人物としてあるいは人込みの中で、さも分裂したかのようにいっぺんにデマや流言を流し、またそれを無責任に盛り上げる。"}],
+      summary:"無責任な大衆、を具現化した存在な憑物。威勢は良いが臆病。口から出まかせや感情に任せた発言を垂れ流す。最近は冷笑ムーヴがマイブーム。",
+      handling:"デマや流言を不用意に盛り上げない、ネットリテラシーを高める。",
+      caution:"この憑物の発言を真面目に取り上げないこと。",
+      basicAbilities:{肉体:"C",持久:"C",知性:"A",意思:"B",敏捷:"A",幸運:"B"},
+      evaluations:{認識度:"C",境界干渉力:"B",制御可能性:"A",怪異耐性:"C",異能出力:"B"},
+      abManifest:55, abInfluence:70, abContractFit:85, abExistence:55, abOutput:70,
+      danger:"中",
+      skills:skillsOf({運動:3,器用:3,格闘:2,視覚:3,聴覚:3,嗅覚:3,直感:4,検索:5,
+        交渉:4,威圧:2,魅了:2,演技:5}),
+      contracts:[{partner:"〆", name:"雇用関係",
+        condition:"〆が力を借りる対価として、模普を養う（庁公認）。",
+        strength:3, erosion:1}],
+      contractor:"〆",
+      contractorRelation:"〆が力を借りる対価として、模普を養う（庁公認）。",
+      goodSites:"市街サイト、電脳サイト、祭祀サイト", badSites:"",
+      goodTypes:"神性、霊性、妖性、情報性", badTypes:"物性、獣性",
+      personality:"お調子者で無責任、やや怒りっぽくプライドが高い。",
+      likes:"酒、味の濃いものが好き。レスバも好き。能力が通じない冷静で頭のいい人間が苦手。",
+      goal:"より地位の高いもの、権力の強いものに労力をかけずに勝ちたい。",
+      secret:"なし", note:"なし", taboo:"なし"
+    })
+  ];
+  /* 既に登録済みの分はそのまま残し（運営者の編集を上書きしない）、
+     不足分だけ補う。それ以外の職員・協力憑物はすべて取り除く */
+  const keepOrSeed = (list, seeds) => seeds.map(seed =>
+    list.find(c => c.id === seed.id) || seed);
+  const nextStaff = keepOrSeed(STAFF_MEMBERS, staffSeeds);
+  const nextTsukimono = keepOrSeed(TSUKIMONO_RECORDS, tsukimonoSeeds);
+  STAFF_MEMBERS.splice(0, STAFF_MEMBERS.length, ...nextStaff);
+  TSUKIMONO_RECORDS.splice(0, TSUKIMONO_RECORDS.length, ...nextTsukimono);
+  nextStaff.forEach((c,i)=>{ if(typeof syncOrders !== "undefined") syncOrders.set(c, i*1000); });
+  nextTsukimono.forEach((c,i)=>{ if(typeof syncOrders !== "undefined") syncOrders.set(c, i*1000); });
+  /* 八岐蛇落地惡谷：宅地開発で周辺は無難な名前に改称されたが、
+     谷底一帯だけ旧地名のまま残る事案サイト */
+  if(!CASE_SITES.some(s => s.name === "八岐蛇落地惡谷")){
+    let siteNo = 49;
+    while(CASE_SITES.some(s => s.id === "SITE-" + String(siteNo).padStart(3,"0")))
+      siteNo += 1;
+    const yagijaSite = {
+      id:"SITE-" + String(siteNo).padStart(3,"0"),
+      name:"八岐蛇落地惡谷", kind:"山岳サイト［条件：夜間］",
+      region:"関東", area:"深来県八木台市蛇落町（旧・八岐蛇落地惡谷）",
+      danger:"高", status:"見守り中", trend:"横ばい",
+      access:"立入禁止", scale:"谷一帯（約40ha）",
+      dept:"憑物管理部 調査課", related:"", updated:"2226-12-23",
+      summary:"八岐蛇落地惡谷（やちじゃらくちあくこく）は、宅地開発に伴って周辺が八木台と改称された後も、谷底一帯だけが旧地名のまま残る指定区域である。開発区域から外れた谷は人の出入りが途絶え、夜間を中心に方向感覚の喪失や、存在しない標識の目撃が続いている。",
+      phenomena:"谷底で蛇の這うような音が響く。落石のないはずの斜面から小石が落ち続ける。旧地名の書かれた標識や境界杭が、設置記録のない場所に現れる。谷へ下りた者が、登り返すはずの斜面で何度も同じ地点へ戻る。",
+      history:"旧地名は八岐蛇落地惡谷。蛇の落ちる谷として近隣集落では近づくことを避けられてきた。宅地開発の際に周辺は八木台と改称され、谷底一帯は調整池と緑地として開発区域から外された。改称後も谷内での行方不明と転落が続き、祀事特殊処置サイトに指定された。",
+      response:"谷底への立入は禁止し、外周の観測機器と定期巡回で監視する。旧地名の標識を確認した場合は、触れずに位置と時刻を記録して調査課へ報告すること。年末年始の警戒週間は外周観測を強化する。",
+      entry:"入域は一級特祀官の指揮下で班単位のみ。単独入域は禁止。日没後の入域は原則として行わない。",
+      caution:"旧地名を地図アプリ等で検索すると、存在しない経路が谷底へ誘導される場合がある。案内表示が旧地名を示した場合は従わず、その場で引き返すこと。",
+      grade:"乙（要監視）",
+      nextAction:"年末年始の警戒週間に合わせ、外周観測を強化する。",
+      addenda:["補遺1（2226-12-23）｜周辺の宅地では、谷の旧地名を知らない住民が大半である。注意喚起は地名を伏せ、緑地への立入禁止として行うこと。"]
+    };
+    CASE_SITES.unshift(yagijaSite);
+    if(typeof syncAssignNewOrder === "function")
+      syncAssignNewOrder(CASE_SITES, yagijaSite, 0);
   }
-  if(STAFF_MEMBERS.length !== before && typeof scheduleSync === "function")
+  SITE_REGISTRY.operatorRegistry2226 = true;
+  if(typeof scheduleSync === "function") scheduleSync(0);
+}
+/* 採用情報の写真・過去問題PDFの埋め込みコピーが共有データに
+   入っている場合は、運営者がログインしたときに参照だけの形へ
+   戻して保存し直す（取得が重くて接続に失敗するのを防ぐため）。
+   表示側の埋め込みはそのまま残る。 */
+if(participantUser && isOperator()
+  && typeof recruitHasBundledDataUrls === "function"
+  && recruitHasBundledDataUrls(RECRUIT)
+  && typeof syncSnapshot !== "undefined"){
+  const saved = syncSnapshot.get("public_setting\nrecruit");
+  const cleaned = canonicalJson({ owner:null,
+    data:{ item:sanitizeRecruitForSync(RECRUIT) } });
+  if(saved !== cleaned && typeof scheduleSync === "function")
     scheduleSync(0);
 }
 }
@@ -5411,6 +5684,11 @@ let syncPushInFlight = false;
 let syncPushQueued = false;
 let syncTimer = null;
 let syncErrorShown = false;
+let syncRefreshInFlight = false;
+let syncRefreshPromise = null;
+let sharedBundleApplied = false; /* 共有データを一度でも画面へ反映したか */
+let syncRefreshDoneAt = 0;
+let syncRefreshFailures = 0;
 let lastSharedSignature = "";
 let pendingSharedState = null;
 let lastServerState = null;
@@ -5422,27 +5700,147 @@ const syncOrders = new WeakMap(); /* 項目オブジェクト -> 並び順 */
 const participantMeta = new WeakMap(); /* 登録者 -> {serverId, dirty, pendingPassword} */
 let syncIdCounter = 0;
 
-async function supabaseRpc(name, args){
-  let res;
-  try{
-    res = await fetch(SUPABASE_URL + "/rest/v1/rpc/" + name, {
-      method:"POST",
-      headers:{ "apikey":SUPABASE_KEY,
-        "Authorization":"Bearer " + SUPABASE_KEY,
-        "Content-Type":"application/json" },
-      body:JSON.stringify(args || {})
+/* 採用情報の職員の声の写真と過去問題PDFは同梱ファイルで、
+   共有データには参照（パス）だけを置く。公開用の単一ファイル版では
+   これらが埋め込み（data URL）になっているため、そのまま保存すると
+   共有データが数MBに膨らみ、取得が遅くなって接続に失敗しやすくなる。
+   埋め込みのコピーが共有へ送られないよう、送信前に参照へ戻し、
+   受け取った参照は表示用に埋め込みへ戻す（単一ファイル版のみ）。
+   運営者が新しく差し替えた写真・PDF（大きさが異なるもの）は
+   そのまま共有データに保存される。 */
+const RECRUIT_DEFAULT_FILES = (() => {
+  const voices = {}, exams = {};
+  (RECRUIT.voices || []).forEach(v => { if(v && v.dept) voices[v.dept] = v.photo; });
+  (RECRUIT.pastExams || []).forEach(p => {
+    if(p && p.year) exams[p.year] = { questions:p.questions, answers:p.answers };
+  });
+  return { voices:voices, exams:exams };
+})();
+function recruitBundledFile(kind, key, value){
+  /* kind: "voice" / "questions" / "answers"。埋め込みコピーなら
+     同梱ファイルの参照を、そうでなければ null を返す */
+  if(typeof value !== "string" || value.indexOf("data:") !== 0) return null;
+  const table = {
+    voice:{
+      "総務部 広報課":["voice-pr.jpg", 110311],
+      "憑物管理部 研究課":["voice-research.jpg", 109975],
+      "憑物管理部 調査課":["voice-patrol.jpg", 138099],
+      "祭祀部 祭祀・鎮護課":["voice-shrine.jpg", 159371],
+      "深来県地方事務所":["voice-window.jpg", 122799]
+    },
+    questions:{
+      "2226年度":["exam-2226-questions.pdf", 274969],
+      "2225年度":["exam-2225-questions.pdf", 275381],
+      "2224年度":["exam-2224-questions.pdf", 249825]
+    },
+    answers:{
+      "2226年度":["exam-2226-answers.pdf", 202645],
+      "2225年度":["exam-2225-answers.pdf", 198993],
+      "2224年度":["exam-2224-answers.pdf", 176125]
+    }
+  };
+  const hit = table[kind] && table[kind][key];
+  if(!hit || Math.abs(value.length - hit[1]) > 8) return null;
+  return "assets/" + hit[0];
+}
+function sanitizeRecruitForSync(item){
+  if(!item || typeof item !== "object") return item;
+  let changed = false;
+  const voices = Array.isArray(item.voices) ? item.voices.map(v => {
+    const ref = v && recruitBundledFile("voice", v.dept, v.photo);
+    if(!ref) return v;
+    changed = true;
+    return Object.assign({}, v, { photo:ref });
+  }) : item.voices;
+  const pastExams = Array.isArray(item.pastExams) ? item.pastExams.map(p => {
+    if(!p) return p;
+    const q = recruitBundledFile("questions", p.year, p.questions);
+    const a = recruitBundledFile("answers", p.year, p.answers);
+    if(!q && !a) return p;
+    changed = true;
+    const next = Object.assign({}, p);
+    if(q) next.questions = q;
+    if(a) next.answers = a;
+    return next;
+  }) : item.pastExams;
+  if(!changed) return item;
+  return Object.assign({}, item, { voices:voices, pastExams:pastExams });
+}
+function recruitHasBundledDataUrls(item){
+  return sanitizeRecruitForSync(item) !== item;
+}
+/* 共有から受け取った採用情報の参照を、表示できる形にそろえる。
+   単一ファイル版（既定が埋め込み）では埋め込みに戻し、
+   同梱ファイルがある版では参照のままにする。 */
+function restoreRecruitFilesForDisplay(item){
+  if(!item || typeof item !== "object") return item;
+  (item.voices || []).forEach(v => {
+    if(!v) return;
+    const def = RECRUIT_DEFAULT_FILES.voices[v.dept];
+    if(def && def.indexOf("data:") === 0
+      && typeof v.photo === "string" && v.photo.indexOf("assets/") === 0)
+      v.photo = def;
+  });
+  (item.pastExams || []).forEach(p => {
+    if(!p) return;
+    const def = RECRUIT_DEFAULT_FILES.exams[p.year];
+    if(!def) return;
+    ["questions", "answers"].forEach(kind => {
+      if(def[kind] && def[kind].indexOf("data:") === 0
+        && typeof p[kind] === "string" && p[kind].indexOf("assets/") === 0)
+        p[kind] = def[kind];
     });
-  }catch(e){
-    const err = new Error("network"); err.network = true; throw err;
+  });
+  return item;
+}
+
+/* 共有データの応答は遅いことがあるため、読み取りとログインは
+   一度失敗しても間を置いて再試行する（パスワード違い等の
+   4xx は再試行しない）。応答が返らないまま固まらないよう
+   1回ごとに上限時間も設ける。 */
+async function supabaseRpc(name, args){
+  const retryable = name === "shimu_get_public_state"
+    || name === "shimu_get_state" || name === "shimu_login";
+  const attempts = name === "shimu_get_state" ? 4 : retryable ? 3 : 1;
+  let lastErr = null;
+  for(let attempt = 0; attempt < attempts; attempt++){
+    if(attempt) await new Promise(r => setTimeout(r, attempt * 1800));
+    let res;
+    const controller = typeof AbortController !== "undefined"
+      ? new AbortController() : null;
+    const timer = controller
+      ? setTimeout(() => controller.abort(), 45000) : null;
+    try{
+      res = await fetch(SUPABASE_URL + "/rest/v1/rpc/" + name, {
+        method:"POST",
+        headers:{ "apikey":SUPABASE_KEY,
+          "Authorization":"Bearer " + SUPABASE_KEY,
+          "Content-Type":"application/json" },
+        body:JSON.stringify(args || {}),
+        signal:controller ? controller.signal : undefined
+      });
+    }catch(e){
+      if(timer) clearTimeout(timer);
+      const err = new Error("network"); err.network = true;
+      lastErr = err;
+      continue;
+    }
+    if(timer) clearTimeout(timer);
+    const text = await res.text();
+    let data = null;
+    try{ data = text ? JSON.parse(text) : null; }catch(e){ data = null; }
+    if(!res.ok){
+      const err = new Error((data && (data.message || data.hint)) || ("HTTP " + res.status));
+      err.status = res.status; err.data = data;
+      if((res.status >= 500 || res.status === 429) && attempt + 1 < attempts){
+        lastErr = err;
+        continue;
+      }
+      throw err;
+    }
+    return data;
   }
-  const text = await res.text();
-  let data = null;
-  try{ data = text ? JSON.parse(text) : null; }catch(e){ data = null; }
-  if(!res.ok){
-    const err = new Error((data && (data.message || data.hint)) || ("HTTP " + res.status));
-    err.status = res.status; err.data = data; throw err;
-  }
-  return data;
+  throw lastErr || new Error("network");
 }
 function syncToast(message){
   let el = document.getElementById("syncToast");
@@ -5553,7 +5951,8 @@ function buildLocalRecords(){
   });
   SYNC_OBJECTS.forEach(o => {
     records.push({ kind:"public_setting", id:o.id, owner_registration:null,
-      data:{ item:o.obj() } });
+      data:{ item:o.id === "recruit"
+        ? sanitizeRecruitForSync(o.obj()) : o.obj() } });
   });
   PARTICIPANTS.forEach(p => {
     const note = String(p.note || "").trim();
@@ -5656,7 +6055,8 @@ function applySharedRecords(records, scope){
       if(target && r.data && r.data.item && typeof r.data.item === "object"){
         const obj = target.obj();
         Object.keys(obj).forEach(k => delete obj[k]);
-        Object.assign(obj, r.data.item);
+        Object.assign(obj, r.id === "recruit"
+          ? restoreRecruitFilesForDisplay(r.data.item) : r.data.item);
       }
     });
   }
@@ -5698,6 +6098,7 @@ function applySharedBundle(bundle){
   /* 差し替え前の共有内容で署名を取る（差し替えで再取得が繰り返されないため） */
   const signature = stateSignature(bundle);
   applySharedRecords(bundle.records, bundle.scope);
+  sharedBundleApplied = true;
   lastSharedSignature = signature;
   pendingSharedState = null;
 }
@@ -5761,8 +6162,29 @@ async function fetchSharedBundle(){
   return { scope:"public", state:state,
     records:(state && state.records) || [] };
 }
-async function refreshSharedState(){
-  if(document.hidden || syncPushInFlight) return;
+function refreshSharedState(force){
+  /* 取得中なら、その完了を待てるよう既存の約束をそのまま返す */
+  if(syncRefreshInFlight && syncRefreshPromise) return syncRefreshPromise;
+  const p = refreshSharedStateInner(force);
+  syncRefreshPromise = p;
+  const clear = () => { if(syncRefreshPromise === p) syncRefreshPromise = null; };
+  p.then(clear, clear);
+  return p;
+}
+async function refreshSharedStateInner(force){
+  /* 取得が遅いときに定期取得が重なって通信を圧迫しないよう、
+     同時実行を止め、前回の完了から間隔を空ける。失敗が続くほど
+     間隔を広げ、一度だけの失敗では知らせを出さない。
+     ログイン照合中も取得を止め、照合を優先する。 */
+  if(document.hidden || syncPushInFlight || syncRefreshInFlight) return;
+  if(loginBusy && !force) return;
+  if(!force){
+    const gap = syncRefreshFailures >= 2 ? 60000
+      : syncRefreshFailures === 1 ? 30000 : 12000;
+    if(Date.now() - syncRefreshDoneAt < gap) return;
+  }
+  syncRefreshInFlight = true;
+  try{
   if(syncDirty && authToken){
     await pushSync();
     if(syncDirty) return;
@@ -5772,9 +6194,11 @@ async function refreshSharedState(){
     bundle = await fetchSharedBundle();
   }catch(e){
     if(e.status === 401 && authToken){ forceLogoutExpired(); return; }
-    syncFailed();
+    syncRefreshFailures += 1;
+    if(syncRefreshFailures >= 2) syncFailed();
     return;
   }
+  syncRefreshFailures = 0;
   syncRecovered();
   if(stateSignature(bundle) === lastSharedSignature) return;
   const active = document.activeElement;
@@ -5789,6 +6213,10 @@ async function refreshSharedState(){
   }
   applySharedBundle(bundle);
   rerenderPreservingScroll();
+  }finally{
+    syncRefreshInFlight = false;
+    syncRefreshDoneAt = Date.now();
+  }
 }
 async function fetchAndApplyShared(){
   const bundle = await fetchSharedBundle();
@@ -5878,6 +6306,18 @@ async function pushSync(){
   }
 }
 async function loginShared(id, password){
+  /* 定期取得（公開データ）が走っている間は通信が競合して照合や
+     読み込みが失敗しやすいため、先に終わるのを待つ。
+     編集中で保留されていた公開データもここで反映しておく
+     （採用情報の軽量化が共有側の内容を基にできるように）。 */
+  if(syncRefreshPromise){
+    try{
+      await Promise.race([syncRefreshPromise,
+        new Promise(r => setTimeout(r, 30000))]);
+    }catch(e){}
+  }
+  if(pendingSharedState && pendingSharedState.scope === "public")
+    applySharedBundle(pendingSharedState);
   const res = await supabaseRpc("shimu_login",
     { p_registration_number:id, p_password:password });
   authToken = res && res.token ? res.token : "";
@@ -5885,6 +6325,23 @@ async function loginShared(id, password){
   participantUser = { id:normalizeId(p.registration_number || id),
     name:p.display_name || "", operator:p.is_operator === true, note:"" };
   try{
+    /* 採用情報に写真・過去問題PDFの埋め込みコピーが入ったままだと
+       全データ取得そのものが重くて失敗し、ログイン後の軽量化まで
+       たどり着けない。運営者の場合は取得の前に、共有側から読み込んだ
+       採用情報を参照だけの形へ戻して保存し、取得を軽くする。
+       共有側を読み込めていない画面（単一ファイル版の初期表示など）
+       では、運営者の編集を初期値で上書きしないよう行わない。 */
+    const defaultsEmbedded = Object.values(RECRUIT_DEFAULT_FILES.voices)
+      .some(v => typeof v === "string" && v.indexOf("data:") === 0);
+    if(participantUser.operator && recruitHasBundledDataUrls(RECRUIT)
+      && (sharedBundleApplied || !defaultsEmbedded)){
+      try{
+        await supabaseRpc("shimu_upsert_record", { p_token:authToken,
+          p_kind:"public_setting", p_id:"recruit",
+          p_owner_registration:null,
+          p_data:{ item:sanitizeRecruitForSync(RECRUIT) } });
+      }catch(e){ /* 保存できなくても読み込み自体は試みる */ }
+    }
     let state = await supabaseRpc("shimu_get_state", { p_token:authToken });
     if(!state || !Array.isArray(state.records) || state.records.length === 0){
       /* 共有データが空なら、公開初期データだけを一度だけ投入する（非公開データは含めない） */
@@ -5895,6 +6352,7 @@ async function loginShared(id, password){
     applySharedBundle({ scope:"full", state:state,
       records:(state && state.records) || [] });
   }catch(e){
+    e.stage = "load"; /* 照合は済み、共有データの読み込みで失敗した */
     const token = authToken;
     authToken = "";
     participantUser = null;
@@ -5937,7 +6395,7 @@ function logoutShared(){
   ARCHIVE_RECORDS.splice(0, ARCHIVE_RECORDS.length);
   CHAT_ROOMS.splice(0, CHAT_ROOMS.length);
   if(token) supabaseRpc("shimu_logout", { p_token:token }).catch(() => {});
-  refreshSharedState();
+  refreshSharedState(true);
 }
 function forceLogoutExpired(){
   participantUser = null;
@@ -6046,8 +6504,8 @@ async function syncImportedParticipants(passwords){
   return { ok:ok, ng:ng };
 }
 function startSharedSync(){
-  refreshSharedState();
-  setInterval(refreshSharedState, 15000);
+  refreshSharedState(true);
+  setInterval(() => refreshSharedState(false), 15000);
   document.addEventListener("focusout", () => {
     setTimeout(() => {
       if(pendingSharedState && !isEditingSharedForm() && !syncDirty){
@@ -7397,7 +7855,8 @@ const SITE_MAP_POS = {
   "SITE-036":[139.85,36.75], "SITE-037":[140.00,35.85], "SITE-038":[138.35,34.85],
   "SITE-039":[137.05,34.95], "SITE-040":[136.85,34.55], "SITE-041":[135.15,34.85],
   "SITE-042":[135.85,34.25], "SITE-043":[132.35,34.95], "SITE-044":[131.35,34.05],
-  "SITE-045":[132.85,33.95], "SITE-046":[130.35,33.85], "SITE-047":[131.65,32.25]
+  "SITE-045":[132.85,33.95], "SITE-046":[130.35,33.85], "SITE-047":[131.65,32.25],
+  "SITE-049":[139.05,35.95]
 };
 const SITE_MAP_XY = {
   "SITE-004":[505,535], "SITE-006":[555,522], "SITE-010":[605,538],
@@ -8143,7 +8602,9 @@ return mayoSpeaker();
 }
 function chatSpeakerOptionsHtml(){
 ensureMayoSpeaker();
-const myS = myStaff(), myT = myTsukimono();
+/* まよいは運営者が管理人として発信するため、協力憑物としては出さない */
+const myS = myStaff(),
+  myT = myTsukimono().filter(m=>sheetNameKey(m.name)!=="まよい");
 return (myS.length? '<optgroup label="自分の担当登録（職員）">'
     + myS.map(m=>{
       const sub = [m.dept,m.division].filter(Boolean).join(" ");
@@ -8504,8 +8965,11 @@ for(let i=0;i<5;i++){
   const c = mayoSeedSpeaker(officerPool, i, 5, turn);
   if(c) speakers["o"+(i+1)] = { c:c, kind:"staff" };
 }
+/* まよいは管理人として別枠で発言する。8番は言葉が通じていないため、
+   談話室の既存の会話の発言者にはしない */
 const tsukimonoPool = mayoSeedPool(
-  TSUKIMONO_RECORDS.filter(c=>sheetNameKey(c.name)!=="まよい"));
+  TSUKIMONO_RECORDS.filter(c=>sheetNameKey(c.name)!=="まよい"
+    && sheetNameKey(c.name)!=="8番"));
 for(let i=0;i<4;i++){
   const c = mayoSeedSpeaker(tsukimonoPool, i, 4, turn);
   if(c) speakers["t"+(i+1)] = { c:c, kind:"tsukimono" };
@@ -8793,8 +9257,14 @@ function mayoProfileHtml(key){
 let name, yomi = "", img = "", initial = "", mayoi = false, rows = [], note = "";
 if(key === "mayoi"){
   mayoi = true; name = "まよい"; initial = "ま"; img = mayoiIcon();
-  rows = [["区分", "憑物（まよちゃんねる管理人）"],
-    ["概要", "まよちゃんねるの管理人だよ。お知らせを届けたり、談話室を見守ったりしているの。みんながのんびりお話しできる場所にしたいな。"]];
+  /* 協力憑物として登録されているまよい本人。分類・担当部署は登録票から引く */
+  const reg = TSUKIMONO_RECORDS.find(c=>sheetNameKey(c.name)==="まよい");
+  rows = [["区分", "協力憑物（まよちゃんねる管理人）"]];
+  if(reg){
+    rows.push(["分類", (reg.type || "") + (reg.sub? "（"+reg.sub+"）": "")],
+      ["担当部署", reg.dept || ""]);
+  }
+  rows.push(["概要", "まよちゃんねるの管理人だよ。お知らせを届けたり、談話室を見守ったりしているの。みんながのんびりお話しできる場所にしたいな。"]);
 } else {
   const i = String(key || "").indexOf(":");
   const kind = i < 0? "": key.slice(0,i), id = i < 0? "": key.slice(i+1);
@@ -10250,7 +10720,7 @@ async function editorImportAndSync(text){
     + (result.ng ? "（" + result.ng + "名はパスワード未設定などのため登録できませんでした）" : "")
     + "。";
   renderEditor(true);
-  refreshSharedState();
+  refreshSharedState(true);
 }
 
 function bindEditor(){
@@ -10359,7 +10829,7 @@ function bindEditor(){
       editorMsg = "登録者を保存できませんでした。通信状態をご確認ください。";
     }
     renderEditor(true);
-    refreshSharedState();
+    refreshSharedState(true);
   });
   const file = document.getElementById("editorImportFile");
   if(file) file.addEventListener("change", () => {
@@ -10733,9 +11203,13 @@ try{
 participant = await loginShared(normalizeId(input.value), enteredPassword);
 }catch(err){
 loginBusy = false;
-loginError = (err && (err.status === 400 || err.status === 401 || err.status === 403))
+loginError = (err && err.stage === "load")
+? "登録番号とパスワードは確認できましたが、共有データの読み込みに失敗しました。時間をおいて、もう一度入力してください。"
+  + "（" + (err.status ? "エラー " + err.status : "通信エラー") + "）"
+: (err && (err.status === 400 || err.status === 401 || err.status === 403))
 ? "登録番号またはパスワードが確認できません。入力内容をご確認のうえ、もう一度入力してください。"
-: "共有データに接続できませんでした。時間をおいて、もう一度入力してください。";
+: "共有データに接続できませんでした。時間をおいて、もう一度入力してください。"
+  + (err && err.status ? "（エラー " + err.status + "）" : "");
 route();
 return;
 }
