@@ -780,6 +780,12 @@ color:var(--pp-ink);box-shadow:inset 3px 0 0 var(--pp-accent2)}
 .participant-portal .side-nav button[aria-current="page"]::before{background:var(--pp-danger)}
 .participant-portal .side-nav .cnt{background:var(--pp-danger);color:#fff}
 .theme-dark .side-nav .cnt{color:#2a0a08}
+/* 自分の担当登録の件数は未読数ではないので、赤いバッジではなく
+   「登録 ○件」の控えめなチップで示す */
+.participant-portal .side-nav .cnt.cnt-reg{background:var(--pp-chip);color:var(--pp-muted);
+border:1px solid var(--pp-line);font-family:inherit;font-weight:600;letter-spacing:.02em}
+.participant-portal .side-nav button[aria-current="page"] .cnt.cnt-reg{
+background:rgba(255,255,255,.18);color:#fff;border-color:rgba(255,255,255,.45)}
 .participant-portal .side-info dt{color:var(--pp-muted)}
 .participant-portal .side-info .ok{color:var(--pp-ok)}
 .participant-portal .intra-greet{border-top:3px solid var(--pp-accent)}
@@ -8747,7 +8753,7 @@ return '<div class="intra participant-portal theme-'+portalTheme+(hyakkiNoiseOn(
     + (unreadNotices? '未読 '+unreadNotices: '')
     + (unreadNotices && urgentCount? '・': '')
     + (urgentCount? '緊急 '+urgentCount: '')+'</span>'
-: k==="mine"? '<span class="cnt">'+(myStaff().length+myTsukimono().length)+'</span>': '')
+: k==="mine"? '<span class="cnt cnt-reg">登録 '+(myStaff().length+myTsukimono().length)+'件</span>': '')
 + '</button></li>').join("")
 + '</ul></nav>'
 + '<div class="side-panel"><h3>その他</h3><ul class="side-nav">'
