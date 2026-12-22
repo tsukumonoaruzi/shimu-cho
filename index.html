@@ -1095,9 +1095,32 @@ color:var(--pp-ink);padding:10px 12px;font-size:.9375rem;line-height:1.6;border-
 .operator-badge{display:inline-block;background:var(--pp-accent);color:#fff;font-size:.68rem;font-weight:700;
 padding:1px 9px;margin-left:8px;vertical-align:2px;letter-spacing:.08em}
 .operator-actions{margin:0 0 14px;display:flex;gap:10px;flex-wrap:wrap}
-.pp-chat-del{margin-left:8px;padding:0 2px;border:0;background:none;color:var(--pp-muted);
-font-size:.72rem;text-decoration:underline;cursor:pointer}
-.pp-chat-del:hover{color:var(--pp-accent)}
+.pp-chat-edit,.pp-chat-del{margin-left:8px;padding:0 2px;border:0;background:none;color:var(--pp-muted);
+font-size:.72rem;text-decoration:underline;cursor:pointer;font-family:inherit}
+.pp-chat-edit:hover{color:var(--pp-accent)}
+.pp-chat-del:hover{color:var(--pp-danger)}
+.chat-edited{margin-left:6px;font-size:.68rem;opacity:.75}
+.pp-chat-msg:has(.chat-edit-box),.mayo-msg:has(.chat-edit-box){max-width:100%;width:100%}
+.mayo-msg-main:has(.chat-edit-box){flex:1}
+.chat-edit-box{--edit-ink:var(--pp-ink,#333);--edit-muted:var(--pp-muted,#777);
+--edit-line:var(--pp-line,#ddd);--edit-bg:var(--pp-input,#fff);
+--edit-accent:var(--pp-accent,#40566b);--edit-danger:var(--pp-danger,#9c3d28);
+width:100%;border:1px solid var(--edit-line);border-radius:4px 12px 12px 12px;
+background:var(--edit-bg);color:var(--edit-ink);padding:10px}
+.chat-edit-box textarea{display:block;width:100%;min-height:76px;resize:vertical;
+border:1px solid var(--edit-line);border-radius:8px;background:var(--edit-bg);
+color:var(--edit-ink);padding:9px 11px;font:inherit;font-size:.93rem;line-height:1.7}
+.chat-edit-box textarea:focus{outline:2px solid var(--edit-accent);outline-offset:1px}
+.chat-edit-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px}
+.chat-edit-hint{margin-right:auto;font-size:.72rem;color:var(--edit-muted);line-height:1.6}
+.chat-edit-btn{min-height:38px;padding:7px 14px;border:1px solid var(--edit-line);
+border-radius:8px;background:var(--edit-bg);color:var(--edit-ink);
+font:inherit;font-size:.82rem;font-weight:700;cursor:pointer}
+.chat-edit-btn:hover{border-color:var(--edit-accent);color:var(--edit-accent)}
+.chat-edit-btn.primary{background:var(--edit-accent);border-color:var(--edit-accent);color:#fff}
+.chat-edit-btn.primary:hover{color:#fff;filter:brightness(1.08)}
+.chat-edit-btn:focus-visible{outline:2px solid var(--edit-accent);outline-offset:2px}
+.chat-edit-error{margin-top:8px;font-size:.8rem;font-weight:700;color:var(--edit-danger);line-height:1.6}
 .sync-toast{position:fixed;left:50%;transform:translate(-50%,16px);z-index:120;
 bottom:calc(16px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
 max-width:min(92vw,520px);padding:10px 16px;border-radius:6px;background:#1d2733;color:#fff;
@@ -2901,9 +2924,14 @@ color:#fff;border-radius:14px 3px 14px 14px}
 .mayo-msg.mine .mayo-avatar.mini{background:var(--mayo-shu)}
 .mayo-msg.seed-mayoi .mayo-avatar.mini{border-radius:9px;background:var(--mayo-shu);
 font-family:var(--serif);box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
-.mayo-chat-del{margin-left:8px;padding:2px 4px;border:0;background:none;color:var(--mayo-muted);
+.mayo-chat-edit,.mayo-chat-del{margin-left:8px;padding:2px 4px;border:0;background:none;color:var(--mayo-muted);
 font-size:.72rem;text-decoration:underline;cursor:pointer;font-family:inherit;min-height:28px}
+.mayo-chat-edit:hover{color:var(--mayo-ai)}
 .mayo-chat-del:hover{color:#9c3d28}
+.chat-edit-box.mayo{--edit-ink:var(--mayo-ink);--edit-muted:var(--mayo-muted);
+--edit-line:var(--mayo-line);--edit-bg:#fff;--edit-accent:var(--mayo-ai);
+--edit-danger:#9c3d28;border-radius:3px 14px 14px 14px}
+.mayo-msg.mine .chat-edit-box.mayo{border-radius:14px 3px 14px 14px}
 .mayo-chat-form{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:16px}
 .mayo-sender-row{flex:1 1 100%;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .mayo-sender-row label{font-size:.8rem;font-weight:700;color:var(--mayo-ink)}
@@ -5271,6 +5299,7 @@ let chatSpeaker = ""; /* まよちゃんねる談話室の発信者。"staff:職
 let mayoProfileKey = ""; /* まよちゃんねるで基本情報を開いている発言者。"staff:職員ID"／"tsukimono:協力憑物ID"／"mayoi" */
 let readStateCache = null; /* 未読管理（まよちゃんねるのルーム・業務連絡）の既読位置。登録者ごとにこの端末へ保存する */
 let chatMessages = {}; /* roomId -> [{from, no, text, time, ts, system, mine, rid}]（共有データと同期） */
+let chatEditing = null; /* 編集中の発言 {key, kind, roomId, draft, variant, error}（この画面を開いている間だけ保持） */
 let editingChar = null; /* {kind, id} 編集中の自分の担当 */
 let viewingChar = null; /* {kind, id} 登録票を表示中の登録 */
 let deletingChar = null; /* {kind, id} 削除確認中の自分の担当 */
@@ -5983,7 +6012,9 @@ function buildLocalRecords(){
         owner_registration:m.no ? normalizeId(m.no) : null,
         data:{ roomId:roomId, from:m.from, no:m.no, text:m.text,
           time:m.time, ts:m.ts || 0,
-          speakerKind:m.speakerKind || "", speakerNo:m.speakerNo || "" } });
+          speakerKind:m.speakerKind || "", speakerNo:m.speakerNo || "",
+          editedAt:m.editedAt || 0,
+          seedKey:m.seedKey || "", seedOriginal:m.seedOriginal || "" } });
     });
   });
   return records;
@@ -6086,6 +6117,8 @@ function applySharedRecords(records, scope){
           from:d.from || "", no:d.no || r.owner_registration || "",
           speakerKind:d.speakerKind || "", speakerNo:d.speakerNo || "",
           text:d.text || "", time:d.time || "", ts:d.ts || 0, system:false,
+          editedAt:d.editedAt || 0,
+          seedKey:d.seedKey || "", seedOriginal:d.seedOriginal || "",
           mine:!!(participantUser
             && normalizeId(d.no || r.owner_registration || "") === normalizeId(participantUser.id)),
           rid:r.id });
@@ -6387,6 +6420,7 @@ function logoutShared(){
   lastServerState = null;
   syncSnapshot = new Map();
   chatMessages = {};
+  chatEditing = null;
   chatRoomId = "";
   chatDraft = "";
   mayoRoomId = "mayochan";
@@ -6444,9 +6478,194 @@ async function deleteChatMessage(rid){
   });
   if(!found) return;
   chatMessages[found.roomId].splice(found.index, 1);
+  if(chatEditing && chatEditing.key === "msg:" + rid) chatEditing = null;
   ensureChatSeeded();
   updateChatLogOnly();
   scheduleSync(0);
+}
+/* 発言の編集。投稿された発言は、自分の発言（運営者はすべて）を
+   その場で直せる。定番ルームに最初から残っている会話は運営者だけが
+   直せて、直した文は目印の発言（speakerKind:"mayo-seed-edit"）として
+   共有データに保存されるので、ほかの端末でも同じ文になる。
+   目印は発言としては表示せず、件数・未読・ログコピーにも数えない */
+const isChatMetaMessage = m => !!m
+  && (m.speakerKind === "mayo-room" || m.speakerKind === "mayo-seed-edit");
+function canEditChatMessage(m){
+  if(!m || m.system || isChatMetaMessage(m)) return false;
+  if(m.seed) return isOperator();
+  return !!m.rid && (!!m.mine || isOperator());
+}
+const chatEditKey = m => m.seed? "seed:" + m.seedKey: "msg:" + m.rid;
+const isEditingChat = m => !!chatEditing && chatEditing.key === chatEditKey(m);
+const chatEditedHtml = m => (m.editedAt || m.seedEdited)
+  ? '<span class="chat-edited">（編集済み）</span>': "";
+function chatEditActionsHtml(m, variant){
+  if(!canEditChatMessage(m)) return "";
+  const cls = variant === "mayo"? "mayo-chat-": "pp-chat-";
+  return '<button type="button" class="' + cls + 'edit" data-chat-edit="'
+    + esc(chatEditKey(m)) + '" data-chat-edit-variant="' + variant
+    + '" aria-label="' + esc(m.from || "発言者") + 'の発言を編集">編集</button>'
+    + (!m.seed && m.rid && (m.mine || isOperator())
+      ? '<button type="button" class="' + cls + 'del" data-chat-delete="'
+        + esc(m.rid) + '" aria-label="' + esc(m.from || "発言者")
+        + 'の発言を削除">削除</button>': "");
+}
+function chatEditBoxHtml(m, variant){
+  const draft = chatEditing? chatEditing.draft: "";
+  const rows = Math.min(7, Math.max(2,
+    draft.split("\n").length + Math.floor(draft.length / 42)));
+  const hint = variant === "mayo"
+    ? (isHachibanMessage(m)
+      ? "8番の発言は、保存すると文字化けして届くよ。"
+      : "Ctrl+Enterでも保存できるよ。")
+    : "Ctrl+Enterでも保存できます。";
+  return '<div class="chat-edit-box ' + variant + '">'
+    + '<textarea data-chat-edit-input rows="' + rows
+    + '" aria-label="発言を編集" placeholder="発言を入力">'
+    + esc(draft) + '</textarea>'
+    + (chatEditing && chatEditing.error
+      ? '<p class="chat-edit-error" role="alert">'
+        + esc(chatEditing.error) + '</p>': "")
+    + '<div class="chat-edit-actions"><span class="chat-edit-hint">'
+    + esc(hint) + '</span>'
+    + (m.seed && m.seedEdited
+      ? '<button type="button" class="chat-edit-btn" data-chat-edit-reset>'
+        + '元の文に戻す</button>': "")
+    + '<button type="button" class="chat-edit-btn" data-chat-edit-cancel>'
+    + 'キャンセル</button>'
+    + '<button type="button" class="chat-edit-btn primary" data-chat-edit-save>'
+    + '保存する</button></div></div>';
+}
+function findPostedChatMessage(rid){
+  let found = null;
+  Object.keys(chatMessages).forEach(roomId => {
+    const i = (chatMessages[roomId] || []).findIndex(m => m.rid === rid);
+    if(i >= 0) found = { roomId:roomId, index:i,
+      message:chatMessages[roomId][i] };
+  });
+  return found;
+}
+function findSeedChatMessage(seedKey){
+  const rooms = [MAYO_LEGACY_ROOM].concat(MAYO_PRESET_ROOMS);
+  for(const room of rooms){
+    const message = mayoSeedTalk(room.id)
+      .find(m => m.seedKey === seedKey);
+    if(message) return { roomId:room.id, message:message };
+  }
+  return null;
+}
+function focusChatEditInput(){
+  const input = document.querySelector("[data-chat-edit-input]");
+  if(!input) return;
+  input.focus({ preventScroll:true });
+  const end = input.value.length;
+  try{ input.setSelectionRange(end, end); }catch(e){}
+}
+function focusChatEditButton(key){
+  const btn = document.querySelector(
+    '[data-chat-edit="' + String(key).replace(/"/g, "") + '"]');
+  if(btn) btn.focus({ preventScroll:true });
+}
+function startChatEdit(key, variant){
+  const seed = String(key).indexOf("seed:") === 0;
+  const found = seed
+    ? findSeedChatMessage(String(key).slice(5))
+    : findPostedChatMessage(String(key).slice(4));
+  if(!found || !canEditChatMessage(found.message)) return;
+  chatEditing = { key:key, kind:seed? "seed": "posted",
+    roomId:found.roomId, variant:variant || "portal", error:"",
+    draft:variant === "mayo"
+      ? mayoDisplayText(found.message)
+      : String(found.message.text || "") };
+  updateChatLogOnly();
+  focusChatEditInput();
+}
+function cancelChatEdit(){
+  if(!chatEditing) return;
+  const key = chatEditing.key;
+  chatEditing = null;
+  updateChatLogOnly();
+  focusChatEditButton(key);
+}
+function removeSeedChatEdit(seed){
+  const list = chatMessages[seed.seedRoomId] || [];
+  const i = list.findIndex(m => m.speakerKind === "mayo-seed-edit"
+    && m.seedKey === seed.seedKey);
+  if(i >= 0) list.splice(i, 1);
+  if(!list.length) delete chatMessages[seed.seedRoomId];
+}
+function saveChatEdit(){
+  if(!chatEditing) return;
+  const editing = chatEditing;
+  const draft = String(editing.draft || "").trim();
+  if(!draft){
+    editing.error = editing.variant === "mayo"
+      ? "発言を入力してね。": "発言を入力してください。";
+    updateChatLogOnly();
+    focusChatEditInput();
+    return;
+  }
+  const seed = editing.kind === "seed";
+  const found = seed
+    ? findSeedChatMessage(editing.key.slice(5))
+    : findPostedChatMessage(editing.key.slice(4));
+  if(!found || !canEditChatMessage(found.message)){
+    chatEditing = null;
+    updateChatLogOnly();
+    return;
+  }
+  const m = found.message;
+  const newText = editing.variant === "mayo" && isHachibanMessage(m)
+    ? garbleHachibanText(draft): draft;
+  if(seed){
+    if(newText === m.seedOriginal){
+      /* 元の文と同じなら、上書きを消して既定の会話に戻す */
+      removeSeedChatEdit(m);
+    }else{
+      if(!chatMessages[m.seedRoomId]) chatMessages[m.seedRoomId] = [];
+      const list = chatMessages[m.seedRoomId];
+      let override = list.find(x => x.speakerKind === "mayo-seed-edit"
+        && x.seedKey === m.seedKey);
+      if(!override){
+        override = { rid:"mayo-seed-edit-" + m.seedKey,
+          speakerKind:"mayo-seed-edit", seedKey:m.seedKey,
+          system:false, mine:true, ts:0 };
+        list.push(override);
+      }
+      override.from = m.from;
+      override.no = participantUser.id;
+      override.speakerNo = m.speakerNo || "";
+      override.seedOriginal = m.seedOriginal;
+      override.text = newText;
+      override.time = m.time || "";
+      override.editedAt = Date.now();
+    }
+  }else{
+    if(newText === String(m.text || "")){
+      chatEditing = null;
+      updateChatLogOnly();
+      focusChatEditButton(editing.key);
+      return;
+    }
+    m.text = newText;
+    m.editedAt = Date.now();
+  }
+  chatEditing = null;
+  scheduleSync(0);
+  updateChatLogOnly();
+  focusChatEditButton(editing.key);
+}
+function resetSeedChatEdit(){
+  if(!chatEditing || chatEditing.kind !== "seed") return;
+  const key = chatEditing.key;
+  const found = findSeedChatMessage(key.slice(5));
+  if(found && canEditChatMessage(found.message)){
+    removeSeedChatEdit(found.message);
+    scheduleSync(0);
+  }
+  chatEditing = null;
+  updateChatLogOnly();
+  focusChatEditButton(key);
 }
 async function operatorSaveParticipant(item){
   let meta = participantMeta.get(item);
@@ -6531,6 +6750,17 @@ function startSharedSync(){
     }, 350);
   });
   document.addEventListener("click", e => {
+    if(e.target && e.target.closest){
+      const editBtn = e.target.closest("[data-chat-edit]");
+      if(editBtn){
+        startChatEdit(editBtn.dataset.chatEdit,
+          editBtn.dataset.chatEditVariant || "portal");
+        return;
+      }
+      if(e.target.closest("[data-chat-edit-save]")){ saveChatEdit(); return; }
+      if(e.target.closest("[data-chat-edit-cancel]")){ cancelChatEdit(); return; }
+      if(e.target.closest("[data-chat-edit-reset]")){ resetSeedChatEdit(); return; }
+    }
     const btn = e.target && e.target.closest
       ? e.target.closest("[data-chat-delete]") : null;
     if(btn) deleteChatMessage(btn.dataset.chatDelete);
@@ -6543,7 +6773,25 @@ function startSharedSync(){
     if(e.target.hasAttribute && e.target.hasAttribute("data-mayo-profile-backdrop"))
       closeMayoProfile();
   });
+  document.addEventListener("input", e => {
+    if(!chatEditing || !e.target || !e.target.hasAttribute
+      || !e.target.hasAttribute("data-chat-edit-input")) return;
+    chatEditing.draft = e.target.value;
+    if(chatEditing.error){
+      chatEditing.error = "";
+      const box = e.target.closest(".chat-edit-box");
+      const err = box? box.querySelector(".chat-edit-error"): null;
+      if(err) err.remove();
+    }
+  });
   document.addEventListener("keydown", e => {
+    if(chatEditing && e.target && e.target.hasAttribute
+      && e.target.hasAttribute("data-chat-edit-input")){
+      if(e.key === "Escape"){ e.preventDefault(); cancelChatEdit(); return; }
+      if(e.key === "Enter" && (e.ctrlKey || e.metaKey)){
+        e.preventDefault(); saveChatEdit(); return;
+      }
+    }
     if(e.key === "Escape" && mayoProfileKey) closeMayoProfile();
   });
 }
@@ -8713,13 +8961,17 @@ from:room.from || "記録管理課", no:"", text:text, time:"", system:true, min
 function chatLogHtml(room){
 const msgs = chatMessages[room.id]||[];
 if(!msgs.length) return '<p class="pp-note">まだ発言はありません。最初の発言をどうぞ。</p>';
-return msgs.map(m=>'<div class="pp-chat-msg'+(m.mine?" mine": m.system?" system":"")+'">'
+return msgs.filter(m=>!isChatMetaMessage(m))
+.map(m=>'<div class="pp-chat-msg'+(m.mine?" mine": m.system?" system":"")+'">'
 + '<div class="who"><b>'+esc(m.from)+'</b>'
 + ((m.speakerNo || m.no)? '（'+esc(m.speakerNo || m.no)+'）': '') + (m.time? '　'+esc(m.time): '')
-+ (m.rid && (m.mine || isOperator())
-  ? '<button type="button" class="pp-chat-del" data-chat-delete="'+esc(m.rid)+'">削除</button>': '')
++ chatEditedHtml(m)
++ (isEditingChat(m)? '': chatEditActionsHtml(m, "portal"))
 + '</div>'
-+ '<div class="bubble">'+esc(m.text)+'</div></div>').join("");
++ (isEditingChat(m)
+  ? chatEditBoxHtml(m, "portal")
+  : '<div class="bubble">'+esc(m.text)+'</div>')
++ '</div>').join("");
 }
 /* まよちゃんねるの発信者。登録者としては発言できないため、
    自分の担当登録の職員・協力憑物（運営者はまよいも）だけが選べる */
@@ -8819,7 +9071,7 @@ return '<div class="intra-page-head"><h1>登録者相談所</h1>'
 + '<textarea id="chatInput" rows="2" placeholder="メッセージを入力" aria-label="メッセージ">'+esc(chatDraft)+'</textarea>'
 + '<button type="submit" class="pp-btn primary">送信</button></form>'
 + '</section></div>'
-+ '<p class="pp-note">投稿した発言は共有され、ほかの端末にも表示されます。自分の発言は削除できます。'
++ '<p class="pp-note">投稿した発言は共有され、ほかの端末にも表示されます。自分の発言は編集・削除できます。'
 + '　<button type="button" class="pp-btn small" data-chat-copy="'+esc(room.id)+'">この部屋のログをコピー</button></p>'
 + portalMsgHtml();
 }
@@ -8855,8 +9107,9 @@ const MAYO_PRESET_ROOMS = [
 /* まよいの話し方は「まよいからのお知らせ」に合わせる。自称は「まよい」、
    語尾は「だよ」「なの」「〜てね」、呼びかけは「みんな」「おつかれさま」。
    ですます調にはしない。まよちゃんねる内の案内文も同じ話し方にする。 */
-/* 定番ルームに最初から残っている会話。表示専用で、共有データには
-   保存されない。新しい発言はこの下に続く。
+/* 定番ルームに最初から残っている会話。既定の文はここに持ち、
+   運営者が画面で直した文だけ目印の発言として共有データに保存される。
+   新しい発言はこの下に続く。
    発言者は運営登録の特祀官3名と協力憑物だけにし、部屋ごとに
    主な発言者を決める。8番は言葉が通じていないため普段は発言せず、
    「いつもの談話室」に季節ごとに一度だけ、文字化けした発言が
@@ -8869,8 +9122,9 @@ const MAYO_PRESET_ROOMS = [
    「いつもの談話室」で一度だけ。鎮守は特祀官各自の拠点、
    売店は祀務庁舎内。
    口調は各自の性格に合わせ、季節・部屋が変わっても変えない。
-   化野=上品で丁寧な女性の話し方。「〜ですわ」「〜いたしましょう」
-   と柔らかく、世話焼きなところは譲らない。散歩と山の話。
+   化野=上品な丁寧語で話す女性。「〜です」「〜ます」「〜ください」を
+   基本に、柔らかく落ち着いた言い方にする。お嬢様口調にはしない。
+   世話焼きなところは譲らない。散歩と山の話。
    四二=ダウナーで低体温だが、言い方はすっきり短い。眠い・だるいと
    ぼやきつつ判断は速い。激辛と未知の味にだけ少し前のめり。
    〆=温厚で話が長く、説明しがち。お菓子を配り、娘と日本酒の話。
@@ -8889,15 +9143,15 @@ const MAYO_SEED_TALK = {
 winter: {
   "mayochan": [
     ["まよい","21:04","みんな、こんばんは。今日もおつかれさま。さむかったねえ。"],
-    ["化野","21:06","お疲れさまでございます。本日は山道を三万歩ほど歩いてまいりました。霜柱を踏む音が、たいそう心地よかったですわ。"],
+    ["化野","21:06","お疲れさまでございます。本日は山道を三万歩ほど歩いてまいりました。霜柱を踏む音が、たいそう心地よかったです。"],
     ["四二","21:09","三万歩……。聞いただけで足がだるい。凍傷とか、大丈夫？"],
-    ["化野","21:11","ご心配ありがとうございます。四二さんこそ、顔色がすぐれないようにお見受けしますけれど。"],
+    ["化野","21:11","ご心配ありがとうございます。四二さんこそ、顔色がすぐれないようにお見受けします。無理はなさらないでくださいね。"],
     ["四二","21:12","寝不足なだけ。まあ、平気。"],
     ["〆","21:15","いやあ、私も今日は課内に柚子飴を配って回りましてね。娘たちにも好評で、次女なんて二個目をねだるんですよ。喉にもいいし、香りも爽やかで、冬の売店の定番にしたいくらいです。"],
     ["ときめき","21:17","え待って、柚子飴のパケ黄色いの可愛すぎない？　並べたら絶対盛れるやつじゃん"],
     ["模普","21:20","飴に映えを求める時代かよ。俺は炬燵と酒があれば冬は越せる。……炬燵、まだ出してないけどな"],
     ["ときめき","21:21","炬燵もガチで優勝。もう出たくないもん"],
-    ["化野","21:24","炬燵には、やはりみかんですわね。模普さんも、飲み過ぎる前に温かいお茶をどうぞ。"],
+    ["化野","21:24","炬燵には、やはりみかんですね。模普さんも、飲み過ぎる前に温かいお茶をどうぞ。"],
     ["まよい","21:26","みかんもいいな。ねえ、まよいお饅頭が食べたいの。明日、買ってきてほしいな。"],
     ["〆","21:28","任せてください、明日の昼に売店へ寄りますから。ついでに課内にも配ります。お菓子はみんなで食べるのが一番ですからね。"],
     ["四二","21:31","ついでに激辛せんべいもお願い。新味が出たらしい。……未知の辛さは、ちょっと気になる。"],
@@ -8936,30 +9190,30 @@ winter: {
   ],
   "mayo-preset-yakin": [
     ["四二","01:12","限界夜勤の民、生存確認。……眠い。交代時刻は守って、無理はなしで。"],
-    ["化野","01:15","巡回から戻りました。星が澄んでいて、歩くのが楽しかったですわ。温かいお茶を淹れましたので、よろしければどうぞ。"],
+    ["化野","01:15","巡回から戻りました。星が澄んでいて、歩くのが楽しかったです。温かいお茶を淹れましたので、よろしければどうぞ。"],
     ["模普","01:17","深夜に三万歩とか、化野さんだけ別次元じゃん。俺は限界。酒と濃いラーメンが恋しい。……誰か奢って"],
     ["〆","01:21","私も深夜のメール対応が一段落しましてね。コーヒーは三杯目です。夜中の文面審査は目にきますが、朝には皆さんが読むものですから、丁寧にやらないとですねえ。"],
     ["四二","01:24","カフェイン、そろそろ計画的に。仮眠取れる人は取って。判断鈍る前に。"],
     ["模普","01:26","正論やめてくれ、四二に言われると言い返せないんだよ。……仮眠はするけど、負けたわけじゃないからな"],
-    ["化野","01:30","毛布と湯たんぽを用意いたしました。休むときは、きちんと休んでくださいましね。そこは譲れませんの。"],
+    ["化野","01:30","毛布と湯たんぽを用意いたしました。休むときは、きちんと休んでくださいね。そこは譲れません。"],
     ["まよい","01:33","みんな、本当におつかれさま。まよい、見守ってるからね。あったかくして、無理しないでね。"],
     ["模普","01:35","……まあ、まよいに言われたら休むしかないか。俺は素直だからな。ほんとだぞ"],
     ["四二","01:38","明けたらすぐ帰る。朝ごはんは味の濃い味噌汁。以上。"],
     ["〆","01:41","明けの朝ごはん、売店のおにぎりもおすすめですよ。娘たちの弁当の話は、また今度にしましょうねえ。"],
-    ["化野","01:44","朝の散歩は私にお任せください。皆さまは、ゆっくりお休みになってくださいませ。"]
+    ["化野","01:44","朝の散歩は私にお任せください。皆さまは、ゆっくりお休みください。"]
   ]
 },
 spring: {
   "mayochan": [
     ["まよい","21:03","みんな、こんばんは。今日は風が気持ちよかったね。"],
-    ["化野","21:07","お疲れさまでございます。山の若草が芽吹いて、歩くたびに良い香りがいたしました。本日も数万歩、気持ちの良い一日でしたわ。"],
+    ["化野","21:07","お疲れさまでございます。山の若草が芽吹いて、歩くたびに良い香りがいたしました。本日も数万歩、気持ちの良い一日でした。"],
     ["四二","21:10","花粉、大丈夫？　私は目がだるい。帰ったら顔洗って寝たい。"],
     ["〆","21:13","いやあ春ですねえ。今日は課内に桜餅を配りました。葉の塩気が甘さを引き立てるんですよね。娘たちも葉っぱごと食べる派で、好みが似てきましたよ。"],
     ["ときめき","21:15","桜餅のピンク可愛すぎ。桜の下で撮ったらビジュ良すぎて無理"],
     ["模普","21:18","花見で酒が飲めれば何でもいい民、ここにいます。花より団子、団子より酒。異論はレスバでどうぞ。……場所取りは誰かやってくれ"],
-    ["化野","21:21","模普さんも、たまにはお茶で花見をなさってはいかがでしょう。草餅の蓬は、摘む場所で香りが違うんですのよ。"],
+    ["化野","21:21","模普さんも、たまにはお茶で花見をなさってはいかがでしょう。草餅の蓬は、摘む場所で香りが違いますよ。"],
     ["まよい","21:24","草餅もいいな。ねえ、まよいお饅頭も食べたいの。明日、買ってきてほしいな。"],
-    ["化野","21:27","承知いたしました。売店で草餅と一緒に買ってまいりますわ。お散歩のついでに寄れますから。"],
+    ["化野","21:27","承知いたしました。売店で草餅と一緒に買ってまいります。お散歩のついでに寄れますので。"],
     ["四二","21:30","山椒せんべいもお願い。春の辛さ、未知数。……ちょっと試したい。"],
     ["ときめき","21:32","山椒のしびれ流行りそう。あ待って、新しい歌流れてる、そっちも気になる！"],
     ["模普","21:35","ときめきの興味、秒で移るの草。俺の話も秒で流されたけどな。まあ、慣れてる"],
@@ -8994,12 +9248,12 @@ spring: {
     ["まよい","20:28","まよいは、みんなと話すのを選ぶね。それが一番ときめくの。"]
   ],
   "mayo-preset-yakin": [
-    ["化野","01:09","巡回から戻りました。若草の香りがして、鳥の声も増えてまいりましたわ。どなたか、温かいお茶はいかがでしょう。"],
+    ["化野","01:09","巡回から戻りました。若草の香りがして、鳥の声も増えてまいりました。どなたか、温かいお茶はいかがですか。"],
     ["四二","01:12","……くしゅん。あー、花粉。目もだるいし、もう帰って寝たい。"],
     ["模普","01:14","四二のくしゃみ、初めて聞いた。レアじゃん。録音しとけばよかった"],
     ["四二","01:15","うるさい。ティッシュ取って。"],
     ["〆","01:19","私の机、新年度の書類で山になってましてね。コーヒーを淹れ直したんですが、置く場所を探す方が大変でしたよ。春は文書も芽吹くように増えますねえ。"],
-    ["化野","01:23","書類の山も、休憩をはさめば崩れませんわ。毛布は薄手のものに替えましたので、仮眠の際はお使いくださいませ。"],
+    ["化野","01:23","書類の山も、休憩をはさめば崩れません。毛布は薄手のものに替えましたので、仮眠の際にお使いください。"],
     ["模普","01:26","俺は酒と濃い朝ごはんが恋しい。鳥の声が子守歌に聞こえる時点で限界だわ。……朝ごはん、誰か奢って"],
     ["まよい","01:30","みんな、本当におつかれさま。まよい、見守ってるからね。無理しないでね。"],
     ["模普","01:32","……まあ、まよいに言われたらな。仮眠するわ。起こすときは優しくな"],
@@ -9009,12 +9263,12 @@ spring: {
 summer: {
   "mayochan": [
     ["まよい","21:05","みんな、こんばんは。今日も暑かったねえ。涼んでいってね。"],
-    ["化野","21:08","お疲れさまでございます。夕方の山道は風が通って、たいそう気持ちよかったですわ。冷たい麦茶を淹れましたので、よろしければどうぞ。"],
+    ["化野","21:08","お疲れさまでございます。夕方の山道は風が通って、たいそう気持ちよかったです。冷たい麦茶を淹れましたので、よろしければどうぞ。"],
     ["四二","21:11","水分、取ってる？　私はもうだるくて。暑い日の巡回は無理しないのが一番。"],
     ["〆","21:14","いやあ暑いですねえ。今日は課内に塩飴を配りました。娘たちもプールのあとは塩飴が定番でしてね。熱中症対策は、家族も職場も同じですよ。"],
     ["ときめき","21:16","かき氷の色並べたら絶対かわいい。宇治金時もブルーハワイもガチでときめく"],
     ["模普","21:19","冷房の効いた部屋で酒を飲むのが夏の正解。異論は認めるけどレスバでは負けない。……電気代は〆持ちで"],
-    ["化野","21:22","模普さんも、水分はしっかりお取りくださいませ。冷たいお茶も用意いたしました。"],
+    ["化野","21:22","模普さんも、水分はしっかりお取りください。冷たいお茶も用意いたしました。"],
     ["まよい","21:25","かき氷もいいな。ねえ、まよい冷やしたお饅頭も食べたいの。明日、買ってきてほしいな。"],
     ["〆","21:27","任せてください。売店の冷やし饅頭、まよいさんの分も買ってきますよ。ついでに課内にも配ります。"],
     ["四二","21:30","冷やし激辛麺の新味も。冷たいのに辛い未知の味、ちょっと試したい。"],
@@ -9053,10 +9307,10 @@ summer: {
     ["模普","01:08","誰だよエアコン25度にしたの。暑くて眠れない民、ここにいます。抗議するぞ、弱めに"],
     ["四二","01:10","私。下げると寒くてだるい。……26度で妥協しよ。"],
     ["模普","01:11","交渉が速い。レスバする前に終わった。……26度で手を打つ俺、器が大きいだろ"],
-    ["化野","01:15","夜の巡回、虫の声が賑やかでしたわ。冷たい麦茶を用意いたしましたので、よろしければどうぞ。"],
+    ["化野","01:15","夜の巡回は、虫の声が賑やかでした。冷たい麦茶を用意いたしましたので、よろしければどうぞ。"],
     ["〆","01:19","アイスコーヒーが三杯目でしてね。涼しい部屋でも、夜中の文面審査は目にきます。娘たちも夏休みの宿題で夜更かし気味で、親子で寝不足ですよ。"],
     ["四二","01:23","カフェインは計画的に。暑い夜ほど仮眠の質、大事。"],
-    ["化野","01:27","扇風機の風が届く場所に、休む場所を用意いたしました。きちんと休んでくださいましね。"],
+    ["化野","01:27","扇風機の風が届く場所に、休む場所を用意いたしました。きちんと休んでくださいね。"],
     ["まよい","01:31","みんな、本当におつかれさま。まよい、見守ってるからね。涼しくして、無理しないでね。"],
     ["模普","01:33","……まあ、まよいに言われたらな。アイス食べて仮眠するわ。アイスは〆の奢りな"],
     ["四二","01:37","明けたらすぐ帰る。シャワー浴びて、寝るのが先。"]
@@ -9065,12 +9319,12 @@ summer: {
 autumn: {
   "mayochan": [
     ["まよい","21:04","みんな、こんばんは。涼しくなってきたね。"],
-    ["化野","21:07","お疲れさまでございます。金木犀の香りが風に乗ってきて、山歩きが楽しい季節になりましたわ。本日も数万歩です。"],
+    ["化野","21:07","お疲れさまでございます。金木犀の香りが風に乗ってきて、山歩きが楽しい季節になりました。本日も数万歩です。"],
     ["四二","21:10","日が短くなったね。夕方の巡回、懐中電灯忘れずに。……私はもう眠いけど。"],
     ["〆","21:13","いやあ秋ですねえ。今日は課内に栗菓子を配りました。娘たちも栗ご飯が大好きでしてね。秋の味覚は、家族の食卓も職場も豊かにしますよ。"],
     ["ときめき","21:15","紅葉のグラデ可愛すぎ。写真に撮ったら絶対盛れるやつ"],
     ["模普","21:18","秋は酒が美味い。ひやおろしと濃いつまみがあれば優勝。異論はレスバでどうぞ。……つまみは誰か持ってきて"],
-    ["化野","21:21","栗の皮むきは指が痛くなりますけれど、美味しいもののためなら頑張れますわ。模普さんもお茶をどうぞ。"],
+    ["化野","21:21","栗の皮むきは指が痛くなりますけれど、美味しいもののためなら頑張れます。模普さんもお茶をどうぞ。"],
     ["まよい","21:24","栗もいいな。ねえ、まよい栗入りのお饅頭も食べたいの。明日、買ってきてほしいな。"],
     ["〆","21:26","任せてください。売店の栗饅頭、まよいさんの分も買ってきますよ。ついでに課内にも配ります。"],
     ["四二","21:29","きのこの激辛スナックの新味も。秋の未知の辛さ、ちょっと試したい。"],
@@ -9079,7 +9333,7 @@ autumn: {
     ["8番","21:35","8縺ｰ繧薙ａ縺ｮ縺ｸ繧�"],
     ["四二","21:36","読めない。……返事はなしで。"],
     ["まよい","21:37","ありがとう。みんな、あったかくして休んでね。"],
-    ["化野","21:40","月がきれいな夜ですわ。皆さま、どうぞ良い夢を。"]
+    ["化野","21:40","月がきれいな夜ですね。皆さま、どうぞ良い夢を。"]
   ],
   "mayo-preset-oyatsu": [
     ["〆","12:02","売店新商品情報です。栗きんとん、焼き栗、柿が入荷しました。秋の味覚は誘惑が多いですねえ。配っていても楽しい季節です。"],
@@ -9108,11 +9362,11 @@ autumn: {
   ],
   "mayo-preset-yakin": [
     ["四二","01:10","限界夜勤の民、生存確認。寒暖差きつい。……毛布、一枚足りない気がする。"],
-    ["化野","01:14","予備をお持ちいたしました。夜の巡回では金木犀の香りがして、月も大きく、歩くのが楽しかったですわ。"],
+    ["化野","01:14","予備をお持ちいたしました。夜の巡回では金木犀の香りがして、月も大きく、歩くのが楽しかったです。"],
     ["模普","01:17","月が眩しくて眠れないって言ったら笑う？　酒と濃い味噌汁が恋しい。草。……毛布、俺の分も一枚ちょうだい"],
     ["〆","01:21","月見団子の残りを課内に置いてきましたよ。秋の夜長は文書も長くなりますが、甘いものがあると少し持ちますねえ。"],
     ["四二","01:25","カフェインは計画的に。仮眠取れる人は取って。判断鈍る前に。"],
-    ["化野","01:29","休むときは、きちんと休んでくださいましね。そこは譲れませんの。"],
+    ["化野","01:29","休むときは、きちんと休んでくださいね。そこは譲れません。"],
     ["まよい","01:32","みんな、本当におつかれさま。まよい、見守ってるからね。あったかくして、無理しないでね。"],
     ["模普","01:34","……まあ、まよいに言われたらな。毛布かぶって寝るわ。端っこはみ出たら直してな"],
     ["四二","01:38","明けたらすぐ帰る。朝ごはんは栗ご飯。以上。"]
@@ -9132,10 +9386,18 @@ const season = mayoSeason();
 const script = (MAYO_SEED_TALK[season] || {})[roomId] || [];
 const found = {};
 const msgs = [];
-script.forEach(([name,time,text])=>{
+script.forEach(([name,time,text], index)=>{
+  const seedKey = season + "-" + roomId + "-" + index;
+  const override = (chatMessages[roomId] || []).find(m=>
+    m.speakerKind === "mayo-seed-edit" && m.seedKey === seedKey
+    && m.seedOriginal === text);
+  const seed = { seed:true, seedKey:seedKey, seedRoomId:roomId,
+    seedOriginal:text, seedEdited:!!override,
+    editedAt:override? (override.editedAt || 0): 0,
+    text:override? override.text: text };
   if(name === "まよい"){
-    msgs.push({ from:"まよい", speakerKind:"mayoi", speakerNo:"",
-      time:time, text:text });
+    msgs.push(Object.assign({ from:"まよい", speakerKind:"mayoi",
+      speakerNo:"", time:time }, seed));
     return;
   }
   if(!(name in found)){
@@ -9150,8 +9412,8 @@ script.forEach(([name,time,text])=>{
   }
   const sp = found[name];
   if(!sp) return;
-  msgs.push({ from:sp.c.name, speakerKind:sp.kind,
-    speakerNo:sp.c.id || "", time:time, text:text });
+  msgs.push(Object.assign({ from:sp.c.name, speakerKind:sp.kind,
+    speakerNo:sp.c.id || "", time:time }, seed));
 });
 return msgs;
 }
@@ -9167,7 +9429,7 @@ const marker = msgs.find(m=>m.speakerKind==="mayo-room");
 if(!marker) return;
 let meta = {};
 try{ meta = JSON.parse(marker.text || "{}") || {}; }catch(e){ meta = {}; }
-const posts = msgs.filter(m=>m.speakerKind!=="mayo-room" && !m.system);
+const posts = msgs.filter(m=>!isChatMetaMessage(m) && !m.system);
 rooms.push({ id:roomId, title:String(meta.title || "無題のルーム"),
   desc:String(meta.desc || ""), creator:marker.from || "",
   creatorNo:marker.no || "", legacy:false, markerRid:marker.rid || "",
@@ -9180,7 +9442,7 @@ function mayoRooms(){
 const presets = [MAYO_LEGACY_ROOM].concat(MAYO_PRESET_ROOMS).map(r=>
   Object.assign({}, r, {
     count:mayoSeedTalk(r.id).length
-      + (chatMessages[r.id] || []).filter(m=>!m.system && m.speakerKind!=="mayo-room").length }));
+      + (chatMessages[r.id] || []).filter(m=>!m.system && !isChatMetaMessage(m)).length }));
 return presets.concat(mayoTopicRooms());
 }
 function mayoCurrentRoom(){
@@ -9224,7 +9486,7 @@ return state;
    ルーム作成の目印、自分の発言は未読に数えない */
 function mayoRoomPosts(roomId){
 return (chatMessages[roomId]||[])
-  .filter(m=>!m.system && m.speakerKind!=="mayo-room");
+  .filter(m=>!m.system && !isChatMetaMessage(m));
 }
 function mayoRoomLatestTs(roomId){
 return mayoRoomPosts(roomId).reduce((a,m)=>Math.max(a,m.ts||0),0);
@@ -9520,7 +9782,7 @@ function mayoiAnnouncementsHtml(){
 const room = mayoiRoom();
 const posts = (room.announcements || []).map(text=>({ from:room.from || "まよい", text:text, time:"" }));
 /* お知らせ部屋に残っている通常の発言も、消さずに表示する */
-(chatMessages["mayoi"] || []).filter(m=>!m.system)
+(chatMessages["mayoi"] || []).filter(m=>!m.system && !isChatMetaMessage(m))
   .forEach(m=>posts.push({ from:m.from || "まよい", text:m.text, time:m.time || "" }));
 if(!posts.length)
   return '<p class="mayo-empty">まだお知らせはないよ。まよいが聞いたことがあったら、ここに書くね。</p>';
@@ -9533,9 +9795,9 @@ return posts.map(p=>'<div class="mayoi-msg">'
 }
 /* 談話室の発言一覧（目印の発言は出さない） */
 function mayoLogHtml(roomId){
-const seeds = mayoSeedTalk(roomId).map(m=>Object.assign({}, m, { seed:true }));
+const seeds = mayoSeedTalk(roomId);
 const msgs = seeds.concat((chatMessages[roomId] || [])
-  .filter(m=>m.speakerKind!=="mayo-room" && !m.system));
+  .filter(m=>!isChatMetaMessage(m) && !m.system));
 if(!msgs.length)
   return '<p class="mayo-empty">まだ誰もお話ししていないよ。最初の一言をどうぞ。</p>';
 return msgs.map(m=>'<div class="mayo-msg'+(m.mine? " mine": "")
@@ -9544,9 +9806,13 @@ return msgs.map(m=>'<div class="mayo-msg'+(m.mine? " mine": "")
 + '<div class="mayo-msg-main"><div class="who"><b>'+esc(m.from)+'</b>'
 + ((m.speakerNo || m.no)? '（'+esc(m.speakerNo || m.no)+'）': '')
 + (m.time? '　'+esc(m.time): '')
-+ (m.rid && (m.mine || isOperator())
-  ? '<button type="button" class="mayo-chat-del" data-chat-delete="'+esc(m.rid)+'">削除</button>': '')
-+ '</div><div class="bubble">'+esc(mayoDisplayText(m))+'</div></div></div>').join("");
++ chatEditedHtml(m)
++ (isEditingChat(m)? '': chatEditActionsHtml(m, "mayo"))
++ '</div>'
++ (isEditingChat(m)
+  ? chatEditBoxHtml(m, "mayo")
+  : '<div class="bubble">'+esc(mayoDisplayText(m))+'</div>')
++ '</div></div>').join("");
 }
 function mayoHeadHtml(loggedIn){
 return '<header class="mayo-head">'
@@ -9710,7 +9976,7 @@ return '<div class="mayo-page"><div class="mayo-wrap">'
     + '<textarea id="mayoChatInput" rows="2" placeholder="メッセージを入力" aria-label="メッセージ">'
     + esc(mayoDrafts[room.id] || "")+'</textarea>'
     + '<button type="submit" class="mayo-btn">送信</button></form>'
-    + '<p class="mayo-note">投稿した発言は共有されて、ほかの端末にも表示されるよ。自分の発言は削除できるよ。</p>'
+    + '<p class="mayo-note">投稿した発言は共有されて、ほかの端末にも表示されるよ。自分の発言は編集・削除できるよ。</p>'
   : (roomOpen? '<div class="mayo-no-speaker"><p>発言できる子がまだいないよ。'
     + 'ここでは登録者としては発言できないから、自分の担当登録の職員・協力憑物が必要なの。</p>'
     + '<p><a href="#/staff-portal" data-mayo-goto-mine>職員ポータルの「自分の担当登録」</a>'
@@ -11862,6 +12128,7 @@ rerenderPortal(true);
 document.querySelectorAll("[data-chat-room]").forEach(btn=>{
 btn.addEventListener("click",()=>{
 chatRoomId = btn.dataset.chatRoom;
+chatEditing = null;
 portalMsg = "";
 rerenderPortal(true);
 });
@@ -11907,6 +12174,7 @@ document.querySelectorAll("[data-mayo-room]").forEach(btn=>{
 btn.addEventListener("click",()=>{
 mayoRoomId = btn.dataset.mayoRoom;
 mayoRoomOpen = true; /* 選んだ部屋に入る */
+chatEditing = null;
 mayoMarkRoomRead(mayoRoomId); /* 入ったら未読は消える */
 mayoRoomDeleting = "";
 portalMsg = "";
@@ -11922,6 +12190,7 @@ if(backBtn) backBtn.focus({preventScroll:true});
 document.querySelectorAll("[data-mayo-room-back]").forEach(btn=>{
 btn.addEventListener("click",()=>{
 mayoRoomOpen = false; /* 部屋一覧へ戻る */
+chatEditing = null;
 mayoRoomDeleting = "";
 portalMsg = "";
 rerenderPortal(true);
@@ -12222,7 +12491,7 @@ const roomId = btn.dataset.chatCopy || chatRoomId;
 const mayoRoom = mayoRooms().find(r=>r.id===roomId);
 const text = (mayoRoom? "まよちゃんねる 談話室「"+mayoRoom.title+"」\n": "\n")
 + mayoSeedTalk(roomId).concat((chatMessages[roomId]||[])
-  .filter(m=>m.speakerKind!=="mayo-room")).map(m=>
+  .filter(m=>!isChatMetaMessage(m))).map(m=>
 (m.time? m.time+" ": "")+m.from+((m.speakerNo||m.no)? "（"+(m.speakerNo||m.no)+"）": "")+"："+mayoDisplayText(m)).join("\n");
 const done = ()=>{ portalMsg = "ログをコピーしました。"; portalMsgErr = false; rerenderPortal(true);};
 if(navigator.clipboard){
