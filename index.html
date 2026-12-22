@@ -8736,6 +8736,35 @@ if(chatSpeaker.startsWith("tsukimono:")){
 }
 return null;
 }
+/* 8番は言葉が通じていない。普段は発言せず、たまに現れても
+   文字化けして読めない。投稿時・表示時ともその形にそろえる
+   （すでに文字化けしている発言はそのまま） */
+const hachibanKey = s => String(s || "").replace(/[\s　「」]/g, "").replace(/８/g, "8");
+function isHachibanSpeaker(sp){
+return !!sp && sp.kind === "tsukimono" && !!sp.char
+  && (normalizeId(sp.char.id) === "TM-0003" || hachibanKey(sp.char.name) === "8番");
+}
+function isHachibanMessage(m){
+return !!m && m.speakerKind !== "mayo-room" && !m.system
+  && (normalizeId(m.speakerNo || "") === "TM-0003" || hachibanKey(m.from) === "8番");
+}
+function garbleHachibanText(text){
+const src = String(text || "");
+if(/[�]|縺|繧|繝/.test(src)) return src;
+const head = "縺繧繝繞繟繠繡繢繣繤繥繦繨繩繪繫繬繭繮繯繰繱繲繳繴繵繶繷繸繹繺繻繼繽繾繿";
+const tail = "ぁぃぅぇぉゃゅょゎｧｨｩｪｫｬｭｮｯｰｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝﾞﾟ";
+let out = "", i = 0;
+for(const ch of src){
+  const code = ch.codePointAt(0);
+  if(code < 128 || /\s/.test(ch)){ out += ch; continue; }
+  out += head[code % head.length] + tail[(code >> 4) % tail.length];
+  if(++i % 9 === 0) out += "�";
+}
+return out;
+}
+function mayoDisplayText(m){
+return isHachibanMessage(m)? garbleHachibanText(m.text): String(m.text || "");
+}
 function ensureMayoSpeaker(){
 const current = mayoSpeaker();
 if(current) return current;
@@ -8828,8 +8857,10 @@ const MAYO_PRESET_ROOMS = [
    ですます調にはしない。まよちゃんねる内の案内文も同じ話し方にする。 */
 /* 定番ルームに最初から残っている会話。表示専用で、共有データには
    保存されない。新しい発言はこの下に続く。
-   発言者は運営登録の特祀官3名と協力憑物（8番は言葉が通じていない
-   ため出さない）だけにし、部屋ごとに主な発言者を決める。
+   発言者は運営登録の特祀官3名と協力憑物だけにし、部屋ごとに
+   主な発言者を決める。8番は言葉が通じていないため普段は発言せず、
+   「いつもの談話室」に季節ごとに一度だけ、文字化けした発言が
+   残っている（主な発言者には入れない）。
    「ときめきたい！」は作成者のときめきが話題を投げては飽きて
    いなくなるため、主な発言者は残って話すまよい・四二・〆。
    話題は作中の季節（実時間＋200年）で切り替わる。季節の境目は
@@ -8872,6 +8903,8 @@ winter: {
     ["四二","21:31","ついでに激辛せんべいもお願い。新味が出たらしい。……未知の辛さは、ちょっと気になる。"],
     ["模普","21:33","辛さ自慢のレスバ、始まる予感しかしない。俺は高みの見物。……前回、辛さで負けて水がぶ飲みしたのは内緒な"],
     ["四二","21:34","競わない。味見するだけ。"],
+    ["8番","21:35","8縺ｮ縺ｨ縺ｳ繧峨′縺ゅ°縺ｪ縺�"],
+    ["四二","21:36","……今の、8番。読めない。返事しなくていい。"],
     ["まよい","21:38","わあ、ありがとう。楽しみに待ってるね。みんな、あったかくして休んでね。"]
   ],
   "mayo-preset-oyatsu": [
@@ -8931,6 +8964,8 @@ spring: {
     ["ときめき","21:32","山椒のしびれ流行りそう。あ待って、新しい歌流れてる、そっちも気になる！"],
     ["模普","21:35","ときめきの興味、秒で移るの草。俺の話も秒で流されたけどな。まあ、慣れてる"],
     ["まよい","21:38","ありがとう。みんなで花見もできるといいな。"],
+    ["8番","21:39","縺九∴繧翫∩縺｡縺後↑縺�"],
+    ["四二","21:40","読めない。……大丈夫、触らないで。"],
     ["四二","21:41","花見、昼寝付きなら行く。……おやすみ。"]
   ],
   "mayo-preset-oyatsu": [
@@ -8985,6 +9020,8 @@ summer: {
     ["四二","21:30","冷やし激辛麺の新味も。冷たいのに辛い未知の味、ちょっと試したい。"],
     ["ときめき","21:32","冷たいのに辛いの流行りそう。あ、夕立の音。雨の匂いもときめくかも"],
     ["模普","21:35","夕立で洗濯物が終わる民、続出の予感。俺は室内干し派だから高みの見物。草。……干す場所なくて部屋が臭いのは内緒な"],
+    ["8番","21:36","縺ｨ縺ｳ繧峨′縺ｿ縺､縺九ｉ縺ｪ縺�"],
+    ["四二","21:37","……8番。読めないから、そのままにしとこ。"],
     ["〆","21:38","我が家も洗濯物は取り込みましたよ。まよいさんの冷やし饅頭、明日忘れずに買ってきますからね。"]
   ],
   "mayo-preset-oyatsu": [
@@ -9039,6 +9076,8 @@ autumn: {
     ["四二","21:29","きのこの激辛スナックの新味も。秋の未知の辛さ、ちょっと試したい。"],
     ["ときめき","21:31","きのこの形のお菓子かわちい。あ待って、月大きい、そっちもときめく！"],
     ["模普","21:34","月見酒の口実ができた。俺は計画通り。草。……酒代は割り勘で頼む"],
+    ["8番","21:35","8縺ｰ繧薙ａ縺ｮ縺ｸ繧�"],
+    ["四二","21:36","読めない。……返事はなしで。"],
     ["まよい","21:37","ありがとう。みんな、あったかくして休んでね。"],
     ["化野","21:40","月がきれいな夜ですわ。皆さま、どうぞ良い夢を。"]
   ],
@@ -9507,7 +9546,7 @@ return msgs.map(m=>'<div class="mayo-msg'+(m.mine? " mine": "")
 + (m.time? '　'+esc(m.time): '')
 + (m.rid && (m.mine || isOperator())
   ? '<button type="button" class="mayo-chat-del" data-chat-delete="'+esc(m.rid)+'">削除</button>': '')
-+ '</div><div class="bubble">'+esc(m.text)+'</div></div></div>').join("");
++ '</div><div class="bubble">'+esc(mayoDisplayText(m))+'</div></div></div>').join("");
 }
 function mayoHeadHtml(loggedIn){
 return '<header class="mayo-head">'
@@ -9659,7 +9698,9 @@ return '<div class="mayo-page"><div class="mayo-wrap">'
       : '')
     + '</div>'
     + '<p class="mayo-sender-note mayo-icon-note">'
-    + (speaker.char
+    + (isHachibanSpeaker(speaker)
+      ? '8番は言葉が通じていないから、発言は文字化けして届くよ。'
+      : speaker.char
       ? 'アイコンは登録票の画像が基本だよ。'
         + '「アイコンを変える」で、まよちゃんねるだけのアイコンにもできるよ。'
       : speaker.kind==="mayoi"
@@ -12133,7 +12174,7 @@ chatMessages[mayoRoomId].push({
 from:sp.name, no:participantUser.id,
 speakerKind:sp.kind,
 speakerNo:sp.char? sp.char.id: "",
-text:text, time:chatTimeNow(),
+text:isHachibanSpeaker(sp)? garbleHachibanText(text): text, time:chatTimeNow(),
 ts:Date.now(), system:false, mine:true, rid:syncNewId("chat")
 });
 scheduleSync(0);
@@ -12182,7 +12223,7 @@ const mayoRoom = mayoRooms().find(r=>r.id===roomId);
 const text = (mayoRoom? "まよちゃんねる 談話室「"+mayoRoom.title+"」\n": "\n")
 + mayoSeedTalk(roomId).concat((chatMessages[roomId]||[])
   .filter(m=>m.speakerKind!=="mayo-room")).map(m=>
-(m.time? m.time+" ": "")+m.from+((m.speakerNo||m.no)? "（"+(m.speakerNo||m.no)+"）": "")+"："+m.text).join("\n");
+(m.time? m.time+" ": "")+m.from+((m.speakerNo||m.no)? "（"+(m.speakerNo||m.no)+"）": "")+"："+mayoDisplayText(m)).join("\n");
 const done = ()=>{ portalMsg = "ログをコピーしました。"; portalMsgErr = false; rerenderPortal(true);};
 if(navigator.clipboard){
 navigator.clipboard.writeText(text).then(done).catch(()=>{
