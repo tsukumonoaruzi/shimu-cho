@@ -2152,7 +2152,6 @@ padding-top:12px;padding-bottom:2px}
 padding:2px 0;font-size:.8rem;text-decoration:underline;text-underline-offset:2px}
 .ar-crumb button:hover{color:var(--ar-red)}
 .ar-crumb b{color:var(--ar-ink)}
-.ar-crumb .ar-crumb-note{margin-left:auto;font-size:.75rem}
 .ar-main{flex:1;width:100%;
 background-image:
 radial-gradient(circle at 50% 108%,transparent 58%,rgba(35,72,60,.07) 59%,transparent 61%),
@@ -2307,7 +2306,6 @@ animation:hyakki-rgb 3.9s steps(1) infinite}
 .ar-header-utils{margin-left:0}
 .ar-nav .ar-wrap{flex-wrap:wrap}
 .ar-nav button{flex:1 1 33.333%;border-top:1px solid rgba(255,255,255,.16)}
-.ar-crumb .ar-crumb-note{margin-left:0;width:100%}
 .ar-foot nav{margin-left:0}
 .archive-head{padding:20px 18px 16px}
 .archive-head h1{font-size:1.5rem}
@@ -5152,6 +5150,95 @@ const ARCHIVE_RECORDS = [
     addenda:["補遺1（2226-12-20）｜経過観測の継続に伴い、初期調査記録の所在を再確認した。現在の観測記録は事案サイト側で管理する。"] }
 ];
 
+/* 2226年12月に電子目録へ追加した閲覧制限記録。
+   表示可能になった記録として、閲覧権限確認の演出なしで開ける。
+   共有データにまだ登録されていない場合も目録に表示するため、
+   ここに保持し、共有データの読み込み後に不足分を補う。 */
+const ARCHIVE_RESTRICTED_ADDITIONS = [
+  { id:"ARC-0028", callNo:"管-建-0226", name:"雪見町 旧・流氷観測所 地下記録室", kind:"建築サイト［条件：閉鎖中］", region:"北海道", area:"北海道・雪見町 流氷観測所跡", status:"封印維持", access:"閲覧制限",
+    designated:"2160年", lastActivity:"2191年", shelf:"第5書庫（制限）A列-24", related:"流氷の記録係",
+    summary:"観測所の地下記録室に残された海氷図と連動する現象は、封印後確認されていない。記録室の配置図と海氷図の写しは閲覧制限とし、封印点検時のみ照合する。",
+    history:"北海道の流氷観測所では、閉鎖後も地下記録室で氷の軋む音が聞こえ、実在しない観測日の海氷図が見つかる報告が続いた。原図を移管し記録室を封じた後は動きが止まっている。",
+    phenomena:"地下室で聞こえる氷の軋み、観測日と一致しない海氷図、室温と無関係な結露の凍結",
+    handling:"封印点検は記録管理課と調査課の合同班のみ。海氷図の写しを庁外へ持ち出さないこと。",
+    caution:"記録室の封印を自己判断で解かないこと。地下室で氷の音が聞こえたら入室せず報告すること。",
+    addenda:["補遺1（2226-01-19）｜封印の外観点検で異常なし。次回点検は2227年1月。"] },
+  { id:"ARC-0029", callNo:"管-山-0114", name:"黒沢村 旧・黒沢鉱山 坑内図区画", kind:"山岳サイト", region:"東北", area:"秋田県・黒沢村 黒沢鉱山跡", status:"休眠", access:"閲覧制限",
+    designated:"2151年", lastActivity:"2204年", shelf:"第5書庫（制限）B列-16", related:"坑道の測量士",
+    summary:"坑道内部の長さが坑内図と食い違う現象は休眠状態にある。坑内図の原図と測量記録は、再入坑の判断に直結するため閲覧制限とする。",
+    history:"秋田県の旧鉱山では、閉山後に坑口から測量の掛け声が聞こえ、坑内図にない分岐が確認された。坑口を封鎖し原図を移管した後は報告が途絶えている。",
+    phenomena:"坑内図にない分岐、坑口から聞こえる測量の掛け声、方位磁針の偏り",
+    handling:"坑口の封鎖を維持し、年1回外観を確認する。再入坑や測量を行う場合は記録管理課へ事前に協議すること。",
+    caution:"坑内図を現地へ持ち込まないこと。坑口の封鎖を解かないこと。",
+    addenda:["補遺1（2225-10-06）｜坑口の封鎖に異常なし。休眠を継続する。"] },
+  { id:"ARC-0030", callNo:"管-水-0233", name:"青淵町 青淵貯水池 水没校舎区画", kind:"水辺サイト［条件：夜間］", region:"中部", area:"岐阜県・青淵町 青淵貯水池", status:"定期確認", access:"閲覧制限",
+    designated:"2176年", lastActivity:"2224年", shelf:"第5書庫（制限）C列-12", related:"水没校舎の当直",
+    summary:"渇水時に姿を現す水没校舎で確認された灯りと校内放送は、近年確認されていない。水位と現象の対応記録は閲覧制限とし、定期確認の際に照合する。",
+    history:"岐阜県の貯水池に沈んだ旧校舎では、渇水で屋根が現れる夜に窓の灯りと校内放送が確認された。立入を制限し水位記録を移管した後は、灯りの報告はない。",
+    phenomena:"水没校舎の窓の灯り、聞き取れない校内放送、水位低下と連動する出現",
+    handling:"渇水期に記録管理課と管理課が合同で遠方確認を行う。校舎区画への接近は水位にかかわらず禁止する。",
+    caution:"灯りが見えても近づかないこと。放送の内容を記録しようと滞留しないこと。",
+    addenda:["補遺1（2226-08-23）｜渇水期の遠方確認で灯り・放送とも確認されず。定期確認を継続する。"] },
+  { id:"ARC-0031", callNo:"管-祭-0206", name:"神楽村 旧・神楽殿 地下祭具庫", kind:"祭祀サイト", region:"中国", area:"島根県・神楽村 神楽殿跡", status:"封印維持", access:"閲覧制限",
+    designated:"2149年", lastActivity:"2189年", shelf:"第5書庫（制限）D列-02", related:"祭具庫の守り手",
+    summary:"地下祭具庫の封印は維持され、祭具の配置変化は確認されていない。庫内の目録と封印手順は閲覧制限とし、更新時のみ開封する。",
+    history:"島根県の神楽殿跡では、祭礼の途絶後に地下祭具庫で太鼓の音が響き、封じたはずの祭具の向きが変わる報告があった。再封印後は静穏を保っている。",
+    phenomena:"地下から響く太鼓の音、祭具の配置変化、祭礼日と連動する振動",
+    handling:"封印の更新は祭祀・鎮護課と記録管理課の合同班のみ。祭具目録の複製は禁止する。",
+    caution:"祭具庫の封印を自己判断で解かないこと。太鼓の音が聞こえたら近づかず報告すること。",
+    addenda:["補遺1（2226-03-15）｜封印の外観点検で異常なし。次回更新は2229年度。"] },
+  { id:"ARC-0032", callNo:"管-交-0162", name:"霧渡町 旧・霧渡し渡船場 欠航記録", kind:"交通サイト", region:"四国", area:"高知県・霧渡町 旧渡船場", status:"記録保存", access:"閲覧制限",
+    designated:"2169年", lastActivity:"2211年", shelf:"第5書庫（制限）D列-08", related:"霧渡しの船頭",
+    summary:"霧の日に実在しない渡船の欠航案内が掲示される現象は、渡船場の撤去後に確認されていない。欠航記録と乗客名簿の写しは閲覧制限として保存する。",
+    history:"高知県の旧渡船場では、運航終了後も霧の朝に欠航案内が掲示され、対岸から船を呼ぶ声が聞こえた。掲示板を撤去し記録を移管した後は報告がない。",
+    phenomena:"実在しない渡船の欠航案内、霧の中から聞こえる呼び声、対岸に現れる船影",
+    handling:"現地の再整備や掲示物の設置を行う場合は記録管理課へ連絡すること。欠航記録の写しは庁外へ出さない。",
+    caution:"霧の日に旧渡船場で船を呼ぶ声に応じないこと。対岸の船影へ近づかないこと。",
+    addenda:["補遺1（2225-11-28）｜現地確認で掲示物・船影とも確認されず。記録保存を継続する。"] },
+  { id:"ARC-0033", callNo:"管-市-0191", name:"透京都西区 旧・職員住宅棟 封鎖階段室", kind:"市街サイト［条件：無人化中］", region:"関東", area:"透京都西区・旧職員住宅棟", status:"休眠", access:"閲覧制限",
+    designated:"2180年", lastActivity:"2218年", shelf:"第5書庫（制限）A列-27", related:"階段室の当直",
+    summary:"無人化した職員住宅棟の封鎖階段室で確認された足音と点検表の記入は休眠状態にある。入居者名簿と点検表は個人情報に触れるため閲覧制限とする。",
+    history:"透京都の旧職員住宅棟では、退去完了後も封鎖階段室を上る足音が聞こえ、点検表に存在しない当直の署名が残った。階段室を封鎖し名簿を移管した後は動きがない。",
+    phenomena:"封鎖階段室の足音、点検表への署名、無人住戸の呼び鈴",
+    handling:"建物の解体・転用は記録管理課と協議すること。入居者名簿の複製・持ち出しは禁止する。",
+    caution:"封鎖階段室へ入らないこと。呼び鈴が鳴っても住戸を開けないこと。",
+    addenda:["補遺1（2226-06-10）｜外観確認で異常なし。休眠を継続する。"] },
+  { id:"ARC-0034", callNo:"管-森-0130", name:"杉原村 禁足林・炭焼き窯跡群", kind:"森林サイト", region:"近畿", area:"三重県・杉原村 禁足林", status:"定期確認", access:"閲覧制限",
+    designated:"2157年", lastActivity:"2222年", shelf:"第5書庫（制限）B列-21", related:"炭焼き窯の火守",
+    summary:"禁足林の炭焼き窯跡で確認された残り火と煙は、近年確認されていない。窯跡の配置図と入林記録は閲覧制限とし、定期確認の際に照合する。",
+    history:"三重県の禁足林では、使用を終えた炭焼き窯から煙が上がり、窯口に新しい炭が積まれる報告があった。入林を制限し配置図を移管した後は煙の報告はない。",
+    phenomena:"使用を終えた窯の煙と残り火、窯口に積まれる炭、林内での方向感覚の乱れ",
+    handling:"年1回、記録管理課と調査課が窯跡群を遠方確認する。炭の持ち出しと窯跡の掘り返しは禁止する。",
+    caution:"煙が見えても窯へ近づかないこと。林内で名前を呼び合わないこと。",
+    addenda:["補遺1（2226-09-14）｜定期確認で煙・残り火とも確認されず。"] },
+  { id:"ARC-0035", callNo:"管-水-0240", name:"炭島町 旧・海底炭鉱 排水坑口", kind:"水辺サイト", region:"九州・沖縄", area:"長崎県・炭島町 海底炭鉱跡", status:"封印維持", access:"閲覧制限",
+    designated:"2162年", lastActivity:"2196年", shelf:"第5書庫（制限）C列-18", related:"排水坑の見張り",
+    summary:"海底炭鉱の排水坑口は封印され、坑内水の逆流や作業音は確認されていない。坑道図と排水記録は閲覧制限とし、封印点検時のみ照合する。",
+    history:"長崎県の海底炭鉱跡では、閉山後に排水坑口から作業音が響き、潮位と無関係に坑内水が逆流する報告があった。坑口を封印し坑道図を移管した後は静穏を保っている。",
+    phenomena:"排水坑口から響く作業音、潮位と無関係な逆流、坑口周辺の水温低下",
+    handling:"封印点検は記録管理課と鎮定課の合同班のみ。坑道図の複製は禁止する。",
+    caution:"排水坑口へ近づかないこと。作業音が聞こえたら離れて報告すること。",
+    addenda:["補遺1（2226-02-27）｜封印の外観点検で異常なし。次回点検は2227年2月。"] },
+  { id:"ARC-0036", callNo:"管-電-0044", name:"電脳経路『不在着信』旧・音声記録", kind:"電脳サイト", region:"全国・電脳", area:"全国（遮断済み回線）", status:"記録保存", access:"閲覧制限",
+    designated:"2203年", lastActivity:"2223年", shelf:"第5書庫（制限）D列-14", related:"不在着信の案内音声",
+    summary:"発信者不明の不在着信と留守番電話の再生で拡散した音声記録は遮断済みである。音声の写しと着信記録は、再生による再拡散を防ぐため閲覧制限として保存する。",
+    history:"全国の携帯端末に発信者不明の不在着信が相次ぎ、留守番電話を再生した者の端末へ同じ着信が広がった。事業者と連携して回線を遮断した後は、新たな拡散は確認されていない。",
+    phenomena:"発信者不明の不在着信、留守番電話の自動再生、着信履歴の増殖",
+    handling:"音声記録は研究課の解析端末以外で再生しないこと。着信記録の写しを庁外へ出さないこと。",
+    caution:"不審な不在着信の留守番電話を再生しないこと。着信があった場合は時刻を記録し研究課へ報告すること。",
+    addenda:["補遺1（2226-05-19）｜遮断経路の再確認で新たな着信なし。記録保存を継続する。"] },
+  { id:"ARC-0037", callNo:"管-建-0231", name:"高原町 旧・高原気象観測塔 落雷記録室", kind:"建築サイト", region:"東北", area:"山形県・高原町 気象観測塔跡", status:"静穏", access:"閲覧制限",
+    designated:"2171年", lastActivity:"2214年", shelf:"第5書庫（制限）A列-30", related:"落雷記録の観測員",
+    summary:"観測塔の落雷記録室で確認された晴天時の落雷記録と放電音は静穏化している。落雷記録の原簿は、再現条件の照合に用いるため閲覧制限とする。",
+    history:"山形県の旧気象観測塔では、閉鎖後も晴天の日に落雷が記録され、記録室から放電音が聞こえた。原簿を移管し観測機器を撤去した後は、記録も音も途絶えている。",
+    phenomena:"晴天時の落雷記録、記録室の放電音、金属製備品の帯電",
+    handling:"観測塔の改修・撤去を行う場合は記録管理課へ事前連絡すること。落雷記録の原簿は複製しない。",
+    caution:"雷鳴が聞こえたら観測塔へ近づかないこと。記録室の備品に素手で触れないこと。",
+    addenda:["補遺1（2226-07-30）｜現地確認で放電音・帯電とも確認されず。静穏を継続する。"] }
+];
+const cloneArchiveAddition = r => ({ ...r, addenda:[...(r.addenda || [])] });
+ARCHIVE_RECORDS.push(...ARCHIVE_RESTRICTED_ADDITIONS.map(cloneArchiveAddition));
+
 /* ---------- 9-4. チャットルーム（設定変更はここ） ---------- */
 /* 職員ポータルの「チャットルーム」の部屋一覧です。
    announcements … ルームを開いたときに管理課からのお知らせとして
@@ -6337,7 +6424,9 @@ let tsukimonoSearch = { keyword:"", type:"すべて", danger:"すべて", status
 let caseSearch = { keyword:"", region:"すべて", kind:"すべて", danger:"すべて", status:"すべて", activity:"すべて", sort:"danger" };
 let archiveSearch = { keyword:"", region:"すべて", status:"すべて", access:"すべて" };
 let viewingArchive = null; /* 憑物管理部書庫の記録詳細を表示中の記録番号 */
-let unlockedArchive = new Set(); /* 閲覧権限の確認を経て表示可能になった閲覧制限記録（この画面を開いている間だけ） */
+const initiallyViewableArchive = () =>
+  new Set(ARCHIVE_RESTRICTED_ADDITIONS.map(r => r.id));
+let unlockedArchive = initiallyViewableArchive(); /* 表示可能になった閲覧制限記録（追加分は最初から表示可能。そのほかは閲覧権限の確認を経て表示可能になる） */
 let viewingTarget = null; /* 処置対象憑物の詳細ページを表示中の対象番号 */
 let viewingSite = null; /* 事案サイトの詳細ページを表示中のサイト番号 */
 let targetSearch = { keyword:"", type:"すべて", danger:"すべて", status:"すべて", sort:"danger", urgent:false };
@@ -6541,12 +6630,18 @@ function syncUniquifyId(list, item){
 }
 function buildLocalRecords(){
   const records = [];
+  const archiveAdditionIds =
+    new Set(ARCHIVE_RESTRICTED_ADDITIONS.map(r => r.id));
   SYNC_COLLECTIONS.forEach(col => {
     const list = col.list();
     list.forEach((item, i) => {
       let id = col.stableId ? syncRecordIds.get(item) : col.idOf(item, i);
       if(!id) id = syncRecordIds.get(item) || syncNewId(col.kind);
       id = String(id);
+      /* 追加した閲覧制限記録は、共有データへ登録するまでは
+         運営者の保存でのみ送る（ほかの参加者の保存で弾かれないため） */
+      if(col.kind === "archive_record" && archiveAdditionIds.has(id)
+        && !isOperator() && !syncSnapshot.has(col.kind + "\n" + id)) return;
       syncRecordIds.set(item, id);
       records.push({ kind:col.kind, id:id,
         owner_registration:col.ownerOf(item) || null,
@@ -6652,6 +6747,13 @@ function applySharedRecords(records, scope){
       const list = col.list();
       list.splice(0, list.length, ...items);
     });
+    if(scope === "full"){
+      /* 追加した閲覧制限記録が共有データにまだない場合は目録へ補う */
+      ARCHIVE_RESTRICTED_ADDITIONS.forEach(r => {
+        if(!ARCHIVE_RECORDS.some(x => x.id === r.id))
+          ARCHIVE_RECORDS.push(cloneArchiveAddition(r));
+      });
+    }
     (byKind["public_setting"] || []).forEach(r => {
       const target = SYNC_OBJECTS.find(o => o.id === r.id);
       if(target && r.data && r.data.item && typeof r.data.item === "object"){
@@ -6915,7 +7017,7 @@ function forceLogoutExpired(){
   viewingTarget = null;
   viewingSite = null;
   viewingArchive = null;
-  unlockedArchive = new Set();
+  unlockedArchive = initiallyViewableArchive();
   logoutShared();
   syncErrorShown = true;
   syncToast("ログインの有効期限が切れました。再度ログインしてください。");
@@ -8849,7 +8951,6 @@ return '<div class="archive archive-detail">'
 + '<dl class="staff-rows">'+rows+'</dl>'
 + '<div class="pp-card-actions" style="margin-top:14px">'
 + '<button type="button" class="ar-btn ghost" data-archive-back>目録へ戻る</button>'
-+ '<button type="button" class="ar-btn ghost" data-portal-tab="sites">活動中の事案サイトを見る</button>'
 + '</div></section></div></div></div>';
 }
 function portalArchiveHtml(){
@@ -8873,7 +8974,7 @@ return '<div class="archive">'
 + '<div class="archive-stat"><span class="n">'+registryArchiveTotal().toLocaleString()+'区域</span><span class="l">書庫保管区域（動きのない指定区域）</span></div>'
 + '<div class="archive-stat"><span class="n">'+ARCHIVE_RECORDS.length+'件</span><span class="l">電子目録に登録済みの詳細記録</span></div>'
 + '<div class="archive-stat"><span class="n red">'+restrictedCount+'件</span><span class="l">閲覧制限記録（閲覧権限のある職員のみ表示可能）</span></div>'
-+ '<div class="archive-stat"><span class="n">'+unlockedArchive.size+'件</span><span class="l">表示可能になった閲覧制限記録</span></div>'
++ '<div class="archive-stat"><span class="n">'+ARCHIVE_RECORDS.filter(r=>r.access==="閲覧制限" && unlockedArchive.has(r.id)).length+'件</span><span class="l">表示可能になった閲覧制限記録</span></div>'
 + '</div>'
 + '<section class="archive-shelves" id="archiveShelves" aria-label="区域別の書架">'
 + '<h2>区域別の書架</h2>'
@@ -9273,7 +9374,6 @@ return '<div class="archive-page theme-'+portalTheme+(hyakkiNoiseOn()? " hyakki-
 + '<button type="button" data-portal-tab="home">職員ポータル</button><span aria-hidden="true">＞</span>'
 + '<span>憑物管理部書庫</span><span aria-hidden="true">＞</span>'
 + '<b>'+esc(detail? detail.name: "書庫目録")+'</b>'
-+ '<span class="ar-crumb-note">本書庫は職員ポータルとは別の目録です</span>'
 + '</div></div>'
 + '<main class="ar-main"><div class="ar-wrap">'+portalArchiveHtml()+'</div></main>'
 + '<footer class="ar-foot"><div class="ar-wrap">'
@@ -10655,7 +10755,7 @@ viewingChar = null;
 viewingTarget = null;
 viewingSite = null;
 viewingArchive = null;
-unlockedArchive = new Set();
+unlockedArchive = initiallyViewableArchive();
 if(location.hash === "#/staff") route(); else location.hash = "#/staff";
 });
 });
