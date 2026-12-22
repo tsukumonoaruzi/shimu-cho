@@ -9220,23 +9220,23 @@ return '<div class="intra-page-head"><h1>登録者相談所</h1>'
    ============================================================ */
 const MAYO_LEGACY_ROOM = { id:"mayochan", title:"いつもの談話室",
   desc:"話題を決めずに、のんびりお話しする場所", creator:"まよい", creatorNo:"",
-  speakers:"まよい、全員", legacy:true, markerRid:"" };
+  legacy:true, markerRid:"" };
 /* 定番の話題ルーム。参加者が作るルームと並んで表示され、
    発言は同じように共有される（ルーム自体は消せない）。
    売店と夜勤のルームは、以前の定番ルームの id を引き継ぐ
    （すでに投稿された発言がそのまま残る）。 */
 const MAYO_PRESET_ROOMS = [
   { id:"mayo-preset-oyatsu", title:"売店新商品情報",
-    desc:"庁舎内の売店に入った新しいものを、〆が知らせる場所",
-    creator:"〆", creatorNo:"", speakers:"〆、まよい、ときめき、四二",
+    desc:"庁舎内の売店に入った新しいものについて",
+    creator:"〆", creatorNo:"",
     legacy:true, markerRid:"" },
   { id:"mayo-preset-tokimeki", title:"ときめきたい！",
-    desc:"ときめくものを見つけたい、ときめきの部屋",
-    creator:"ときめき", creatorNo:"", speakers:"まよい、四二、〆",
+    desc:"ときめいてる？",
+    creator:"ときめき", creatorNo:"",
     legacy:true, markerRid:"" },
   { id:"mayo-preset-yakin", title:"限界夜勤の民",
-    desc:"夜勤の合間に、生存確認とひと息をつく場所",
-    creator:"四二", creatorNo:"", speakers:"四二、まよい、〆、化野、模普",
+    desc:"生存確認",
+    creator:"四二", creatorNo:"",
     legacy:true, markerRid:"" }
 ];
 /* まよいの話し方は「まよいからのお知らせ」に合わせる。自称は「まよい」、
@@ -10037,7 +10037,6 @@ return '<div class="mayo-page"><div class="mayo-wrap">'
     + '<div class="mayo-room-head-main"><h2>'+esc(room.title)+'</h2>'
     + '<p class="meta">'+esc([room.desc || "",
         room.creator? room.creator+"が作ったルーム": "",
-        room.speakers || "",
         "発言 "+room.count+"件"].filter(Boolean).join("　"))+'</p></div>'
     + '<span class="spacer">'
     + '<a class="mayo-btn soft small mayo-room-portal" href="#/staff-portal">職員ポータルへ戻る</a>'
@@ -10065,7 +10064,6 @@ return '<div class="mayo-page"><div class="mayo-wrap">'
       + '<span class="rt">'+esc(r.title)+'</span>'
       + (r.desc? '<span class="rd">'+esc(r.desc)+'</span>': '')
       + '<span class="rm">'+esc([r.creator? r.creator+"が作ったルーム": "",
-          r.speakers || "",
           "発言 "+r.count+"件"].filter(Boolean).join("　"))+'</span>'
       + mayoUnreadBadgeHtml(r.id)
       + '<span class="chev" aria-hidden="true">›</span></button>').join("")
