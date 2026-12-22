@@ -6913,7 +6913,7 @@ const editing = editingChar && editingChar.kind===kind
 ? (staff? STAFF_MEMBERS: TSUKIMONO_RECORDS).find(c=>c.id===editingChar.id): null;
 const v = editing || {};
 const title = (editing? "登録票を編集する": "登録票を作成する")
-+ "（"+(staff? "特祀官": "協力憑物")+"）";
++ "（"+(staff? "職員": "協力憑物")+"）";
 const img = charImage(v);
 /* 01 基本情報 */
 let basicFields = '<div class="sheet-image-editor">'
