@@ -5363,6 +5363,26 @@ STAFF_NOTICES.forEach(n => {
 STAFF_MEMBERS.forEach(m => { delete m.clearance; });
 PARTICIPANTS.forEach(p => { delete p.dept; delete p.division; delete p.role;
   delete p.password; });
+/* 一般職員の登録は廃止したため、旧データに残っていた
+   特祀官でない職員9名の登録は、運営者がログインしたときに
+   共有データからも削除する（他の参加者の画面では名簿に出ないだけ）。
+   削除は同期の差分として送られ、共有側のレコード自体が消える。 */
+if(participantUser && isOperator()){
+  const removedNames = ["久遠寺律","高嶺司","倉持悠真","氷室慧","速水涼",
+    "日向結衣","文月栞","天宮葵","春日野咲"];
+  const nameKey = v => String(v || "").replace(/[\s　「」]/g, "");
+  const before = STAFF_MEMBERS.length;
+  for(let i = STAFF_MEMBERS.length - 1; i >= 0; i--){
+    const m = STAFF_MEMBERS[i];
+    const mine = !m.ownerId
+      || normalizeId(m.ownerId) === normalizeId(participantUser.id);
+    if(mine && (removedNames.includes(nameKey(m.name))
+      || removedNames.includes(nameKey(m.realName))))
+      STAFF_MEMBERS.splice(i, 1);
+  }
+  if(STAFF_MEMBERS.length !== before && typeof scheduleSync === "function")
+    scheduleSync(0);
+}
 }
 normalizeLegacyFields();
 const creatorName = c => {
