@@ -5270,7 +5270,9 @@ const STAFF_DIVISIONS = {
 "祭祀部":["祭祀・鎮護課"],
 "憑物管理部":["調査課","研究課","管理課","記録管理課"],
 "公安部":["捜査課","鎮定課","特殊事案対策室"]};
-const STAFF_ROLE_CLASSES = ["祀事特殊事案対策官（一級）","祀事特殊事案対策官（二級）","一般職員","専門職"];
+/* 登録できる職員は特祀官のみ。一般職員・専門職の登録はない */
+const STAFF_ROLE_CLASSES = ["祀事特殊事案対策官（一級）","祀事特殊事案対策官（二級）"];
+const isOfficerStaff = c => /対策官|特祀官|（一級）|（二級）/.test((c && c.role) || "");
 const staffDivisionOptions = dept =>
 [["","未設定"]].concat(STAFF_DIVISIONS[dept] || []);
 /* 役職は所属部・課・室から作る（例：公安部長／鎮定課長／鎮定課長補佐）。
@@ -5286,8 +5288,10 @@ return opts;
    編集時は役職と区分に分けてプルダウンへ戻す（候補にない旧表記もそのまま残す） */
 function parseStaffRole(role){
 const parts = String(role||"").split("・").map(s=>s.trim()).filter(Boolean);
-if(!parts.length) return {title:"", roleClass:"一般職員"};
-return {title:parts.slice(0,-1).join("・"), roleClass:parts[parts.length-1]};
+if(!parts.length) return {title:"", roleClass:"祀事特殊事案対策官（二級）"};
+const roleClass = parts[parts.length-1];
+return {title:parts.slice(0,-1).join("・"),
+roleClass: STAFF_ROLE_CLASSES.includes(roleClass)? roleClass: "祀事特殊事案対策官（二級）"};
 }
 /* プルダウンの候補を入れ替える。現在の値が候補にない場合は先頭に残して消えないようにする */
 /* 協力憑物の副分類は、主分類と複合性を除いた分類から選ぶ */
@@ -5366,7 +5370,7 @@ const owner = c && c.ownerId ? participantById(c.ownerId) : null;
 return owner ? owner.name : ((c && c.creator) || "―");
 };
 const isMine = c => !!(participantUser && c && normalizeId(c.ownerId||"")===normalizeId(participantUser.id));
-const myStaff = () => STAFF_MEMBERS.filter(isMine);
+const myStaff = () => STAFF_MEMBERS.filter(c=>isMine(c) && isOfficerStaff(c));
 const myTsukimono = () => TSUKIMONO_RECORDS.filter(isMine);
 const initialOf = name => (name||"？").replace(/[\s　「」]/g,"").charAt(0);
 /* 憑物の名前は「」で囲まない（入力されても外す） */
@@ -6391,9 +6395,11 @@ return '<button type="button" class="mini-notice" data-portal-tab="notices" data
 
 /* 名簿・登録票・まよちゃんねるで引くときの全登録。
    共有データに登録されている職員・協力憑物だけを使う。
-   ここで新しい子を作って足すことはしない。 */
+   ここで新しい子を作って足すことはしない。
+   職員は特祀官のみ（一般職員・専門職の登録はないため、
+   旧データに残っていてもここには出さない）。 */
 const sheetNameKey = s => String(s || "").replace(/[\s　「」]/g, "");
-const allStaff = () => STAFF_MEMBERS.slice();
+const allStaff = () => STAFF_MEMBERS.filter(isOfficerStaff);
 const allTsukimono = () => TSUKIMONO_RECORDS.slice();
 
 /* 登録票：参考サイト「祀務庁 登録管理システム」の
@@ -6588,9 +6594,8 @@ const staff = kind==="staff";
 const img = charImage(c);
 const basic = c.basicAbilities || {};
 let basicRows;
-const isOfficer = staff && /対策官/.test(c.role || "");
 const nameRows = [
-[staff? (isOfficer? "登録名（祀名）": "登録名"): "登録名（呼び名）", esc(c.name || "―") + (c.yomi? "（" + esc(c.yomi) + "）": "")],
+[staff? "登録名（祀名）": "登録名（呼び名）", esc(c.name || "―") + (c.yomi? "（" + esc(c.yomi) + "）": "")],
 [staff? "本名": "本名（真名）", (c.realName && c.realName !== c.name)
 ? esc(c.realName) + (c.realNameYomi? "（" + esc(c.realNameYomi) + "）": "")
 : "登録名と同じ"]];
@@ -6638,7 +6643,7 @@ return '<div class="sheet-form-head"><div class="pp-actions" style="margin:0 0 1
 + '<div class="sheet-detail-image">'+(img? '<img src="'+esc(img)+'" alt="'+esc(c.name)+'の画像">'
 : '<span class="sheet-no-image">No image</span>')+'</div>'
 + '<div class="sheet-detail-title"><div class="sheet-detail-type">'
-+ (staff? (isOfficer? "特祀官登録票": "登録職員登録票"): "協力憑物登録票")+'　'+esc(c.id)+'</div>'
++ (staff? "特祀官登録票": "協力憑物登録票")+'　'+esc(c.id)+'</div>'
 + '<h1>'+esc(c.name)+'</h1><div class="sheet-detail-yomi">'+esc(c.yomi||"")+'</div>'
 + ((c.realName && c.realName !== c.name)
 ? '<div class="sheet-card-realname">'+(staff? "本名：": "本名（真名）：")+esc(c.realName)
@@ -6715,7 +6720,7 @@ const mine = isMine(s);
 return '<article class="staff-card sheet-card'+(mine?" is-self":"")+'">'
 + sheetCardImageHtml(s)
 + '<div class="sheet-card-body">'
-+ '<div class="sheet-card-type">'+(/対策官/.test(s.role||"")? "特祀官（登録名）": "登録職員")+'　'+esc(s.id)+'</div>'
++ '<div class="sheet-card-type">特祀官（登録名）　'+esc(s.id)+'</div>'
 + '<div class="sheet-card-name">'+esc(s.name)
 + (mine?'<span class="self-badge">自分の担当</span>':'')
 +'</div>'
@@ -8190,10 +8195,10 @@ const MAYO_PRESET_ROOMS = [
 /* 定番ルームに最初から残っている会話。表示専用で、共有データには
    保存されない。新しい発言はこの下に続く。
    発言者は新しく作らず、すでに登録されている子たちの中から選ぶ。
-   中心は特祀官と協力憑物（まよいを含む）で、一般職員は各季節に
-   2件だけ、たまに顔を出す程度にする。
+   発言者は特祀官と協力憑物（まよいを含む）だけにする
+   （一般職員の登録はない）。
    台本の o1〜o5 は登録済みの特祀官、t1〜t4 は登録済みの協力憑物、
-   g1 は登録済みの一般職員、mayoi はまよい。選ばれた子の
+   mayoi はまよい。選ばれた子の
    名前・アイコン・基本情報は登録票からそのまま引かれる。
    話題は作中の季節（実時間＋200年）で切り替わる。季節の境目は
    3〜5月=春、6〜8月=夏、9〜11月=秋、12〜2月=冬。
@@ -8207,7 +8212,7 @@ const MAYO_PRESET_ROOMS = [
    o3=寡黙でぶっきらぼうな短文、o4=軽口でお調子者（〜っす）、
    o5=のんびりマイペースで語尾を伸ばす、t1=静かで詩的、
    t2=上品でしっかりした敬語、t3=ぼんやり天然（〜かなあ）、
-   t4=明るく食いしん坊なタメ口、g1=事務的な連絡調の敬語。 */
+   t4=明るく食いしん坊なタメ口。 */
 const MAYO_SEED_TALK = {
 winter: {
   "mayochan": [
@@ -8449,8 +8454,8 @@ return m>=3 && m<=5? "spring" : m>=6 && m<=8? "summer"
 }
 /* 口調はキャラごとに固定する。
    公開されている登録票の並び（職員番号・登録番号順）で、一人ずつ
-   口調の枠を割り当てる（特祀官は o1〜o5、協力憑物は t1〜t4、
-   一般職員は全員 g1）。季節・部屋で顔ぶれを替えるときは、同じ
+   口調の枠を割り当てる（特祀官は o1〜o5、協力憑物は t1〜t4）。
+   季節・部屋で顔ぶれを替えるときは、同じ
    口調を割り当てられた子同士でだけ入れ替えるので、同じ子が
    季節や部屋によって別の口調で話すことはない。
    その口調の子が一人もいなければ、その発言は出さない
@@ -8473,16 +8478,12 @@ const roomIdx = Math.max(0,
   ["mayochan","mayo-preset-oyatsu","mayo-preset-yakin"].indexOf(roomId));
 /* 同じ口調の子同士で、季節と部屋ごとに顔ぶれを替える順番 */
 const turn = seasonIdx*3 + roomIdx;
-const isOfficer = c => /対策官|特祀官|（一級）|（二級）/.test(c.role || "");
 const speakers = {};
-const officerPool = mayoSeedPool(STAFF_MEMBERS.filter(isOfficer));
+const officerPool = mayoSeedPool(STAFF_MEMBERS.filter(isOfficerStaff));
 for(let i=0;i<5;i++){
   const c = mayoSeedSpeaker(officerPool, i, 5, turn);
   if(c) speakers["o"+(i+1)] = { c:c, kind:"staff" };
 }
-const general = mayoSeedSpeaker(
-  mayoSeedPool(STAFF_MEMBERS.filter(c=>!isOfficer(c))), 0, 1, turn);
-if(general) speakers.g1 = { c:general, kind:"staff" };
 const tsukimonoPool = mayoSeedPool(
   TSUKIMONO_RECORDS.filter(c=>sheetNameKey(c.name)!=="まよい"));
 for(let i=0;i<4;i++){
@@ -8752,7 +8753,7 @@ return '<button type="button" class="mayo-avatar sender mayo-avatar-btn"'
 function mayoProfileRows(kind,c){
 let rows;
 if(kind === "staff"){
-  rows = [["区分", (/対策官/.test(c.role || "")? "特祀官": "登録職員")+"（"+c.id+"）"],
+  rows = [["区分", "特祀官（"+c.id+"）"],
     ["所属", ((c.dept || "")+" "+(c.division || "")).trim()],
     ["役職・区分", c.role], ["年齢", c.age], ["性別", c.gender],
     ["専門・担当", c.specialty], ["概要", c.profile]];
@@ -8803,9 +8804,7 @@ if(key === "mayoi"){
     } else {
       name = c.name; img = mayoIconOf(c); initial = initialOf(c.name);
       if(!isPublished(c) && !isMine(c)){
-        rows = [["区分", (kind === "staff"
-          ? (/対策官/.test(c.role || "")? "特祀官": "登録職員")
-          : "協力憑物")+"（"+c.id+"）"]];
+        rows = [["区分", (kind === "staff"? "特祀官": "協力憑物")+"（"+c.id+"）"]];
         note = "この子の登録票は非公開だよ。";
       } else {
         yomi = c.yomi || "";
@@ -11110,7 +11109,8 @@ char = Object.assign({}, common, {
 id: editing? editing.id: "SH-新規-"+Date.now().toString(36)+Math.floor(Math.random()*46656).toString(36),
 age:get("age"), gender:get("gender"),
 dept:get("dept"), division:get("division"),
-role:[get("roleTitle"), get("roleClass")].filter(Boolean).join("・")||"一般職員",
+role:[get("roleTitle"), STAFF_ROLE_CLASSES.includes(get("roleClass"))
+? get("roleClass"): "祀事特殊事案対策官（二級）"].filter(Boolean).join("・"),
 specialty:get("specialty"),
 partner: contracts.length && contracts[0].partner? contracts[0].partner: "なし",
 partnerRelation: contracts.length? contracts[0].condition: "",
