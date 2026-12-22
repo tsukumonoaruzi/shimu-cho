@@ -2249,8 +2249,6 @@ cursor:pointer;padding:8px 16px;font-size:.85rem;min-height:40px;font-weight:700
 .ar-btn.ghost:hover{background:var(--ar-paper);color:var(--ar-red)}
 .ar-btn.restricted-btn{background:var(--ar-red);border-color:var(--ar-red);color:#fff}
 .ar-btn:disabled{background:transparent;border-color:var(--ar-line);color:var(--ar-muted);cursor:not-allowed}
-.clearance-line .ng-label{background:#5a6b7a}
-.clearance-line.denied .ng-label{background:var(--pp-danger,#b02a20)}
 .archive-page.theme-dark .ar-btn.restricted-btn{color:#2a0a08}
 .archive-detail-head{background:var(--ar-card);border:1px solid var(--ar-line);
 border-top:4px solid var(--ar-shelf);padding:22px 26px;margin-bottom:16px;position:relative}
@@ -3441,17 +3439,14 @@ const HISTORY = [
      平は役職を付けず区分だけを書きます。現在は20名中10名が
      役職持ち（部長4名・課長6名）、10名が平です。特祀官は
      等級判定のため「祀事特殊事案対策官（一級／二級）」の表記を残します。
-   clearance … 閲覧権限。個別には決めず、役職・区分から自動で決まります。
-     部長は第1級、課長・室長と一級特祀官（主任研究官を含む）は第2級、
-     二級特祀官・研究職は第3級、一般職員は第4級です。記録管理課で
-     閲覧制限記録の管理を担当する一般職員は第3級とします。
-     作中では閲覧制限記録は第3級以上の職員にのみ表示可能とされますが、
-     参加者は職員ではないため区分・権限等級を設定せず、誰でも開けます。
+   閲覧権限に級は設けません。作中では閲覧制限記録は閲覧権限のある
+     職員にのみ表示可能とされますが、参加者は職員ではないため
+     区分を設定せず、誰でも開けます。
    ※ 下の20名はすべて茶屋（PR-1001）が登録した職員です。 */
 const STAFF_MEMBERS = [
   { id:"SH-1001", name:"神楽詠", yomi:"かぐらうた", realName:"神楽坂 澪", realNameYomi:"かぐらざか みお",
     dept:"公安部", division:"鎮定課", role:"鎮定課長・祀事特殊事案対策官（一級）",
-    clearance:"第2級", specialty:"危険憑物の制圧・緊急討伐", partner:"こだま",
+    specialty:"危険憑物の制圧・緊急討伐", partner:"こだま",
     status:"勤務中", ownerId:"PR-1001", creator:"茶屋", abSense:92, abAffinity:64, abContract:81, abBoundary:88, abOutput:95, goodSites:"山岳サイト、森林サイト", badSites:"電脳サイト", goodTypes:"妖性、獣性", badTypes:"情報性", partnerRelation:"こだまとは主従というより戦友に近い関係。危険な現場では互いの判断を尊重し合う約束がある。", sheetUrl:"", published:true,
     profile:"現場封鎖と制圧を専門とする特祀官。判断が速く、撤退の見切りも速い。単独対応の禁止基準を誰より厳しく守る。",
     age:"34歳", gender:"女性", basicAbilities:{肉体:"A", 持久:"A", 知性:"B", 意思:"A", 敏捷:"A", 幸運:"B"},
@@ -3463,7 +3458,7 @@ const STAFF_MEMBERS = [
     note:"電脳サイトへの適性が低く、情報性憑物の対応は研究課と合同で行うこと。", freeText:"鬼手山の封印点検では班長を務める。声による合図を使わない手順を点検手順として定めた。" },
   { id:"SH-1002", name:"夜霧", yomi:"よぎり", realName:"相沢 朔", realNameYomi:"あいざわ さく",
     dept:"公安部", division:"特殊事案対策室", role:"祀事特殊事案対策官（二級）",
-    clearance:"第3級", specialty:"広域監視・統合指揮補助", partner:"みはり",
+    specialty:"広域監視・統合指揮補助", partner:"みはり",
     status:"鎮守滞在中", ownerId:"PR-1001", creator:"茶屋", abSense:84, abAffinity:72, abContract:76, abBoundary:91, abOutput:68, goodSites:"交通サイト、市街サイト", badSites:"祭祀サイト", goodTypes:"霊性、異界性", badTypes:"神性", partnerRelation:"みはりとは距離を置いた事務的な関係。監視記録の共有だけを約束事としている。", sheetUrl:"", published:true,
     profile:"複数サイトの監視記録を横断して異常の兆候を読む。緊急ダイヤルの夜間当番をよく引き受けている。",
     age:"29歳", gender:"男性", basicAbilities:{肉体:"B", 持久:"B", 知性:"A", 意思:"A", 敏捷:"B", 幸運:"C"},
@@ -3475,7 +3470,7 @@ const STAFF_MEMBERS = [
     note:"祭祀サイトでは感応が鈍るため、祭祀部との合同対応では監視役に回ること。", freeText:"百鬼夜行の警戒では、庁内ネットワークの異常記録の担当を務める予定。" },
   { id:"SH-1003", name:"錠前", yomi:"じょうまえ", realName:"御手洗 蓮", realNameYomi:"みたらい れん",
     dept:"公安部", division:"鎮定課", role:"祀事特殊事案対策官（二級）",
-    clearance:"第3級", specialty:"危険個体の拘束・封鎖補助", partner:"かべこ",
+    specialty:"危険個体の拘束・封鎖補助", partner:"かべこ",
     status:"出動中", ownerId:"PR-1001", creator:"茶屋", abSense:80, abAffinity:70, abContract:84, abBoundary:86, abOutput:74, goodSites:"建築サイト、市街サイト", badSites:"水辺サイト", goodTypes:"物性、霊性", badTypes:"獣性", partnerRelation:"かべこは拘束・封鎖の補助を担う。力を貸す代わりに、毎月一度、忘れ帰り峠の定められた区間を自由に塞ぐ時間を約束している。", sheetUrl:"", published:true,
     profile:"封鎖と拘束の手順に詳しく、現場の出入口管理を任されることが多い。装備の点検を欠かさない。",
     age:"27歳", gender:"男性", basicAbilities:{肉体:"A", 持久:"B", 知性:"B", 意思:"B", 敏捷:"A", 幸運:"C"},
@@ -3487,7 +3482,7 @@ const STAFF_MEMBERS = [
     note:"水辺サイトでは境界耐性が下がる傾向があるため、単独の水辺対応は避けること。", freeText:"鬼手山の登山口封鎖の設営を担当した。" },
   { id:"SH-1004", name:"磯笛", yomi:"いそぶえ", realName:"海野 凪", realNameYomi:"うみの なぎ",
     dept:"公安部", division:"特殊事案対策室", role:"祀事特殊事案対策官（二級）",
-    clearance:"第3級", specialty:"水辺・交通サイトの警戒", partner:"うしお",
+    specialty:"水辺・交通サイトの警戒", partner:"うしお",
     status:"勤務中", ownerId:"PR-1001", creator:"茶屋", abSense:86, abAffinity:78, abContract:72, abBoundary:84, abOutput:66, goodSites:"水辺サイト、交通サイト", badSites:"山岳サイト", goodTypes:"霊性、妖性", badTypes:"物性", partnerRelation:"うしおとは潮の満ち引きに合わせた連絡を取り合う。無理に呼び出すことはしない約束。", sheetUrl:"", published:true,
     profile:"海岸線や駅周辺の警戒を担当。地元の漁業関係者や鉄道事業者との連絡調整がうまい。",
     age:"26歳", gender:"女性", basicAbilities:{肉体:"B", 持久:"A", 知性:"B", 意思:"B", 敏捷:"B", 幸運:"A"},
@@ -3499,7 +3494,7 @@ const STAFF_MEMBERS = [
     note:"山岳サイトでは方向感覚が鈍るため、山岳対応は他班と合同で行うこと。", freeText:"呼鳴ケ浜の経過観測の連絡窓口を務めている。" },
   { id:"SH-1005", name:"燐火", yomi:"りんか", realName:"不知火 燐", realNameYomi:"しらぬい りん",
     dept:"公安部", division:"鎮定課", role:"公安部長・祀事特殊事案対策官（一級）",
-    clearance:"第1級", specialty:"浄化・焼却を伴う処置", partner:"あかり",
+    specialty:"浄化・焼却を伴う処置", partner:"あかり",
     status:"休暇中", ownerId:"PR-1001", creator:"茶屋", abSense:88, abAffinity:58, abContract:79, abBoundary:82, abOutput:93, goodSites:"建築サイト、山岳サイト", badSites:"水辺サイト", goodTypes:"妖性、物性", badTypes:"神性", partnerRelation:"あかりとは互いの力を認め合う対等な関係。力を借りるたびに、対価として祭祀を捧げる。", sheetUrl:"", published:true,
     profile:"浄化と焼却を伴う処置の第一人者。力の制御に長け、周囲への被害を最小限に抑える。",
     age:"38歳", gender:"女性", basicAbilities:{肉体:"A", 持久:"B", 知性:"B", 意思:"A", 敏捷:"B", 幸運:"C"},
@@ -3511,7 +3506,7 @@ const STAFF_MEMBERS = [
     note:"侵食度がやや高いため、定期的な適性確認を欠かさないこと。", freeText:"現在は休暇中。警戒日には本庁へ戻る予定。" },
   { id:"SH-2001", name:"木漏れ日", yomi:"こもれび", realName:"白瀬 梢", realNameYomi:"しらせ こずえ",
     dept:"祭祀部", division:"祭祀・鎮護課", role:"祭祀・鎮護課長・祀事特殊事案対策官（一級）",
-    clearance:"第2級", specialty:"憑物との交渉・鎮護祭祀", partner:"もりの",
+    specialty:"憑物との交渉・鎮護祭祀", partner:"もりの",
     status:"勤務中", ownerId:"PR-1001", creator:"茶屋", abSense:78, abAffinity:96, abContract:93, abBoundary:82, abOutput:71, goodSites:"祭祀サイト、水辺サイト", badSites:"電脳サイト、建築サイト", goodTypes:"神性、霊性", badTypes:"情報性、物性", partnerRelation:"もりのとは、交渉の仲立ちと境内の安定への協力を得る関係。約束を破らないことが信頼の核で、毎月の供物を欠かさない。", sheetUrl:"", published:true,
     profile:"言葉の通じる憑物との交渉を担当。約束事を破らないことで知られ、神社・寺社との連携窓口も務める。",
     age:"31歳", gender:"女性", basicAbilities:{肉体:"C", 持久:"B", 知性:"A", 意思:"A", 敏捷:"C", 幸運:"A"},
@@ -3523,7 +3518,7 @@ const STAFF_MEMBERS = [
     note:"電脳サイトでは感応が著しく鈍るため、情報性憑物の交渉は研究課と合同で行うこと。", freeText:"初詣期間の鎮護体制では、各地の神職との連絡調整を担当する。" },
   { id:"SH-2002", name:"鈴音", yomi:"すずね", realName:"五十鈴 音羽", realNameYomi:"いすず おとは",
     dept:"祭祀部", division:"祭祀・鎮護課", role:"祀事特殊事案対策官（二級）",
-    clearance:"第3級", specialty:"音による鎮護・誘導", partner:"こん",
+    specialty:"音による鎮護・誘導", partner:"こん",
     status:"鎮守滞在中", ownerId:"PR-1001", creator:"茶屋", abSense:82, abAffinity:88, abContract:80, abBoundary:78, abOutput:64, goodSites:"祭祀サイト、森林サイト", badSites:"交通サイト", goodTypes:"神性、妖性", badTypes:"異界性", partnerRelation:"こんは音に反応する。決まった旋律を奏でることで、落ち着きを取り戻させる約束。", sheetUrl:"", published:true,
     profile:"鈴や笛の音を用いた鎮護を専門とする。祭礼の場の空気を読むのがうまい。",
     age:"24歳", gender:"女性", basicAbilities:{肉体:"C", 持久:"C", 知性:"B", 意思:"B", 敏捷:"B", 幸運:"B"},
@@ -3535,7 +3530,7 @@ const STAFF_MEMBERS = [
     note:"交通サイトでは音が拡散し、鎮護の効果が落ちるため注意すること。", freeText:"祭礼時の鎮護で、神職とともに音の担当を務める。" },
   { id:"SH-2003", name:"日向 結衣", yomi:"ひなた ゆい",
     dept:"祭祀部", division:"祭祀・鎮護課", role:"一般職員（神職連携・祭礼調整）",
-    clearance:"第4級", specialty:"祭礼日程の調整・神社寺社との連絡", partner:"みざ",
+    specialty:"祭礼日程の調整・神社寺社との連絡", partner:"みざ",
     status:"勤務中", ownerId:"PR-1001", creator:"茶屋", abSense:44, abAffinity:68, abContract:60, abBoundary:76, abOutput:30, goodSites:"祭祀サイト、市街サイト", badSites:"電脳サイト", goodTypes:"神性、霊性", badTypes:"情報性", partnerRelation:"みざとは、地元の神職を介して祭礼の日程と作法を共有する約束で結ばれている。日常の連絡は神職を通じて行う。", sheetUrl:"", published:true,
     profile:"各地の神社・寺社との連絡窓口。祭礼日程と鎮護体制の調整を一手に引き受ける。",
     age:"28歳", gender:"女性", basicAbilities:{肉体:"C", 持久:"C", 知性:"B", 意思:"B", 敏捷:"C", 幸運:"B"},
@@ -3547,7 +3542,7 @@ const STAFF_MEMBERS = [
     note:"感応力は限定的なため、現地対応は特祀官と同行すること。", freeText:"初詣期間の巡回日程表を作成した。" },
   { id:"SH-2004", name:"青垣", yomi:"あおがき", realName:"榊原 千歳", realNameYomi:"さかきばら ちとせ",
     dept:"祭祀部", division:"祭祀・鎮護課", role:"祭祀部長・祀事特殊事案対策官（一級）",
-    clearance:"第1級", specialty:"結界の構築・維持", partner:"ざしこ",
+    specialty:"結界の構築・維持", partner:"ざしこ",
     status:"勤務中", ownerId:"PR-1001", creator:"茶屋", abSense:84, abAffinity:82, abContract:90, abBoundary:92, abOutput:76, goodSites:"祭祀サイト、森林サイト", badSites:"市街サイト", goodTypes:"神性、霊性", badTypes:"情報性、異界性", partnerRelation:"ざしこは結界の維持を助ける。結界の内側を清浄に保つことが約束の条件。", sheetUrl:"", published:true,
     profile:"大規模な結界の構築と維持を専門とする。祭祀部の要として、重要な祭礼の結界を任される。",
     age:"45歳", gender:"男性", basicAbilities:{肉体:"B", 持久:"A", 知性:"A", 意思:"A", 敏捷:"C", 幸運:"B"},
@@ -3559,7 +3554,7 @@ const STAFF_MEMBERS = [
     note:"市街サイトでは結界の維持に通常の倍の時間がかかるため、余裕を持った計画を立てること。", freeText:"百鬼夜行の警戒では、鎮守周辺の結界点検を担当する。" },
   { id:"SH-3001", name:"久遠寺 律", yomi:"くおんじ りつ",
     dept:"憑物管理部", division:"研究課", role:"憑物管理部長・研究職（主任研究官）",
-    clearance:"第1級", specialty:"情報性憑物・電脳サイトの研究", partner:"なし",
+    specialty:"情報性憑物・電脳サイトの研究", partner:"なし",
     status:"勤務中", ownerId:"PR-1001", creator:"茶屋", abSense:58, abAffinity:61, abContract:70, abBoundary:85, abOutput:42, goodSites:"電脳サイト、建築サイト", badSites:"山岳サイト", goodTypes:"情報性、物性", badTypes:"獣性、妖性", partnerRelation:"契約個体はいない。研究対象とは距離を保ち、記録のみで接する。", sheetUrl:"", published:true,
     profile:"拡散によって成立する情報性憑物の発生条件を研究している。閲覧制限資料の取り扱い責任者。",
     age:"36歳", gender:"男性", basicAbilities:{肉体:"C", 持久:"C", 知性:"S", 意思:"A", 敏捷:"C", 幸運:"B"},
@@ -3571,7 +3566,7 @@ const STAFF_MEMBERS = [
     note:"山岳サイトでは体力面の不安があるため、現地調査は調査課と同行すること。", freeText:"分類基準の整理に伴う既存記録の表記移行の責任者を務める。" },
   { id:"SH-3002", name:"かげろう", yomi:"かげろう", realName:"御影 透真", realNameYomi:"みかげ とうま",
     dept:"憑物管理部", division:"調査課", role:"調査課長・祀事特殊事案対策官（二級）",
-    clearance:"第2級", specialty:"処置サイトの現地調査・巡回監視", partner:"ぽんた",
+    specialty:"処置サイトの現地調査・巡回監視", partner:"ぽんた",
     status:"出動中", ownerId:"PR-1001", creator:"茶屋", abSense:89, abAffinity:68, abContract:74, abBoundary:94, abOutput:63, goodSites:"森林サイト、山岳サイト、水辺サイト", badSites:"市街サイト", goodTypes:"妖性、獣性、霊性", badTypes:"情報性", partnerRelation:"ぽんたとは巡回先で顔なじみの約束を結んでいる。境界を越えないことを互いの約束とし、巡回路の異常を知らせてもらう。", sheetUrl:"", published:true,
     profile:"山岳・森林サイトの巡回を担当。方向感覚の喪失が起きる地点の記録を長年続けている。",
     age:"30歳", gender:"男性", basicAbilities:{肉体:"A", 持久:"A", 知性:"B", 意思:"A", 敏捷:"A", 幸運:"B"},
@@ -3583,7 +3578,7 @@ const STAFF_MEMBERS = [
     note:"市街サイトでは感応が乱れるため、都市部の調査は他班と合同で行うこと。", freeText:"迎え雪駅跡・跡晴れ湿原の冬季監視を担当している。" },
   { id:"SH-3003", name:"倉持 悠真", yomi:"くらもち ゆうま",
     dept:"憑物管理部", division:"管理課", role:"管理課長・一般職員（登録・契約台帳管理）",
-    clearance:"第2級", specialty:"協力憑物の登録審査・契約台帳の管理", partner:"かさこ",
+    specialty:"協力憑物の登録審査・契約台帳の管理", partner:"かさこ",
     status:"勤務中", ownerId:"PR-1001", creator:"茶屋", abSense:52, abAffinity:74, abContract:82, abBoundary:80, abOutput:38, goodSites:"建築サイト、市街サイト", badSites:"山岳サイト", goodTypes:"物性、妖性", badTypes:"異界性", partnerRelation:"かさことは日常的な付き合いがある。台帳の正確さが信頼の基礎になっている。", sheetUrl:"", published:true,
     profile:"協力憑物の登録審査と契約台帳の管理を担当。書類の不備を見逃さないことで知られる。",
     age:"33歳", gender:"男性", basicAbilities:{肉体:"C", 持久:"B", 知性:"A", 意思:"B", 敏捷:"C", 幸運:"C"},
@@ -3595,7 +3590,7 @@ const STAFF_MEMBERS = [
     note:"現地対応の経験は少ないため、現場では特祀官の指示に従うこと。", freeText:"協力憑物との契約関係に関する面談の日程調整を担当する。" },
   { id:"SH-3004", name:"沖つ風", yomi:"おきつかぜ", realName:"岬 遥", realNameYomi:"みさき はるか",
     dept:"憑物管理部", division:"調査課", role:"祀事特殊事案対策官（二級）",
-    clearance:"第3級", specialty:"水辺・交通サイトの現地調査", partner:"きっぷ",
+    specialty:"水辺・交通サイトの現地調査", partner:"きっぷ",
     status:"勤務中", ownerId:"PR-1001", creator:"茶屋", abSense:85, abAffinity:72, abContract:70, abBoundary:88, abOutput:60, goodSites:"水辺サイト、交通サイト", badSites:"森林サイト", goodTypes:"霊性、異界性", badTypes:"神性", partnerRelation:"きっぷとは調査の同行を約束している。危険を感じたら、理由を問わず引き返す合図を決めている。", sheetUrl:"", published:true,
     profile:"海岸や駅周辺のサイト調査を担当。目撃者への聞き取りが丁寧で、記録の質が高い。",
     age:"28歳", gender:"女性", basicAbilities:{肉体:"B", 持久:"B", 知性:"B", 意思:"B", 敏捷:"A", 幸運:"B"},
@@ -3607,7 +3602,7 @@ const STAFF_MEMBERS = [
     note:"森林サイトでは方向感覚が鈍るため、単独調査は避けること。", freeText:"呼鳴ケ浜と交通サイトの調査記録を集約している。" },
   { id:"SH-3005", name:"氷室 慧", yomi:"ひむろ けい",
     dept:"憑物管理部", division:"研究課", role:"研究課長・研究職（研究官）",
-    clearance:"第2級", specialty:"憑物分類・境界事例の判定", partner:"なし",
+    specialty:"憑物分類・境界事例の判定", partner:"なし",
     status:"勤務中", ownerId:"PR-1001", creator:"茶屋", abSense:62, abAffinity:66, abContract:68, abBoundary:84, abOutput:45, goodSites:"建築サイト、祭祀サイト", badSites:"電脳サイト", goodTypes:"複合性、神性", badTypes:"情報性", partnerRelation:"契約個体はいない。分類の判定では、個体との距離を保つことを心がけている。", sheetUrl:"", published:true,
     profile:"憑物の分類基準と境界事例の判定を研究している。分類基準の整理では中心的な役割を果たした。",
     age:"39歳", gender:"女性", basicAbilities:{肉体:"C", 持久:"C", 知性:"S", 意思:"A", 敏捷:"C", 幸運:"C"},
@@ -3619,7 +3614,7 @@ const STAFF_MEMBERS = [
     note:"電脳サイトの研究は主任研究官と分担し、単独では扱わないこと。", freeText:"憑物および処置サイトの分類基準の整理を主導した。" },
   { id:"SH-3006", name:"文月 栞", yomi:"ふづき しおり",
     dept:"憑物管理部", division:"記録管理課", role:"一般職員（書庫目録・閲覧制限記録管理）",
-    clearance:"第3級", specialty:"憑物管理部書庫の目録整備・閲覧制限記録の管理", partner:"つくも",
+    specialty:"憑物管理部書庫の目録整備・閲覧制限記録の管理", partner:"つくも",
     status:"勤務中", ownerId:"PR-1001", creator:"茶屋", abSense:48, abAffinity:76, abContract:84, abBoundary:82, abOutput:34, goodSites:"建築サイト", badSites:"山岳サイト、水辺サイト", goodTypes:"物性、霊性", badTypes:"獣性", partnerRelation:"つくもとは長年の付き合い。探し物の並べ替えを手伝ってもらう代わりに、声をかけてから触れる約束。", sheetUrl:"", published:true,
     profile:"憑物管理部書庫の目録整備と閲覧制限記録の管理を担当。書庫のどこに何があるかを把握している。",
     age:"26歳", gender:"女性", basicAbilities:{肉体:"C", 持久:"B", 知性:"A", 意思:"B", 敏捷:"C", 幸運:"B"},
@@ -3631,7 +3626,7 @@ const STAFF_MEMBERS = [
     note:"閲覧制限記録の取り扱いでは、閲覧権限の確認を必ず行うこと。", freeText:"書庫の目録整備と閲覧制限記録の取扱いについて、業務連絡の作成を担当した。" },
   { id:"SH-3007", name:"宵籠", yomi:"よいかご", realName:"籠宮 宵", realNameYomi:"かごみや よい",
     dept:"憑物管理部", division:"管理課", role:"祀事特殊事案対策官（二級）",
-    clearance:"第3級", specialty:"収容個体の管理・搬送", partner:"また",
+    specialty:"収容個体の管理・搬送", partner:"また",
     status:"鎮守滞在中", ownerId:"PR-1001", creator:"茶屋", abSense:83, abAffinity:86, abContract:88, abBoundary:90, abOutput:70, goodSites:"市街サイト、建築サイト", badSites:"水辺サイト", goodTypes:"妖性、獣性", badTypes:"異界性", partnerRelation:"またとは日常を共にする関係。搬送の際は、個体の機嫌を見て手順を変える。", sheetUrl:"", published:true,
     profile:"収容個体の管理と搬送を専門とする。個体の状態変化に敏感で、搬送中の事故が少ない。",
     age:"32歳", gender:"男性", basicAbilities:{肉体:"B", 持久:"A", 知性:"B", 意思:"A", 敏捷:"B", 幸運:"B"},
@@ -3643,7 +3638,7 @@ const STAFF_MEMBERS = [
     note:"水辺サイトでは個体の状態が不安定になりやすいため、搬送経路に注意すること。", freeText:"鎮守滞在中は、収容個体の夜間点検を担当している。" },
   { id:"SH-4001", name:"天宮 葵", yomi:"あまみや あおい",
     dept:"総務部", division:"広報課", role:"一般職員（広報・記録）",
-    clearance:"第4級", specialty:"報道発表の作成・記録管理", partner:"なし",
+    specialty:"報道発表の作成・記録管理", partner:"なし",
     status:"勤務中", ownerId:"PR-1001", creator:"茶屋", abSense:35, abAffinity:66, abContract:55, abBoundary:79, abOutput:28, goodSites:"市街サイト、建築サイト", badSites:"山岳サイト、森林サイト", goodTypes:"物性、霊性", badTypes:"異界性", partnerRelation:"契約個体はいない。公開情報の線引きを通じて、間接的に憑物と関わっている。", sheetUrl:"", published:true,
     profile:"公式ウェブサイトと報道発表の編集担当。公開してよい情報と、活性化を招く情報の線引きに詳しい。",
     age:"27歳", gender:"女性", basicAbilities:{肉体:"C", 持久:"C", 知性:"A", 意思:"B", 敏捷:"C", 幸運:"B"},
@@ -3655,7 +3650,7 @@ const STAFF_MEMBERS = [
     note:"感応力は限定的なため、現地取材は特祀官と同行すること。", freeText:"百鬼夜行に関する国民向け情報の取扱いについて、広報課の窓口を務める。" },
   { id:"SH-4002", name:"高嶺 司", yomi:"たかね つかさ",
     dept:"総務部", division:"総務課", role:"総務部長・一般職員（庁舎・保管庫管理）",
-    clearance:"第1級", specialty:"庁舎設備・保管庫の管理", partner:"なし",
+    specialty:"庁舎設備・保管庫の管理", partner:"なし",
     status:"勤務中", ownerId:"PR-1001", creator:"茶屋", abSense:40, abAffinity:58, abContract:52, abBoundary:78, abOutput:26, goodSites:"建築サイト、市街サイト", badSites:"森林サイト", goodTypes:"物性", badTypes:"妖性", partnerRelation:"契約個体はいない。保管庫の個体とは、点検の挨拶を交わす程度の関係。", sheetUrl:"", published:true,
     profile:"庁舎設備と保管庫の管理を担当。供物・祭祀用品の棚卸しでは中心的な役割を果たす。",
     age:"41歳", gender:"男性", basicAbilities:{肉体:"B", 持久:"B", 知性:"B", 意思:"B", 敏捷:"C", 幸運:"C"},
@@ -3667,7 +3662,7 @@ const STAFF_MEMBERS = [
     note:"保管庫への入庫は二人以上で行い、持ち出しは台帳へ必ず記録すること。", freeText:"供物・祭祀用品の棚卸しと本庁保管庫の点検を担当した。" },
   { id:"SH-4003", name:"春日野 咲", yomi:"かすがの さき",
     dept:"総務部", division:"人事課", role:"一般職員（採用・研修）",
-    clearance:"第4級", specialty:"採用試験の運営・研修の企画", partner:"なし",
+    specialty:"採用試験の運営・研修の企画", partner:"なし",
     status:"勤務中", ownerId:"PR-1001", creator:"茶屋", abSense:38, abAffinity:70, abContract:50, abBoundary:74, abOutput:24, goodSites:"市街サイト", badSites:"山岳サイト", goodTypes:"霊性、物性", badTypes:"異界性", partnerRelation:"契約個体はいない。新規採用職員の適性確認では、結果が合否に影響しないことを丁寧に説明する。", sheetUrl:"", published:true,
     profile:"採用試験の運営と新規採用職員研修の企画を担当。受験者への案内文の作成も行う。",
     age:"30歳", gender:"女性", basicAbilities:{肉体:"C", 持久:"C", 知性:"B", 意思:"B", 敏捷:"C", 幸運:"A"},
@@ -3679,7 +3674,7 @@ const STAFF_MEMBERS = [
     note:"適性確認の結果は配属と安全配慮の参考であり、合否には影響しないことを徹底すること。", freeText:"一般職員採用試験の過去問題の掲載手続きを担当した。" },
   { id:"SH-4004", name:"速水 涼", yomi:"はやみ りょう",
     dept:"総務部", division:"広報課", role:"広報課長・一般職員（注意喚起文面審査）",
-    clearance:"第2級", specialty:"注意喚起の文面審査・報道対応", partner:"なし",
+    specialty:"注意喚起の文面審査・報道対応", partner:"なし",
     status:"休暇中", ownerId:"PR-1001", creator:"茶屋", abSense:42, abAffinity:62, abContract:48, abBoundary:76, abOutput:30, goodSites:"市街サイト、電脳サイト", badSites:"祭祀サイト", goodTypes:"情報性、霊性", badTypes:"神性", partnerRelation:"契約個体はいない。文面の審査を通じて、情報性憑物の拡散防止に関わっている。", sheetUrl:"", published:true,
     profile:"注意喚起の文面審査と報道対応を担当。扇情的な表現を避け、取るべき行動を中心に伝える文面を作る。",
     age:"35歳", gender:"男性", basicAbilities:{肉体:"C", 持久:"C", 知性:"A", 意思:"B", 敏捷:"B", 幸運:"C"},
@@ -3715,7 +3710,7 @@ const STAFF_NOTICES = [
     title:"憑物管理部書庫の目録整備と閲覧制限記録の取扱いについて",
     target:"全職員", place:"憑物管理部書庫（職員ポータルとは別のページ）", deadline:"随時",
     body:["指定区域1,847区域のうち、現在動きが確認されている区域は「事案サイト一覧」に掲載しています。動きのない区域の詳細記録は、憑物管理部 記録管理課の管轄する「憑物管理部書庫」に保管しています。現地対応の前に、関係区域の過去記録を書庫目録で確認してください。",
-    "書庫記録の一部には閲覧制限がかかっています。閲覧制限記録の内容は、役職・区分による閲覧権限が第3級以上の職員にのみ表示可能です。閲覧した記録は、職員名と登録番号で記録されます。内容の複製・持ち出し・庁外への伝達は禁止します。"] },
+    "書庫記録の一部には閲覧制限がかかっています。閲覧制限記録の内容は、閲覧権限のある職員にのみ表示可能です。閲覧した記録は、職員名と登録番号で記録されます。内容の複製・持ち出し・庁外への伝達は禁止します。"] },
   { date:"2226-12-22", cat:"事務連絡", priority:"重要", dept:"総務部 広報課",
     title:"百鬼夜行に関する国民向け情報の取扱いについて",
     target:"全職員", place:"本庁・各地方事務所", deadline:"警戒態勢の解除まで",
@@ -3743,7 +3738,7 @@ gradeLimit:"一級班長必須｜夜間の経過観測は一級特祀官を班�
   { date:"2226-12-20", cat:"研究", priority:"通常", dept:"憑物管理部 研究課",
     title:"情報性憑物の発生条件に関する中間報告会",
     target:"研究課・記録管理課ほか希望者", place:"本庁 研究棟 会議室／鎮守内会議区域", deadline:"2227年1月15日 14:00",
-    body:["仮装行事等における集団認識と情報性憑物の成立について、中間報告を行います。閲覧制限資料を扱うため、参加には第3級以上の閲覧権限が必要です。資料の複製・持ち出しは禁止します。"] },
+    body:["仮装行事等における集団認識と情報性憑物の成立について、中間報告を行います。閲覧制限資料を扱うため、参加は閲覧権限のある職員に限ります。資料の複製・持ち出しは禁止します。"] },
   { date:"2226-12-19", cat:"祭祀・鎮護", priority:"重要", dept:"祭祀部 祭祀・鎮護課",
     title:"初詣期間における祭祀サイトの巡回と鎮護体制",
 gradeLimit:"一級班長必須｜祭祀サイトの巡回・鎮護の班長は一級特祀官とし、二級は班員として参加できます。一般職員・研究職は神職との連絡調整・記録のみで、個体への直接の鎮護は行いません。",
@@ -3808,7 +3803,7 @@ body:["供物・祭祀用品の年末棚卸しと、本庁保管庫の点検を�
 { date:"2226-12-05", cat:"研究", priority:"重要", dept:"憑物管理部 研究課",
 title:"処置対象憑物の処置方針見直し会議（鏡・影踏み等）",
 target:"研究課・鎮定課・記録管理課", place:"本庁 研究棟 会議室", deadline:"2227年1月20日 14:00",
-body:["処置対象憑物「鏡の中の住人」「増殖する影踏み」など、認識や記録の広がりで活性化する個体について、処置方針の見直し会議を行います。閲覧制限資料を扱うため、参加には第3級以上の閲覧権限が必要です。",
+body:["処置対象憑物「鏡の中の住人」「増殖する影踏み」など、認識や記録の広がりで活性化する個体について、処置方針の見直し会議を行います。閲覧制限資料を扱うため、参加は閲覧権限のある職員に限ります。",
 "会議資料の複製・持ち出しは禁止します。個体の名称や詳細を、庁外の連絡手段で共有しないでください。"]},
 { date:"2226-12-02", cat:"監視業務", priority:"通常", dept:"憑物管理部 管理課",
 title:"幌雪町・迎え雪駅跡と川霧村・跡晴れ湿原における冬季監視体制（北海道）",
@@ -4383,9 +4378,9 @@ const TARGET_TSUKIMONO = [
    operator:true の登録者だけが運営者です。運営者は職員ポータルの
    「運営」から登録者の追加・編集、まよいとしてのメッセージ発信、
    報道発表・事案サイト・指定区域・業務連絡の追加・編集ができます。
-   参加者は職員ではないため、所属・役職・区分や閲覧権限の等級は
-   設定しません。作中では閲覧制限記録は第3級以上の職員にのみ
-   表示可能とされますが、参加者は誰でも開けます。
+   参加者は職員ではないため、所属・役職・区分は設定しません。
+   作中では閲覧制限記録は閲覧権限のある職員にのみ表示可能と
+   されますが、参加者は誰でも開けます。
    ※ 現在の運営者は茶屋（PR-1001）のみで、登録職員・協力憑物は
      すべて茶屋の登録です。化野（PR-1002）は運営者ではない
      サンプル参加者です。新しい参加者は運営画面から追加します。 */
@@ -4932,7 +4927,7 @@ const SITE_REGISTRY = {
 
 /* 憑物管理部書庫の電子目録（設定変更はここ）
    動きのない指定区域・指定解除済み区域の詳細記録です。
-   access … "通常" / "閲覧制限"（作中では第3級以上の職員にのみ表示可能とされるが、参加者は誰でも開ける）
+   access … "通常" / "閲覧制限"（作中では閲覧権限のある職員にのみ表示可能とされるが、参加者は誰でも開ける）
    name … 記録名。「〇〇の〇〇」形に寄せすぎず、複合語・旧〇〇・
           〇〇跡・区画名など、形にばらつきを持たせてください
    status … "静穏" / "休眠" / "封印維持" / "定期確認" / "記録保存"
@@ -6382,37 +6377,16 @@ const participantById = id => PARTICIPANTS.find(p=>normalizeId(p.id)===normalize
    名簿を編集・読み込みした後も、現在の名簿で判定する。 */
 const currentParticipant = () => participantUser ? participantById(participantUser.id) : null;
 const isOperator = () => { const p = currentParticipant(); return !!(p && p.operator === true); };
-/* 職員の閲覧権限は役職・区分に従う（個別には設定しない）。
-   部長は第1級、課長・室長と一級特祀官（主任研究官を含む）は第2級、
-   二級特祀官・研究職は第3級、一般職員は第4級。
-   記録管理課で閲覧制限記録の管理を担当する一般職員は第3級。
-   参加者は職員ではないため区分・権限等級を持たず、作中の制限に
-   かかわらず誰でも開ける（制限は職員の設定・表示として残す）。 */
-function clearanceBasisFor(role, division){
-const r = String(role || "");
-if(/長官|次長|部長/.test(r)) return { level:1, basis:"部長" };
-if(/課長|室長/.test(r)) return { level:2, basis:"課長・室長" };
-if(/対策官（一級）/.test(r)) return { level:2, basis:"一級特祀官" };
-if(/主任研究官/.test(r)) return { level:2, basis:"主任研究官" };
-if(/対策官（二級）/.test(r)) return { level:3, basis:"二級特祀官" };
-if(/研究職|研究官/.test(r)) return { level:3, basis:"研究職" };
-if(/閲覧制限記録管理/.test(r) || (division === "記録管理課" && /記録/.test(r)))
-  return { level:3, basis:"記録管理担当" };
-return { level:4, basis:"一般職員" };
-}
-const clearanceLabelFor = (role, division) => {
-const c = clearanceBasisFor(role, division);
-return "第" + c.level + "級（" + c.basis + "）";
-};
-const staffClearanceLabel = m => clearanceLabelFor(m && m.role, m && m.division);
-/* 保存済みの clearance も職員の役職・区分に合わせ直す（書き出しにも反映）。
-   参加者は職員ではないため、旧データに残った所属・役職・区分は取り除く。 */
-function normalizeClearances(){
-STAFF_MEMBERS.forEach(m => { m.clearance = "第" + clearanceBasisFor(m.role, m.division).level + "級"; });
+/* 閲覧権限に級は設けない。作中では閲覧制限記録は閲覧権限のある
+   職員にのみ表示可能とされるが、参加者は職員ではないため、
+   閲覧権限確認の演出を経て誰でも開ける。
+   旧データに残った clearance や、参加者の所属・役職・区分は取り除く。 */
+function normalizeLegacyFields(){
+STAFF_MEMBERS.forEach(m => { delete m.clearance; });
 PARTICIPANTS.forEach(p => { delete p.dept; delete p.division; delete p.role;
   delete p.password; });
 }
-normalizeClearances();
+normalizeLegacyFields();
 const creatorName = c => {
 const owner = c && c.ownerId ? participantById(c.ownerId) : null;
 return owner ? owner.name : ((c && c.creator) || "―");
@@ -6712,7 +6686,7 @@ function applySharedRecords(records, scope){
     });
     snapshotFromRecords(records).forEach((v, k) => syncSnapshot.set(k, v));
   }
-  normalizeClearances();
+  normalizeLegacyFields();
 }
 function applySharedBundle(bundle){
   if(bundle.scope === "full"){
@@ -7211,7 +7185,7 @@ word.textContent = "閲覧権限確認中";
 sub.textContent = "閲覧制限記録 "+record.id+" の閲覧権限を確認しています";
 bar.style.width = "0%";
 addLog("&gt; 記録番号 "+esc(record.id)+"（"+esc(record.callNo || "")+"） … 照合");
-addLog("&gt; 閲覧制限区分 … 記録管理課管轄（第3級以上）");
+addLog("&gt; 閲覧制限区分 … 記録管理課管轄");
 addLog("&gt; 登録番号 "+esc((participantUser && participantUser.id) || "")+" … 照合");
 checks.forEach((check,i)=>{
 setTimeout(()=>{
@@ -7323,16 +7297,6 @@ if(/対策官（二級）/.test(role || ""))
   return "二級特祀官｜乙は一級班長の指揮下（傘下）で班員として参加可、丙・丁は主担当・班長が可能。甲の直接対応・入域は不可で、後方支援に限ります。";
 return "特祀官等級の対象外｜直接対応・入域は行わず、記録・連絡・遠隔観測など担当業務の範囲で参加します。";
 }
-/* 本文に「第○級以上の閲覧権限が必要」とある業務連絡は、
-   職員に対する作中の条件としてそのまま表示する。
-   参加者は職員ではないため、区分や等級による判定はしない。 */
-function noticeClearanceHtml(n){
-const m = (n.body || []).join("").match(/第([1-4])級以上の閲覧権限/);
-if(!m) return "";
-return '<p class="notice-grade notice-grade-plain clearance-line">'
-+ '<span class="ng-label">閲覧権限</span>'
-+ '<span class="ng-head">第'+m[1]+'級以上の職員が対象</span></p>';
-}
 function noticeCard(n, idx){
 const urgent = n.priority === "緊急";
 return '<article class="notice-card'+(urgent?" urgent":"")+'">'
@@ -7342,7 +7306,6 @@ return '<article class="notice-card'+(urgent?" urgent":"")+'">'
 + '<h3>'+esc(n.title)+'</h3>'
 + '<p class="notice-sub">対象：'+esc(n.target)+'　／　場所：'+esc(n.place)+'　／　期限：'+esc(n.deadline)+'</p>'
 + (n.gradeLimit? noticeGradeHtml(n.gradeLimit): '')
-+ noticeClearanceHtml(n)
 + '<div class="notice-body" id="noticeBody'+idx+'" hidden>'
 + n.body.map(p=>'<p>'+esc(p)+'</p>').join("") + '</div>'
 + '<button type="button" class="notice-toggle" data-notice-toggle="'+idx+'" aria-expanded="false">詳細を開く</button>'
@@ -7550,7 +7513,7 @@ basicRows = nameRows.concat([
 ["所属", esc(((c.dept||"")+" "+(c.division||"")).trim() || "―")],
 ["役職・区分", esc(c.role || "―")], ["専門・担当", esc(c.specialty || "―")],
 ["参加制限（等級による担当範囲）", esc(officerGradeScope(c.role))],
-["閲覧権限（役職・区分による）", esc(staffClearanceLabel(c))], ["状態", esc(c.status || "―")],
+["状態", esc(c.status || "―")],
 ["概要", preText(c.profile)]]);
 } else {
 const comps = Array.isArray(c.classificationComponents)? c.classificationComponents: [];
@@ -7668,7 +7631,6 @@ return '<article class="staff-card sheet-card'+(mine?" is-self":"")+'">'
 + '<div class="sheet-card-info">'
 + '<div class="info-row"><span>所属</span><span>'+esc(((s.dept||"")+" "+(s.division||"")).trim()||"―")+'</span></div>'
 + '<div class="info-row"><span>区分</span><span>'+esc(s.role||"―")+'</span></div>'
-+ '<div class="info-row"><span>閲覧権限</span><span>'+esc(staffClearanceLabel(s))+'</span></div>'
 + '<div class="info-row"><span>状態</span><span><span class="status-dot st-'+esc(s.status)+'"></span>'+esc(s.status||"―")+'</span></div>'
 + '<div class="info-row"><span>登録職員</span><span>'+esc(creatorName(s))+'</span></div>'
 + '</div>'
@@ -7890,13 +7852,9 @@ basicFields += ppField("age","年齢",v.age,{placeholder:"例：32歳、20代後
 + ppField("dept","所属部",v.dept||"公安部",{options:STAFF_DEPTS})
 + ppField("division","課・室",v.division,{placeholder:"例：鎮定課"})
 + ppField("role","役職・区分",v.role,{wide:true,placeholder:"例：鎮定課長・祀事特殊事案対策官（一級）",
-hint:"役職持ちは「鎮定課長・…」のように役職を先に書き、平は役職を付けず区分だけを書きます。特祀官の等級（一級・二級）は、神霊感応力などの測定値・契約の安定性・対応実績を踏まえ、等級試験を受けて判定されます。任官時は原則として二級で、対応実績を積んで等級試験に合格した者が一級となります。閲覧権限はこの役職・区分に従って自動で決まります。"})
+hint:"役職持ちは「鎮定課長・…」のように役職を先に書き、平は役職を付けず区分だけを書きます。特祀官の等級（一級・二級）は、神霊感応力などの測定値・契約の安定性・対応実績を踏まえ、等級試験を受けて判定されます。任官時は原則として二級で、対応実績を積んで等級試験に合格した者が一級となります。"})
 + ppField("specialty","専門・担当",v.specialty,{wide:true})
-+ ppField("status","状態",v.status||"勤務中",{options:STAFF_STATUSES})
-+ '<div class="pp-field"><label>閲覧権限（役職・区分により自動決定）</label>'
-+ '<input type="text" value="'+esc(staffClearanceLabel(v))+'" disabled>'
-+ '<p class="hint">部長は第1級、課長・一級特祀官は第2級、二級特祀官・研究職は第3級、一般職員は第4級です。'
-+ '役職・区分を変えると、保存時に閲覧権限も変わります。</p></div>';
++ ppField("status","状態",v.status||"勤務中",{options:STAFF_STATUSES});
 } else {
 const comps = Array.isArray(v.classificationComponents)? v.classificationComponents: [];
 basicFields += ppField("registeredYear","登録年",v.registeredYear,{placeholder:"例：2208年、平成期、推定100年以上前"})
@@ -8800,7 +8758,7 @@ scrollTo("caseMapPanel");
 
 /* 憑物管理部書庫（憑物管理部 記録管理課）
    動きのない指定区域・指定解除済み区域の詳細記録を保管する。
-   作中では閲覧制限記録の内容は第3級以上の職員にのみ表示可能とされるが、
+   作中では閲覧制限記録の内容は閲覧権限のある職員にのみ表示可能とされるが、
    参加者は職員ではないため、閲覧権限確認の演出を経て誰でも開ける。 */
 const ARCHIVE_STATUSES = ["静穏","休眠","封印維持","定期確認","記録保存"];
 const archiveLocked = r => r.access==="閲覧制限" && !unlockedArchive.has(r.id);
@@ -8831,7 +8789,7 @@ return '<article class="archive-card'+(restricted?" restricted":"")+'">'
 + (r.related? '<dt>関係憑物</dt><dd>'+esc(r.related)+'</dd>': "")
 + '</dl>'
 + (locked
-? '<p class="ar-redacted">閲覧制限記録です。内容は役職・区分による閲覧権限が第3級以上の職員にのみ表示可能です。閲覧は職員名と登録番号で記録されます。</p>'
+? '<p class="ar-redacted">閲覧制限記録です。内容は閲覧権限のある職員にのみ表示可能です。閲覧は職員名と登録番号で記録されます。</p>'
 : '<p class="target-summary">'+esc(r.summary||"")+'</p>')
 + '<div class="pp-card-actions">'
 + (locked
@@ -8909,12 +8867,12 @@ return '<div class="archive">'
 + '<dl class="ar-head-meta">'
 + '<div><dt>管轄</dt><dd>憑物管理部 記録管理課</dd></div>'
 + '<div><dt>保管対象</dt><dd>動きのない指定区域・指定解除済み区域</dd></div>'
-+ '<div><dt>閲覧区分</dt><dd>職員限り（閲覧制限記録は第3級以上の職員のみ表示可能）</dd></div>'
++ '<div><dt>閲覧区分</dt><dd>職員限り（閲覧制限記録は閲覧権限のある職員のみ表示可能）</dd></div>'
 + '</dl></div>'
 + '<div class="archive-stats">'
 + '<div class="archive-stat"><span class="n">'+registryArchiveTotal().toLocaleString()+'区域</span><span class="l">書庫保管区域（動きのない指定区域）</span></div>'
 + '<div class="archive-stat"><span class="n">'+ARCHIVE_RECORDS.length+'件</span><span class="l">電子目録に登録済みの詳細記録</span></div>'
-+ '<div class="archive-stat"><span class="n red">'+restrictedCount+'件</span><span class="l">閲覧制限記録（第3級以上の職員のみ表示可能）</span></div>'
++ '<div class="archive-stat"><span class="n red">'+restrictedCount+'件</span><span class="l">閲覧制限記録（閲覧権限のある職員のみ表示可能）</span></div>'
 + '<div class="archive-stat"><span class="n">'+unlockedArchive.size+'件</span><span class="l">表示可能になった閲覧制限記録</span></div>'
 + '</div>'
 + '<section class="archive-shelves" id="archiveShelves" aria-label="区域別の書架">'
@@ -8943,8 +8901,7 @@ return '<div class="archive">'
 + '<h2>利用案内</h2><ul>'
 + '<li>現地対応の前に、関係区域の過去記録を本目録で確認してください。</li>'
 + '<li>紙媒体のみの記録は、請求記号を添えて記録管理課へ請求してください。</li>'
-+ '<li>閲覧制限記録の内容は、役職・区分による閲覧権限が第3級以上の職員にのみ表示可能です。閲覧した記録は、職員名と登録番号で記録されます。</li>'
-+ '<li>閲覧権限は役職・区分に従います。部長は第1級、課長・一級特祀官は第2級、二級特祀官・研究職は第3級、一般職員は第4級です（記録管理課で閲覧制限記録の管理を担当する一般職員は第3級）。</li>'
++ '<li>閲覧制限記録の内容は、閲覧権限のある職員にのみ表示可能です。閲覧した記録は、職員名と登録番号で記録されます。</li>'
 + '<li>書庫記録の内容を複製・持ち出し・庁外へ伝達することは禁止します。</li>'
 + '<li>再び動きが確認された区域は、記録管理課へ報告してください。事案サイト一覧へ戻して対応を再開します。</li>'
 + '</ul></section>'
@@ -9304,7 +9261,7 @@ return '<div class="archive-page theme-'+portalTheme+(hyakkiNoiseOn()? " hyakki-
 + '<nav class="ar-nav" aria-label="憑物管理部書庫メニュー"><div class="ar-wrap">'
 + navBtn("catalog","書庫目録","電子目録・検索")
 + navBtn("shelves","区域別の書架","管轄区域から探す")
-+ navBtn("restricted","閲覧制限記録","第3級以上の職員のみ表示可能")
++ navBtn("restricted","閲覧制限記録","閲覧権限のある職員のみ表示可能")
 + navBtn("guide","利用案内","請求・取扱いの決まり")
 + '<button type="button" data-portal-tab="sites">事案サイト一覧<small>職員ポータル（活動中の区域）</small></button>'
 + '</div></nav>'
@@ -9462,7 +9419,7 @@ function editorApplyData(data){
     if(Array.isArray(target)) target.splice(0, target.length, ...value);
     else { Object.keys(target).forEach(key => delete target[key]); Object.assign(target, value); }
   });
-  normalizeClearances();
+  normalizeLegacyFields();
   return "";
 }
 
@@ -9496,7 +9453,7 @@ const EDITOR_SETS = [
       {key:"restricted", label:"閲覧制限ページにする", type:"check", wide:true}
     ]},
   { key:"participants", label:"登録者", preview:"staff",
-    desc:"登録者の名簿です。ここで登録した登録番号と、運営が決めたパスワードで職員ポータルにログインでき、登録した名前が表示されます。パスワードは表示されません。新規参加者はパスワードを設定し、既存参加者は入力すると再発行されます（空欄のまま保存すると現在のパスワードが維持されます）。変更したら「この登録者を保存」を押してください。登録の担当者は、職員・憑物の「登録職員の登録番号」で結び付けます。運営者は茶屋（PR-1001）のみです。参加者は職員ではないため、所属・役職・区分や閲覧権限の等級は設定しません（作中では閲覧制限記録は第3級以上の職員のみ表示可能とされますが、参加者は誰でも開けます）。",
+    desc:"登録者の名簿です。ここで登録した登録番号と、運営が決めたパスワードで職員ポータルにログインでき、登録した名前が表示されます。パスワードは表示されません。新規参加者はパスワードを設定し、既存参加者は入力すると再発行されます（空欄のまま保存すると現在のパスワードが維持されます）。変更したら「この登録者を保存」を押してください。登録の担当者は、職員・憑物の「登録職員の登録番号」で結び付けます。運営者は茶屋（PR-1001）のみです。参加者は職員ではないため、所属・役職・区分は設定しません（作中では閲覧制限記録は閲覧権限のある職員のみ表示可能とされますが、参加者は誰でも開けます）。",
     data:() => PARTICIPANTS,
     title:p => (p.id || "") + "　" + (p.name || "（無名）") + (p.operator ? "（運営者）" : ""),
     newItem:() => ({ id:"PR-0000", name:"新しい登録者", note:"", operator:false }),
@@ -9512,7 +9469,7 @@ const EDITOR_SETS = [
     data:() => STAFF_MEMBERS,
     title:m => (m.id || "") + "　" + (m.name || "（無名）"),
     newItem:() => ({ id:"SH-0000", name:"新しい職員", yomi:"", dept:"総務部", division:"",
-      role:"一般職員", clearance:"第4級", specialty:"", partner:"なし",
+      role:"一般職員", specialty:"", partner:"なし",
       status:"勤務中", ownerId:"", creator:"", profile:"", partnerRelation:"",
       age:"", gender:"", personality:"", likes:"", goal:"", secret:"",
       note:"", freeText:"", imageUrl:"",
@@ -9524,7 +9481,7 @@ const EDITOR_SETS = [
       {key:"realName", label:"本名", hint:"特祀官は登録名（祀名）と別に本名を必ず記入します。"}, {key:"realNameYomi", label:"本名のよみがな"},
       {key:"dept", label:"部", type:"select", options:STAFF_DEPTS},
       {key:"division", label:"課・室"},
-      {key:"role", label:"役職・区分", wide:true, hint:"役職持ちは「公安部長・祀事特殊事案対策官（一級）」のように役職を先に書き、平は区分だけを書きます。特祀官の「祀事特殊事案対策官（一級／二級）」表記は等級判定に使うため残してください。閲覧権限は役職・区分に従って自動で決まります（部長は第1級、課長・一級特祀官は第2級、二級特祀官・研究職は第3級、一般職員は第4級）。"},
+      {key:"role", label:"役職・区分", wide:true, hint:"役職持ちは「公安部長・祀事特殊事案対策官（一級）」のように役職を先に書き、平は区分だけを書きます。特祀官の「祀事特殊事案対策官（一級／二級）」表記は等級判定に使うため残してください。"},
       {key:"status", label:"勤務状況", type:"select", options:STAFF_STATUSES},
       {key:"age", label:"年齢"}, {key:"gender", label:"性別"},
       {key:"specialty", label:"専門・担当", wide:true},
@@ -9697,7 +9654,7 @@ const EDITOR_SETS = [
         hint:"「補遺1（2226-12-22）｜本文」の形式で、1行ごとに1件になります。"}
     ]},
   { key:"archiveRecords", label:"憑物管理部書庫", preview:"staff",
-    desc:"職員ポータルとは別のページ「憑物管理部書庫」に表示される、動きのない指定区域・指定解除済み区域の詳細記録です。閲覧区分を「閲覧制限」にすると、作中では役職・区分による閲覧権限が第3級以上の職員にのみ表示可能な記録として扱われます（参加者は職員ではないため、誰でも開けます）。",
+    desc:"職員ポータルとは別のページ「憑物管理部書庫」に表示される、動きのない指定区域・指定解除済み区域の詳細記録です。閲覧区分を「閲覧制限」にすると、作中では閲覧権限のある職員にのみ表示可能な記録として扱われます（参加者は職員ではないため、誰でも開けます）。",
     data:() => ARCHIVE_RECORDS,
     title:r => (r.id || "") + "　" + (r.name || "（無名）"),
     newItem:() => ({ id:"ARC-0000", callNo:"管-建-0000", name:"新しい書庫記録", kind:"建築サイト",
@@ -9715,7 +9672,7 @@ const EDITOR_SETS = [
       {key:"status", label:"状態", type:"select",
         options:["静穏","休眠","封印維持","定期確認","記録保存"]},
       {key:"access", label:"閲覧区分", type:"select", options:["通常","閲覧制限"],
-        hint:"作中では第3級以上の職員にのみ表示可能とされますが、参加者は権限等級にかかわらず開けます。"},
+        hint:"作中では閲覧権限のある職員にのみ表示可能とされますが、参加者は誰でも開けます。"},
       {key:"designated", label:"指定年", hint:"例：2149年"},
       {key:"lastActivity", label:"最後に動きが確認された時期", hint:"例：2198年"},
       {key:"shelf", label:"書架位置", hint:"例：第3書庫 B列-14"},
@@ -10325,8 +10282,6 @@ function bindEditor(){
         if(type === "check") item[key] = el.checked;
         else if(type === "lines") item[key] = el.value.split("\n").filter(line => line.trim() !== "");
         else item[key] = el.value;
-        if(set.key === "staff")
-          item.clearance = "第" + clearanceBasisFor(item.role, item.division).level + "級";
         scheduleSync();
       }
       const sel = document.getElementById("editorItemSelect");
@@ -11126,7 +11081,6 @@ id: editing? editing.id: "SH-新規-"+Date.now().toString(36)+Math.floor(Math.ra
 age:get("age"), gender:get("gender"),
 dept:get("dept"), division:get("division"),
 role:get("role")||"一般職員",
-clearance:"第"+clearanceBasisFor(get("role")||"一般職員", get("division")).level+"級",
 specialty:get("specialty"),
 partner: contracts.length && contracts[0].partner? contracts[0].partner: "なし",
 partnerRelation: contracts.length? contracts[0].condition: "",
