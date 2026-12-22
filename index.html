@@ -2617,153 +2617,157 @@ bottom:calc(76px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)
 
 /* ============================================================
    まよちゃんねる：職員ポータルとは完全に別のページ（#/mayochan）。
-   まよいが管理している場所らしく、全体を柔らかく可愛い雰囲気に。
+   全体は生成りと墨・藍のシンプルな佇まいにし、
+   「まよいからのお知らせ」だけ和風でかわいらしくする。
    ============================================================ */
-body.mayochan-mode{background:#fff3f6}
+body.mayochan-mode{background:#f6f3ec}
 body.mayochan-mode .site-header,body.mayochan-mode .site-footer,
 body.mayochan-mode .breadcrumb,body.mayochan-mode .to-top{display:none!important}
-.mayo-page{--mayo-ink:#5b4350;--mayo-muted:#97798a;--mayo-pink:#e56b9f;
---mayo-pink-deep:#c94f83;--mayo-pink-soft:#ffe3ee;--mayo-line:#f3cfdd;
---mayo-card:#fffdfd;--mayo-mint:#dff2e6;--mayo-lav:#ece5fb;--mayo-peach:#ffe9d9;
---mayo-sky:#e0eefb;
+.mayo-page{--mayo-ink:#3f3a34;--mayo-muted:#8d8172;--mayo-line:#e2d9c8;
+--mayo-card:#fff;--mayo-ai:#40566b;--mayo-ai-soft:#eef2f5;--mayo-shu:#b8503a;
+--mayo-shu-soft:#f9ece7;--mayo-washi:#fdfaf1;
 min-height:100vh;color:var(--mayo-ink);
-font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif;
-background:
-radial-gradient(circle,#ffd9e7 2.2px,transparent 2.6px) 0 0/34px 34px,
-radial-gradient(circle,#ffe9f1 2.2px,transparent 2.6px) 17px 17px/34px 34px,
-linear-gradient(180deg,#fff0f5 0,#fff8f3 340px,#fffafc 100%);
-padding:18px 16px calc(40px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+font-family:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif;
+background:#f6f3ec;
+padding:20px 16px calc(44px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
 .mayo-wrap{max-width:1080px;margin:0 auto}
-.mayo-page a{color:var(--mayo-pink-deep)}
+.mayo-page a{color:var(--mayo-ai)}
 .mayo-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;
-background:rgba(255,255,255,.82);border:2px solid #fff;border-radius:999px;
-padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(217,116,160,.18)}
-.mayo-avatar{flex-shrink:0;width:54px;height:54px;border-radius:50%;
+background:var(--mayo-card);border:1px solid var(--mayo-line);border-radius:14px;
+padding:12px 16px}
+/* まよいの印：朱色の落款風 */
+.mayo-avatar{flex-shrink:0;width:52px;height:52px;border-radius:12px;
 display:flex;align-items:center;justify-content:center;color:#fff;
-font-size:1.45rem;font-weight:900;letter-spacing:.02em;
-background:radial-gradient(circle at 32% 28%,#ffb3cd,#f28bb4 55%,#e56b9f);
-box-shadow:inset 0 -4px 8px rgba(160,50,100,.25),0 4px 12px rgba(229,107,159,.35);
-border:3px solid #fff}
-.mayo-avatar.small{width:38px;height:38px;font-size:1rem;border-width:2px}
-.mayo-avatar.mini{width:34px;height:34px;font-size:.92rem;border-width:2px}
-.mayo-title{line-height:1.3;min-width:0}
-.mayo-title h1{font-size:1.5rem;font-weight:900;letter-spacing:.06em;color:#8a3d63}
+font-family:var(--serif);font-size:1.5rem;font-weight:700;letter-spacing:.02em;
+background:var(--mayo-shu);box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
+.mayo-avatar.small{width:36px;height:36px;font-size:1.05rem;border-radius:9px}
+.mayo-avatar.mini{width:34px;height:34px;font-size:.95rem;border-radius:50%;
+font-family:inherit;font-weight:700;background:#93a5b5;box-shadow:none}
+.mayo-title{line-height:1.35;min-width:0}
+.mayo-title h1{font-family:var(--serif);font-size:1.45rem;font-weight:700;
+letter-spacing:.14em;color:var(--mayo-ink)}
 .mayo-title p{font-size:.8rem;color:var(--mayo-muted)}
 .mayo-head-links{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
 .mayo-pill{display:inline-flex;align-items:center;min-height:40px;padding:7px 16px;
-border-radius:999px;border:2px solid var(--mayo-line);background:#fff;
-color:var(--mayo-pink-deep);font-size:.85rem;font-weight:700;text-decoration:none;cursor:pointer}
-.mayo-pill:hover{border-color:var(--mayo-pink);color:var(--mayo-pink-deep);text-decoration:none;background:#fff5f9}
-.mayo-pill.primary{background:var(--mayo-pink);border-color:var(--mayo-pink);color:#fff}
-.mayo-pill.primary:hover{background:var(--mayo-pink-deep);color:#fff}
-.mayo-greet{display:flex;gap:14px;align-items:flex-start;margin:26px 4px 22px}
-.mayo-greet .mayo-avatar{width:64px;height:64px;font-size:1.7rem}
-.mayo-bubble-say{position:relative;background:#fff;border:2px solid var(--mayo-line);
-border-radius:22px;padding:14px 20px;font-size:1rem;line-height:1.9;
-box-shadow:0 8px 24px rgba(217,116,160,.14);max-width:640px}
-.mayo-bubble-say::before{content:"";position:absolute;left:-11px;top:24px;width:18px;height:18px;
-background:#fff;border-left:2px solid var(--mayo-line);border-bottom:2px solid var(--mayo-line);
-transform:rotate(45deg);border-bottom-left-radius:5px}
-.mayo-bubble-say b{color:#8a3d63}
-.mayo-grid{display:grid;grid-template-columns:370px minmax(0,1fr);gap:22px;align-items:start}
-.mayo-panel{background:var(--mayo-card);border:2px solid #fff;border-radius:28px;
-box-shadow:0 14px 36px rgba(190,110,150,.16);padding:22px 22px 20px;min-width:0}
-.mayo-panel>h2{display:flex;align-items:center;gap:9px;font-size:1.12rem;font-weight:900;
-color:#8a3d63;letter-spacing:.04em;margin-bottom:6px}
+border-radius:999px;border:1px solid var(--mayo-line);background:#fff;
+color:var(--mayo-ai);font-size:.85rem;font-weight:700;text-decoration:none;cursor:pointer;
+font-family:inherit}
+.mayo-pill:hover{border-color:var(--mayo-ai);color:var(--mayo-ai);text-decoration:none}
+.mayo-greet{display:flex;gap:14px;align-items:flex-start;margin:24px 2px 20px}
+.mayo-greet .mayo-avatar{width:56px;height:56px;font-size:1.6rem}
+.mayo-bubble-say{position:relative;background:#fff;border:1px solid var(--mayo-line);
+border-radius:4px 16px 16px 16px;padding:13px 18px;font-size:.97rem;line-height:1.9;
+max-width:640px}
+.mayo-bubble-say b{color:var(--mayo-shu)}
+.mayo-grid{display:grid;grid-template-columns:370px minmax(0,1fr);gap:20px;align-items:start}
+.mayo-panel{background:var(--mayo-card);border:1px solid var(--mayo-line);border-radius:16px;
+padding:22px 22px 20px;min-width:0}
+.mayo-panel>h2{display:flex;align-items:center;gap:9px;font-size:1.08rem;font-weight:700;
+color:var(--mayo-ink);letter-spacing:.05em;margin-bottom:6px}
 .mayo-panel>h2 .mayo-h-ico{flex-shrink:0;width:30px;height:30px;border-radius:50%;
-display:inline-flex;align-items:center;justify-content:center;background:var(--mayo-pink-soft)}
-.mayo-panel>h2 .mayo-h-ico svg{width:17px;height:17px;fill:var(--mayo-pink);stroke:none}
+display:inline-flex;align-items:center;justify-content:center;background:var(--mayo-ai-soft)}
+.mayo-panel>h2 .mayo-h-ico svg{width:16px;height:16px;fill:var(--mayo-ai);stroke:none}
 .mayo-panel-desc{font-size:.83rem;color:var(--mayo-muted);line-height:1.8;margin-bottom:14px}
-.mayo-page .pp-msg{border:2px dashed #a8d8bc;background:#f2fbf5;color:#2f7a52;
-border-radius:16px;font-weight:700}
-.mayo-page .pp-msg.err{border-color:#f0b3c4;background:#fff5f8;color:#b23a68}
-/* まよいからのお知らせ：以前の吹き出し一覧の形 */
+.mayo-page .pp-msg{border:1px solid #b9d2c0;background:#f2f8f3;color:#2f6b4a;
+border-radius:12px;font-weight:700}
+.mayo-page .pp-msg.err{border-color:#e3b7ac;background:#fbf1ee;color:#9c3d28}
+/* まよいからのお知らせ：和紙に青海波、明朝と朱の落款で和風に */
+.mayo-panel-notice{position:relative;background-color:var(--mayo-washi);
+background-image:
+radial-gradient(circle at 50% 100%,transparent 62%,rgba(64,86,107,.07) 63%,rgba(64,86,107,.07) 66%,transparent 67%),
+radial-gradient(circle at 50% 100%,transparent 62%,rgba(184,80,58,.06) 63%,rgba(184,80,58,.06) 66%,transparent 67%);
+background-size:44px 22px,44px 22px;background-position:0 0,22px 11px;
+border:1px solid #d8c9a8;border-radius:10px;
+box-shadow:inset 0 0 0 4px var(--mayo-washi),inset 0 0 0 5px #e4d7ba}
+.mayo-panel-notice>h2{font-family:var(--serif);font-size:1.18rem;letter-spacing:.18em;
+color:#5a4a35}
+.mayo-panel-notice>h2 .mayo-h-ico{background:transparent;border-radius:0}
+.mayo-panel-notice>h2 .mayo-h-ico svg{width:22px;height:22px;fill:#c97b84}
+.mayo-panel-notice .mayo-panel-desc{color:#97876c}
 .mayoi-log{max-height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:16px;
-padding:14px 12px;border-radius:20px;background:#fff7fa;border:2px dashed var(--mayo-line)}
+padding:6px 2px}
 .mayoi-msg{display:flex;gap:10px;align-items:flex-start}
 .mayoi-msg-main{min-width:0;flex:1}
-.mayoi-msg .who{font-size:.74rem;color:var(--mayo-muted);margin-bottom:3px}
-.mayoi-msg .who b{color:#8a3d63;font-size:.84rem}
-.mayoi-msg .bubble{background:#fff;border:2px solid var(--mayo-pink-soft);
-border-radius:6px 18px 18px 18px;padding:10px 14px;font-size:.93rem;line-height:1.85;
-white-space:pre-wrap;word-break:break-word;box-shadow:0 4px 12px rgba(217,116,160,.10)}
+.mayoi-msg .who{font-size:.74rem;color:#97876c;margin-bottom:3px}
+.mayoi-msg .who b{color:#5a4a35;font-size:.84rem}
+.mayoi-msg .bubble{background:rgba(255,255,255,.85);border:1px solid #e0d2b2;
+border-radius:3px 14px 14px 14px;padding:10px 14px;font-size:.93rem;line-height:1.9;
+white-space:pre-wrap;word-break:break-word}
 .mayo-empty{color:var(--mayo-muted);font-size:.9rem;padding:10px 4px;line-height:1.85}
+.mayo-panel-notice .mayo-empty{color:#97876c}
 .mayo-send{display:flex;flex-direction:column;gap:8px;margin-top:16px}
-.mayo-send label{font-size:.8rem;font-weight:900;color:var(--mayo-pink-deep);letter-spacing:.05em}
+.mayo-send label{font-size:.8rem;font-weight:700;color:#5a4a35;letter-spacing:.05em}
 body.mayochan-mode .mayo-page textarea,body.mayochan-mode .mayo-page input[type="text"],
-body.mayochan-mode .mayo-page select{border:2px solid var(--mayo-line);background:#fff;
-color:var(--mayo-ink);padding:10px 14px;font-size:.95rem;line-height:1.65;border-radius:16px;
+body.mayochan-mode .mayo-page select{border:1px solid var(--mayo-line);background:#fff;
+color:var(--mayo-ink);padding:10px 14px;font-size:.95rem;line-height:1.65;border-radius:10px;
 font-family:inherit}
 body.mayochan-mode .mayo-page textarea{resize:vertical;width:100%}
 body.mayochan-mode .mayo-page textarea:focus,body.mayochan-mode .mayo-page input[type="text"]:focus,
-body.mayochan-mode .mayo-page select:focus{outline:3px solid #ffd0e2;outline-offset:1px;border-color:var(--mayo-pink)}
+body.mayochan-mode .mayo-page select:focus{outline:2px solid #b9c9d6;outline-offset:1px;
+border-color:var(--mayo-ai)}
 .mayo-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;
-padding:9px 22px;border-radius:999px;border:2px solid var(--mayo-pink);cursor:pointer;
-background:var(--mayo-pink);color:#fff;font-weight:900;font-size:.9rem;font-family:inherit;
-box-shadow:0 6px 16px rgba(229,107,159,.32);text-decoration:none}
-.mayo-btn:hover{background:var(--mayo-pink-deep);border-color:var(--mayo-pink-deep);color:#fff}
-.mayo-btn.soft{background:#fff;color:var(--mayo-pink-deep);border-color:var(--mayo-line);box-shadow:none}
-.mayo-btn.soft:hover{background:#fff5f9;border-color:var(--mayo-pink);color:var(--mayo-pink-deep)}
+padding:9px 22px;border-radius:999px;border:1px solid var(--mayo-ai);cursor:pointer;
+background:var(--mayo-ai);color:#fff;font-weight:700;font-size:.9rem;font-family:inherit;
+text-decoration:none}
+.mayo-btn:hover{background:#33465a;border-color:#33465a;color:#fff}
+.mayo-btn.soft{background:#fff;color:var(--mayo-ai);border-color:var(--mayo-line)}
+.mayo-btn.soft:hover{background:var(--mayo-ai-soft);border-color:var(--mayo-ai);color:var(--mayo-ai)}
 .mayo-btn.small{min-height:38px;padding:6px 16px;font-size:.82rem}
-.mayo-send .mayo-btn{align-self:flex-end}
+.mayo-send .mayo-btn{align-self:flex-end;background:var(--mayo-shu);border-color:var(--mayo-shu)}
+.mayo-send .mayo-btn:hover{background:#9c4230;border-color:#9c4230}
 /* 談話室：話題ごとのルーム */
 .mayo-rooms{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
 .mayo-room{flex:1 1 200px;max-width:100%;text-align:left;cursor:pointer;font-family:inherit;
-border:2px solid transparent;border-radius:20px;padding:12px 16px;color:var(--mayo-ink);
-background:var(--mayo-pink-soft);transition:border-color .15s,transform .15s}
-.mayo-room:nth-child(5n+2){background:var(--mayo-mint)}
-.mayo-room:nth-child(5n+3){background:var(--mayo-lav)}
-.mayo-room:nth-child(5n+4){background:var(--mayo-peach)}
-.mayo-room:nth-child(5n){background:var(--mayo-sky)}
-.mayo-room:hover{transform:translateY(-1px)}
-.mayo-room[aria-current="true"]{border-color:var(--mayo-pink);background:#fff;
-box-shadow:0 8px 20px rgba(217,116,160,.20)}
-.mayo-room .rt{display:block;font-weight:900;font-size:.97rem;line-height:1.5;word-break:break-word}
+border:1px solid var(--mayo-line);border-radius:12px;padding:12px 16px;color:var(--mayo-ink);
+background:#fff;transition:border-color .15s}
+.mayo-room:hover{border-color:var(--mayo-ai)}
+.mayo-room[aria-current="true"]{border-color:var(--mayo-ai);background:var(--mayo-ai-soft);
+box-shadow:inset 0 0 0 1px var(--mayo-ai)}
+.mayo-room .rt{display:block;font-weight:700;font-size:.97rem;line-height:1.5;word-break:break-word}
 .mayo-room .rd{display:block;font-size:.78rem;color:var(--mayo-muted);line-height:1.65;margin-top:2px;word-break:break-word}
 .mayo-room .rm{display:block;font-size:.72rem;color:var(--mayo-muted);margin-top:5px}
-.mayo-room-new{flex:1 1 200px;border:2px dashed var(--mayo-pink);background:#fff;
-border-radius:20px;padding:12px 16px;cursor:pointer;font-family:inherit;
-color:var(--mayo-pink-deep);font-weight:900;font-size:.95rem;min-height:64px}
-.mayo-room-new:hover{background:#fff5f9}
-.mayo-room-form{border:2px dashed var(--mayo-line);background:#fff7fa;border-radius:20px;
+.mayo-room-new{flex:1 1 200px;border:1px dashed #c9bda3;background:#fff;
+border-radius:12px;padding:12px 16px;cursor:pointer;font-family:inherit;
+color:var(--mayo-ai);font-weight:700;font-size:.95rem;min-height:64px}
+.mayo-room-new:hover{border-color:var(--mayo-ai);background:var(--mayo-ai-soft)}
+.mayo-room-form{border:1px solid var(--mayo-line);background:#fbf9f4;border-radius:12px;
 padding:16px;margin-bottom:16px;display:grid;gap:10px}
-.mayo-room-form label{font-size:.8rem;font-weight:900;color:var(--mayo-pink-deep)}
+.mayo-room-form label{font-size:.8rem;font-weight:700;color:var(--mayo-ink)}
 .mayo-room-form input{width:100%}
 .mayo-room-form .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 .mayo-talk-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;
-border-top:2px dotted var(--mayo-line);padding-top:16px;margin-bottom:12px}
-.mayo-talk-head h3{font-size:1.05rem;font-weight:900;color:#8a3d63;word-break:break-word}
+border-top:1px solid var(--mayo-line);padding-top:16px;margin-bottom:12px}
+.mayo-talk-head h3{font-size:1.05rem;font-weight:700;color:var(--mayo-ink);word-break:break-word}
 .mayo-talk-head .meta{font-size:.78rem;color:var(--mayo-muted)}
-.mayo-talk-head .spacer{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.mayo-talk-head .spacer{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .mayo-del-room{border:none;background:none;color:var(--mayo-muted);font-size:.78rem;
 text-decoration:underline;cursor:pointer;font-family:inherit;padding:6px 2px;min-height:36px}
-.mayo-del-room:hover{color:#b23a68}
+.mayo-del-room:hover{color:#9c3d28}
 .mayo-del-confirm{display:flex;gap:10px;align-items:center;flex-wrap:wrap;
-background:#fff5f8;border:2px dashed #f0b3c4;border-radius:16px;padding:12px 16px;
+background:#fbf1ee;border:1px solid #e3b7ac;border-radius:12px;padding:12px 16px;
 font-size:.86rem;margin-bottom:12px}
 .mayo-log{max-height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:16px;
-padding:16px 14px;border-radius:20px;background:#fff7fa;border:2px dashed var(--mayo-line)}
+padding:16px 14px;border-radius:12px;background:#fbf9f4;border:1px solid var(--mayo-line)}
 .mayo-msg{display:flex;gap:10px;align-items:flex-start;max-width:92%}
-.mayo-msg .mayo-avatar.mini{background:radial-gradient(circle at 32% 28%,#cfc2f2,#a98fe0 60%,#8f74d6);
-box-shadow:inset 0 -4px 8px rgba(90,60,160,.25),0 4px 12px rgba(150,120,220,.30)}
 .mayo-msg-main{min-width:0}
 .mayo-msg .who{font-size:.74rem;color:var(--mayo-muted);margin-bottom:3px}
-.mayo-msg .who b{color:#8a3d63;font-size:.84rem}
-.mayo-msg .bubble{background:#fff;border:2px solid var(--mayo-pink-soft);
-border-radius:6px 18px 18px 18px;padding:10px 14px;font-size:.93rem;line-height:1.85;
-white-space:pre-wrap;word-break:break-word;box-shadow:0 4px 12px rgba(217,116,160,.10)}
+.mayo-msg .who b{color:var(--mayo-ink);font-size:.84rem}
+.mayo-msg .bubble{background:#fff;border:1px solid var(--mayo-line);
+border-radius:3px 14px 14px 14px;padding:10px 14px;font-size:.93rem;line-height:1.85;
+white-space:pre-wrap;word-break:break-word}
 .mayo-msg.mine{align-self:flex-end;flex-direction:row-reverse}
 .mayo-msg.mine .who{text-align:right}
-.mayo-msg.mine .bubble{background:linear-gradient(135deg,#f28bb4,#e56b9f);border-color:transparent;
-color:#fff;border-radius:18px 6px 18px 18px}
-.mayo-msg.mine .mayo-avatar.mini{background:radial-gradient(circle at 32% 28%,#ffd9a8,#f5b26b 60%,#e8944a);
-box-shadow:inset 0 -4px 8px rgba(160,90,20,.25),0 4px 12px rgba(240,170,100,.32)}
+.mayo-msg.mine .bubble{background:var(--mayo-ai);border-color:var(--mayo-ai);
+color:#fff;border-radius:14px 3px 14px 14px}
+.mayo-msg.mine .mayo-avatar.mini{background:var(--mayo-shu)}
+.mayo-msg.seed-mayoi .mayo-avatar.mini{border-radius:9px;background:var(--mayo-shu);
+font-family:var(--serif);box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
 .mayo-chat-del{margin-left:8px;padding:2px 4px;border:0;background:none;color:var(--mayo-muted);
 font-size:.72rem;text-decoration:underline;cursor:pointer;font-family:inherit;min-height:28px}
-.mayo-chat-del:hover{color:#b23a68}
+.mayo-chat-del:hover{color:#9c3d28}
 .mayo-chat-form{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:16px}
 .mayo-sender-row{flex:1 1 100%;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.mayo-sender-row label{font-size:.8rem;font-weight:900;color:var(--mayo-pink-deep)}
+.mayo-sender-row label{font-size:.8rem;font-weight:700;color:var(--mayo-ink)}
 .mayo-sender-row select{flex:1;min-width:0;max-width:28em}
 .mayo-sender-note{font-size:.78rem;color:var(--mayo-muted)}
 .mayo-chat-form textarea{flex:1;min-width:0}
@@ -2771,8 +2775,9 @@ font-size:.72rem;text-decoration:underline;cursor:pointer;font-family:inherit;mi
 display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .mayo-foot{text-align:center;color:var(--mayo-muted);font-size:.8rem;line-height:1.9;margin-top:30px}
 .mayo-gate{max-width:560px;margin:44px auto 0;text-align:center}
-.mayo-gate .mayo-avatar{width:88px;height:88px;font-size:2.3rem;margin:0 auto 18px}
-.mayo-gate h2{font-size:1.3rem;font-weight:900;color:#8a3d63;margin-bottom:10px}
+.mayo-gate .mayo-avatar{width:80px;height:80px;font-size:2.1rem;margin:0 auto 18px;border-radius:16px}
+.mayo-gate h2{font-family:var(--serif);font-size:1.25rem;font-weight:700;letter-spacing:.1em;
+color:var(--mayo-ink);margin-bottom:10px;justify-content:center}
 .mayo-gate p{font-size:.93rem;line-height:1.95;margin-bottom:20px}
 .mayo-gate .row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
 @media(max-width:860px){
@@ -2781,20 +2786,20 @@ display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .mayo-log{max-height:48vh}
 }
 @media(max-width:560px){
-.mayo-page{padding:12px 10px calc(32px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-.mayo-head{border-radius:26px;padding:12px 14px}
+.mayo-page{padding:14px 10px calc(34px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.mayo-head{padding:12px 14px}
 .mayo-head-links{margin-left:0;width:100%}
 .mayo-head-links .mayo-pill{flex:1;justify-content:center}
-.mayo-title h1{font-size:1.3rem}
+.mayo-title h1{font-size:1.25rem}
 .mayo-greet{gap:10px;margin:20px 2px 18px}
-.mayo-greet .mayo-avatar{width:52px;height:52px;font-size:1.35rem}
+.mayo-greet .mayo-avatar{width:50px;height:50px;font-size:1.4rem}
 .mayo-bubble-say{padding:12px 16px;font-size:.93rem}
-.mayo-panel{padding:18px 16px;border-radius:24px}
+.mayo-panel{padding:18px 16px}
 .mayo-room,.mayo-room-new{flex-basis:100%}
 .mayo-msg{max-width:100%}
 .mayo-chat-form .mayo-btn{width:100%}
 }
-@media(prefers-reduced-motion:reduce){.mayo-room{transition:none}.mayo-room:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){.mayo-room{transition:none}}
 </style>
 </head>
 <body>
@@ -7517,7 +7522,7 @@ return [
 function mayoiRoom(){
 return CHAT_ROOMS.find(r=>r.id==="mayoi")
   || { id:"mayoi", name:"まよいからのお知らせ", from:"まよい",
-       desc:"まよいが聞いたことと、まよいのお願い", announcements:[] };
+       desc:"まよいが聞いたことと、お願いごと", announcements:[] };
 }
 function ensureChatSeeded(){
 CHAT_ROOMS.forEach(room=>{
@@ -7589,13 +7594,52 @@ return '<div class="intra-page-head"><h1>登録者相談所</h1>'
 
 /* ============================================================
    まよちゃんねる（#/mayochan）：職員ポータルとは完全に別のページ。
-   まよいが管理している場所で、全体を柔らかく可愛い雰囲気にする。
-   「まよいからのお知らせ」は以前の吹き出し一覧の形に戻し、
-   談話室は話題ごとに参加者がルームを作れる形にする。
+   まよいが管理している場所。全体はシンプルにし、
+   「まよいからのお知らせ」だけ和風でかわいらしくする。
+   談話室は話題ごとに参加者がルームを作れる形で、定番ルームには
+   最初から参加キャラ同士の会話が残っている。
    ============================================================ */
 const MAYO_LEGACY_ROOM = { id:"mayochan", title:"いつもの談話室",
   desc:"話題を決めずに、のんびりお話しする場所", creator:"まよい", creatorNo:"",
   legacy:true, markerRid:"" };
+/* まよいが用意した定番の話題ルーム。参加者が作るルームと並んで表示され、
+   発言は同じように共有される（ルーム自体は消せない）。 */
+const MAYO_PRESET_ROOMS = [
+  { id:"mayo-preset-oyatsu", title:"鎮守のおやつ自慢",
+    desc:"おすすめのお菓子や、差し入れの話", creator:"まよい", creatorNo:"",
+    legacy:true, markerRid:"" },
+  { id:"mayo-preset-yakin", title:"夜勤明けのひとこと",
+    desc:"夜勤や見回りのあとの、ほっとする一言", creator:"まよい", creatorNo:"",
+    legacy:true, markerRid:"" }
+];
+/* 定番ルームに最初から残っている、参加キャラ同士の会話。
+   表示専用で、共有データには保存されない。新しい発言はこの下に続く。 */
+const MAYO_SEED_TALK = {
+  "mayochan": [
+    { from:"まよい", time:"21:04", text:"みなさん、こんばんは。今日もお疲れさまでした。ここでは仕事の話はお休みにして、のんびりしていってくださいね。" },
+    { from:"ほたる", time:"21:06", text:"こんばんは。鎮守の庭の梅が、もう少しで咲きそうです。" },
+    { from:"榊原 透", time:"21:09", text:"本当ですか。明日、巡回のついでに見てきます。" },
+    { from:"白妙", time:"21:11", text:"わたしは花より団子です。売店の桜餅、今年も出るのでしょうか。" },
+    { from:"まよい", time:"21:13", text:"出るといいですね。わたしも楽しみにしています。お饅頭も、誰か差し入れてくれないかな。" },
+    { from:"葛城 澪", time:"21:15", text:"まよいさん、それは遠回しなおねだりですね。……明日、持っていきます。" },
+    { from:"まよい", time:"21:16", text:"わあ、ありがとうございます。楽しみに待っていますね。" }
+  ],
+  "mayo-preset-oyatsu": [
+    { from:"白妙", time:"15:02", text:"鎮守の売店のどら焼き、皮がふわふわで最高です。" },
+    { from:"ほたる", time:"15:05", text:"わたしは干し柿が好きです。窓辺に吊るしてあるのを見るのも好き。" },
+    { from:"榊原 透", time:"15:12", text:"出張先の羊羹を買ってきました。休憩室に置いておきますので、どうぞ。" },
+    { from:"まよい", time:"15:14", text:"羊羹、ありがとうございます。お茶を淹れますね。みなさんで分けましょう。" },
+    { from:"葛城 澪", time:"15:16", text:"榊原さんの羊羹、毎回争奪戦になるんですよね。早めに行きます。" }
+  ],
+  "mayo-preset-yakin": [
+    { from:"葛城 澪", time:"06:12", text:"夜勤明けです。朝の空気が気持ちいい。" },
+    { from:"榊原 透", time:"06:20", text:"お疲れさまでした。ゆっくり休んでください。" },
+    { from:"ほたる", time:"06:24", text:"夜の見回り、ありがとうございました。星がきれいな夜でしたね。" },
+    { from:"まよい", time:"06:31", text:"みなさん、本当にお疲れさまです。温かいものを飲んで、ゆっくり休んでくださいね。" },
+    { from:"白妙", time:"06:33", text:"わたしはこれから寝ます。おやすみなさい。" }
+  ]
+};
+const mayoSeedTalk = roomId => MAYO_SEED_TALK[roomId] || [];
 /* 参加者が作った話題ルーム。ルーム名・説明は作成時の目印の発言
    （speakerKind: "mayo-room"、本文はJSON）に持ち、発言として共有される。
    目印が消えるとルームは一覧から消える。 */
@@ -7618,9 +7662,11 @@ rooms.push({ id:roomId, title:String(meta.title || "無題のルーム"),
 return rooms.sort((a,b)=>b.lastTs - a.lastTs);
 }
 function mayoRooms(){
-const legacy = Object.assign({}, MAYO_LEGACY_ROOM, {
-  count:(chatMessages["mayochan"] || []).filter(m=>!m.system).length });
-return [legacy].concat(mayoTopicRooms());
+const presets = [MAYO_LEGACY_ROOM].concat(MAYO_PRESET_ROOMS).map(r=>
+  Object.assign({}, r, {
+    count:mayoSeedTalk(r.id).length
+      + (chatMessages[r.id] || []).filter(m=>!m.system && m.speakerKind!=="mayo-room").length }));
+return presets.concat(mayoTopicRooms());
 }
 function mayoCurrentRoom(){
 const rooms = mayoRooms();
@@ -7636,7 +7682,7 @@ const posts = (room.announcements || []).map(text=>({ from:room.from || "まよ�
 (chatMessages["mayoi"] || []).filter(m=>!m.system)
   .forEach(m=>posts.push({ from:m.from || "まよい", text:m.text, time:m.time || "" }));
 if(!posts.length)
-  return '<p class="mayo-empty">まだお知らせはないよ。まよいが聞いたことがあったら、ここに書くね。</p>';
+  return '<p class="mayo-empty">まだお知らせはありません。何か聞いたことがあったら、ここに書きますね。</p>';
 return posts.map(p=>'<div class="mayoi-msg">'
   + '<span class="mayo-avatar small" aria-hidden="true">ま</span>'
   + '<div class="mayoi-msg-main"><div class="who"><b>'+esc(p.from)+'</b>'
@@ -7645,11 +7691,13 @@ return posts.map(p=>'<div class="mayoi-msg">'
 }
 /* 談話室の発言一覧（目印の発言は出さない） */
 function mayoLogHtml(roomId){
-const msgs = (chatMessages[roomId] || [])
-  .filter(m=>m.speakerKind!=="mayo-room" && !m.system);
+const seeds = mayoSeedTalk(roomId).map(m=>Object.assign({}, m, { seed:true }));
+const msgs = seeds.concat((chatMessages[roomId] || [])
+  .filter(m=>m.speakerKind!=="mayo-room" && !m.system));
 if(!msgs.length)
-  return '<p class="mayo-empty">まだ誰もお話ししていないよ。最初の一言をどうぞ。</p>';
-return msgs.map(m=>'<div class="mayo-msg'+(m.mine? " mine": "")+'">'
+  return '<p class="mayo-empty">まだ誰もお話ししていません。最初の一言をどうぞ。</p>';
+return msgs.map(m=>'<div class="mayo-msg'+(m.mine? " mine": "")
+  + (m.seed && m.from==="まよい"? " seed-mayoi": "")+'">'
 + '<span class="mayo-avatar mini" aria-hidden="true">'+esc(initialOf(m.from))+'</span>'
 + '<div class="mayo-msg-main"><div class="who"><b>'+esc(m.from)+'</b>'
 + ((m.speakerNo || m.no)? '（'+esc(m.speakerNo || m.no)+'）': '')
@@ -7662,7 +7710,7 @@ function mayoHeadHtml(loggedIn){
 return '<header class="mayo-head">'
 + '<span class="mayo-avatar" aria-hidden="true">ま</span>'
 + '<div class="mayo-title"><h1>まよちゃんねる</h1>'
-+ '<p>まよいが管理しているページだよ</p></div>'
++ '<p>まよいが管理しているページです</p></div>'
 + '<nav class="mayo-head-links" aria-label="まよちゃんねるメニュー">'
 + (loggedIn
   ? '<a class="mayo-pill" href="#/staff-portal">職員ポータルへ戻る</a>'
@@ -7678,9 +7726,9 @@ return '<div class="mayo-page"><div class="mayo-wrap">'
 + mayoHeadHtml(false)
 + '<section class="mayo-panel mayo-gate">'
 + '<span class="mayo-avatar" aria-hidden="true">ま</span>'
-+ '<h2>ここは登録者だけの場所だよ</h2>'
-+ '<p>まよちゃんねるは、登録番号を持っている人だけが入れるページだよ。<br>'
-+ 'ログインしてから、また来てね。</p>'
++ '<h2>ここは登録者だけの場所です</h2>'
++ '<p>まよちゃんねるは、登録番号を持っている人だけが入れるページです。<br>'
++ 'ログインしてから、また来てくださいね。</p>'
 + '<div class="row"><a class="mayo-btn" href="#/staff" data-mayo-login>ログインする</a>'
 + '<a class="mayo-btn soft" href="#/home">公開サイトへ戻る</a></div>'
 + '</section></div></div>';
@@ -7690,18 +7738,18 @@ const rooms = mayoRooms();
 const room = mayoCurrentRoom();
 mayoRoomId = room.id;
 const myS = myStaff(), myT = myTsukimono();
-const heart = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.3.9 4.4 2.4C13.1 5.9 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8z"/></svg>';
+const plum = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2c1.5 0 2.6 1.4 2.6 3.1 0 .5-.1 1-.3 1.4.4-.2.9-.3 1.4-.3 1.7 0 3.1 1.1 3.1 2.6 0 1.4-1.2 2.5-2.8 2.6.4.3.7.8.9 1.3.5 1.6-.2 3.3-1.6 3.8-1.3.4-2.8-.3-3.3-1.7-.5 1.4-2 2.1-3.3 1.7-1.4-.5-2.1-2.2-1.6-3.8.2-.5.5-1 .9-1.3C6.4 12.5 5.2 11.4 5.2 10c0-1.5 1.4-2.6 3.1-2.6.5 0 1 .1 1.4.3-.2-.4-.3-.9-.3-1.4 0-1.7 1.1-3.1 2.6-3.1z"/></svg>';
 const bubbleIco = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4c5 0 9 3.6 9 8s-4 8-9 8c-1 0-2-.1-2.9-.4L4 21l1.5-3.9C4.2 15.7 3 13.9 3 12c0-4.4 4-8 9-8z"/></svg>';
 return '<div class="mayo-page"><div class="mayo-wrap">'
 + mayoHeadHtml(true)
 + '<div class="mayo-greet"><span class="mayo-avatar" aria-hidden="true">ま</span>'
 + '<p class="mayo-bubble-say">こんにちは、<b>'+esc(participantUser.name)+'</b>さん。'
-+ 'ここはまよいの場所だよ。お知らせを読んだり、みんなとお話ししたりして、ゆっくりしていってね。</p></div>'
++ 'ここはわたしが管理している場所です。お知らせを読んだり、みなさんとお話ししたり、ゆっくりしていってくださいね。</p></div>'
 + portalMsgHtml()
 + '<div class="mayo-grid">'
-+ '<section class="mayo-panel" aria-label="まよいからのお知らせ">'
-+ '<h2><span class="mayo-h-ico" aria-hidden="true">'+heart+'</span>まよいからのお知らせ</h2>'
-+ '<p class="mayo-panel-desc">'+esc(mayoiRoom().desc || "まよいが聞いたことと、まよいのお願い")+'</p>'
++ '<section class="mayo-panel mayo-panel-notice" aria-label="まよいからのお知らせ">'
++ '<h2><span class="mayo-h-ico" aria-hidden="true">'+plum+'</span>まよいからのお知らせ</h2>'
++ '<p class="mayo-panel-desc">'+esc(mayoiRoom().desc || "まよいが聞いたことと、お願いごと")+'</p>'
 + '<div class="mayoi-log" id="mayoiLog">'+mayoiAnnouncementsHtml()+'</div>'
 + (isOperator()
   ? '<form class="mayo-send" id="mayoiForm">'
@@ -7712,8 +7760,8 @@ return '<div class="mayo-page"><div class="mayo-wrap">'
 + '</section>'
 + '<section class="mayo-panel" aria-label="談話室">'
 + '<h2><span class="mayo-h-ico" aria-hidden="true">'+bubbleIco+'</span>談話室</h2>'
-+ '<p class="mayo-panel-desc">自分の担当登録の職員・協力憑物として発信できるよ。'
-+ '話したい話題があったら、新しいルームを作ってね。'
++ '<p class="mayo-panel-desc">自分の担当登録の職員・協力憑物として発信できます。'
++ '話したい話題があったら、新しいルームを作ってくださいね。'
 + '登録者同士の相談は、職員ポータルの「登録者相談所」でどうぞ。</p>'
 + '<div class="mayo-rooms" role="list" aria-label="談話室のルーム一覧">'
 + rooms.map(r=>'<button type="button" class="mayo-room" data-mayo-room="'+esc(r.id)+'"'
@@ -7729,8 +7777,8 @@ return '<div class="mayo-page"><div class="mayo-wrap">'
   ? '<form class="mayo-room-form" id="mayoRoomForm">'
     + '<div><label for="mayoRoomTitle">話題（ルームの名前）</label>'
     + '<input id="mayoRoomTitle" type="text" maxlength="40" placeholder="例：鎮守のおやつ自慢" value="'+esc(mayoRoomTitleDraft)+'"></div>'
-    + '<div><label for="mayoRoomDesc">ひとこと説明（なくてもいいよ）</label>'
-    + '<input id="mayoRoomDesc" type="text" maxlength="80" placeholder="例：おすすめのお菓子を教えて" value="'+esc(mayoRoomDescDraft)+'"></div>'
+    + '<div><label for="mayoRoomDesc">ひとこと説明（なくても大丈夫です）</label>'
+    + '<input id="mayoRoomDesc" type="text" maxlength="80" placeholder="例：おすすめのお菓子を教えてください" value="'+esc(mayoRoomDescDraft)+'"></div>'
     + '<div class="row"><button type="button" class="mayo-btn soft small" data-mayo-room-cancel>やめる</button>'
     + '<button type="submit" class="mayo-btn small">ルームを作る</button></div></form>'
   : '')
@@ -7743,8 +7791,8 @@ return '<div class="mayo-page"><div class="mayo-wrap">'
   ? '<button type="button" class="mayo-del-room" data-mayo-room-delete>このルームを消す</button>': '')
 + '</span></div>'
 + (mayoCanDeleteRoom(room) && mayoRoomDeleting===room.id
-  ? '<div class="mayo-del-confirm"><span>「'+esc(room.title)+'」を消す？'
-    + 'ルームは一覧から消えて、もう開けなくなるよ。</span>'
+  ? '<div class="mayo-del-confirm"><span>「'+esc(room.title)+'」を消しますか。'
+    + 'ルームは一覧から消えて、もう開けなくなります。</span>'
     + '<button type="button" class="mayo-btn small" data-mayo-room-delete-confirm>消す</button>'
     + '<button type="button" class="mayo-btn soft small" data-mayo-room-delete-cancel>やめる</button></div>'
   : '')
@@ -7753,14 +7801,14 @@ return '<div class="mayo-page"><div class="mayo-wrap">'
 + '<div class="mayo-sender-row"><label for="chatSpeaker">発信者</label>'
 + '<select id="chatSpeaker" aria-label="発信者">'+chatSpeakerOptionsHtml()+'</select>'
 + (myS.length || myT.length? ''
-  : '<span class="mayo-sender-note">担当登録を追加すると、その職員・協力憑物として発信できるよ。</span>')
+  : '<span class="mayo-sender-note">担当登録を追加すると、その職員・協力憑物として発信できます。</span>')
 + '</div>'
 + '<textarea id="mayoChatInput" rows="2" placeholder="メッセージを入力" aria-label="メッセージ">'
 + esc(mayoDrafts[room.id] || "")+'</textarea>'
 + '<button type="submit" class="mayo-btn">送信</button></form>'
-+ '<p class="mayo-note">投稿した発言は共有されて、ほかの端末にも表示されるよ。自分の発言は削除できるよ。</p>'
++ '<p class="mayo-note">投稿した発言は共有されて、ほかの端末にも表示されます。自分の発言は削除できます。</p>'
 + '</section></div>'
-+ '<footer class="mayo-foot">まよちゃんねるは、まよいが管理しているページだよ。<br>'
++ '<footer class="mayo-foot">まよちゃんねるは、まよいが管理しているページです。<br>'
 + '<a href="#/staff-portal">職員ポータルへ戻る</a>　<a href="#/home">公開サイト</a></footer>'
 + '</div></div>';
 }
@@ -9929,7 +9977,7 @@ e.preventDefault();
 const title = titleInput.value.trim();
 const desc = descInput.value.trim();
 if(!title){
-portalMsg = "話題（ルームの名前）を入力してね。";
+portalMsg = "話題（ルームの名前）を入力してください。";
 portalMsgErr = true;
 rerenderPortal(true);
 const input = document.getElementById("mayoRoomTitle");
@@ -9949,7 +9997,7 @@ mayoRoomId = roomId;
 mayoRoomFormOpen = false;
 mayoRoomTitleDraft = "";
 mayoRoomDescDraft = "";
-portalMsg = "ルーム「"+title+"」を作ったよ。みんなを誘ってお話ししてね。";
+portalMsg = "ルーム「"+title+"」を作りました。みなさんを誘って、お話ししてくださいね。";
 portalMsgErr = false;
 rerenderPortal(true);
 const input = document.getElementById("mayoChatInput");
@@ -9980,7 +10028,7 @@ if(!chatMessages[room.id].length) delete chatMessages[room.id];
 scheduleSync(0);
 mayoRoomDeleting = "";
 mayoRoomId = "mayochan";
-portalMsg = "ルーム「"+room.title+"」を消したよ。";
+portalMsg = "ルーム「"+room.title+"」を消しました。";
 portalMsgErr = false;
 rerenderPortal(true);
 });
@@ -10033,7 +10081,7 @@ if(!text || !isOperator()) return;
 let room = CHAT_ROOMS.find(r=>r.id==="mayoi");
 if(!room){
 room = { id:"mayoi", name:"まよいからのお知らせ", from:"まよい",
-  desc:"まよいが聞いたことと、まよいのお願い", announcements:[] };
+  desc:"まよいが聞いたことと、お願いごと", announcements:[] };
 CHAT_ROOMS.unshift(room);
 }
 if(!Array.isArray(room.announcements)) room.announcements = [];
@@ -10052,7 +10100,8 @@ ensureChatSeeded();
 const roomId = btn.dataset.chatCopy || chatRoomId;
 const mayoRoom = mayoRooms().find(r=>r.id===roomId);
 const text = (mayoRoom? "まよちゃんねる 談話室「"+mayoRoom.title+"」\n": "\n")
-+ (chatMessages[roomId]||[]).filter(m=>m.speakerKind!=="mayo-room").map(m=>
++ mayoSeedTalk(roomId).concat((chatMessages[roomId]||[])
+  .filter(m=>m.speakerKind!=="mayo-room")).map(m=>
 (m.time? m.time+" ": "")+m.from+((m.speakerNo||m.no)? "（"+(m.speakerNo||m.no)+"）": "")+"："+m.text).join("\n");
 const done = ()=>{ portalMsg = "ログをコピーしました。"; portalMsgErr = false; rerenderPortal(true);};
 if(navigator.clipboard){
