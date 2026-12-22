@@ -581,6 +581,11 @@ box-shadow:inset 3px 0 0 var(--navy)}
 .side-nav button[aria-current="page"]::before{background:var(--red)}
 .side-nav .cnt{margin-left:auto;background:var(--red);color:#fff;font-size:.68rem;
 padding:1px 8px;border-radius:9px;font-weight:700;white-space:nowrap}
+.unread-badge{display:inline-flex;align-items:center;min-height:20px;margin-left:8px;
+padding:1px 9px;border-radius:999px;background:var(--red);color:#fff;
+font-size:.72rem;font-weight:700;white-space:nowrap;vertical-align:2px}
+.participant-portal .unread-badge{background:var(--pp-danger)}
+.theme-dark .unread-badge{color:#2a0a08}
 .side-info{padding:13px 14px;font-size:.8rem;line-height:1.9}
 .side-info dt{color:var(--muted);font-size:.72rem;font-weight:700}
 .side-info dd{margin-bottom:8px}
@@ -2685,32 +2690,73 @@ display:inline-flex;align-items:center;justify-content:center;background:var(--m
 .mayo-page .pp-msg{border:1px solid #b9d2c0;background:#f2f8f3;color:#2f6b4a;
 border-radius:12px;font-weight:700}
 .mayo-page .pp-msg.err{border-color:#e3b7ac;background:#fbf1ee;color:#9c3d28}
-/* まよいからのお知らせ：和紙に青海波、明朝と朱の落款で和風に */
+/* まよいからのお知らせ：ここだけ便箋みたいに可愛く。
+   和紙に青海波と梅の水玉、破線のステッチ枠、マスキングテープ風の留め具。
+   ほかの場所（談話室など）は生成りと墨・藍のシンプルなままにする。 */
 .mayo-panel-notice{position:relative;background-color:var(--mayo-washi);
 background-image:
+radial-gradient(circle,rgba(201,123,132,.16) 2.5px,transparent 3.5px),
 radial-gradient(circle at 50% 100%,transparent 62%,rgba(64,86,107,.07) 63%,rgba(64,86,107,.07) 66%,transparent 67%),
 radial-gradient(circle at 50% 100%,transparent 62%,rgba(184,80,58,.06) 63%,rgba(184,80,58,.06) 66%,transparent 67%);
-background-size:44px 22px,44px 22px;background-position:0 0,22px 11px;
-border:1px solid #d8c9a8;border-radius:10px;
-box-shadow:inset 0 0 0 4px var(--mayo-washi),inset 0 0 0 5px #e4d7ba}
-.mayo-panel-notice>h2{font-family:var(--serif);font-size:1.18rem;letter-spacing:.18em;
-color:#5a4a35}
-.mayo-panel-notice>h2 .mayo-h-ico{background:transparent;border-radius:0}
-.mayo-panel-notice>h2 .mayo-h-ico svg{width:22px;height:22px;fill:#c97b84}
-.mayo-panel-notice .mayo-panel-desc{color:#97876c}
+background-size:58px 58px,44px 22px,44px 22px;
+background-position:14px 20px,0 0,22px 11px;
+border:1.5px solid #dcc7a3;border-radius:20px;
+box-shadow:0 10px 24px rgba(90,74,53,.10)}
+/* 内側の破線ステッチ枠 */
+.mayo-panel-notice::before{content:"";position:absolute;inset:8px;
+border:1.5px dashed rgba(201,123,132,.45);border-radius:14px;pointer-events:none}
+/* 上辺のマスキングテープ風の留め具 */
+.mayo-panel-notice::after{content:"";position:absolute;top:-12px;left:50%;
+transform:translateX(-50%) rotate(-2deg);width:112px;height:24px;z-index:2;
+background:repeating-linear-gradient(45deg,rgba(201,123,132,.38) 0 8px,rgba(249,232,228,.6) 8px 16px);
+border-left:2px dashed rgba(255,255,255,.7);border-right:2px dashed rgba(255,255,255,.7);
+border-radius:2px;pointer-events:none}
+.mayo-panel-notice>h2{justify-content:center;text-align:center;margin-top:6px;
+font-family:"Zen Maru Gothic","Zen Kaku Gothic New",sans-serif;
+font-size:1.22rem;font-weight:900;letter-spacing:.12em;color:#5a4a35}
+.mayo-panel-notice>h2 .mayo-h-ico{width:34px;height:34px;background:#f9e8e4;
+border:1.5px dashed rgba(201,123,132,.55);border-radius:50%}
+.mayo-panel-notice>h2 .mayo-h-ico svg{width:19px;height:19px;fill:#c97b84}
+.mayo-panel-notice .mayo-panel-desc{color:#97876c;text-align:center}
 .mayoi-log{max-height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:16px;
-padding:6px 2px}
-.mayoi-msg{display:flex;gap:10px;align-items:flex-start}
+padding:8px 4px;scrollbar-width:thin;scrollbar-color:#dfc4a8 transparent}
+.mayoi-log::-webkit-scrollbar{width:8px}
+.mayoi-log::-webkit-scrollbar-thumb{background:#dfc4a8;border-radius:999px}
+.mayoi-log::-webkit-scrollbar-track{background:transparent}
+.mayoi-msg{display:flex;gap:12px;align-items:flex-start}
+/* お知らせのまよいアイコンだけ丸くして、梅色の小さい印を付ける */
+.mayo-panel-notice .mayo-avatar.small{position:relative;width:40px;height:40px;
+border-radius:50%;overflow:visible;
+box-shadow:0 0 0 3px #fff,0 0 0 4.5px #e3b7ac}
+.mayo-panel-notice .mayo-avatar.small::after{content:"";position:absolute;
+right:-2px;bottom:-2px;width:13px;height:13px;border-radius:50%;
+background:#c97b84;border:2px solid #fff}
 .mayoi-msg-main{min-width:0;flex:1}
-.mayoi-msg .who{font-size:.74rem;color:#97876c;margin-bottom:3px}
-.mayoi-msg .who b{color:#5a4a35;font-size:.84rem}
-.mayoi-msg .bubble{background:rgba(255,255,255,.85);border:1px solid #e0d2b2;
-border-radius:3px 14px 14px 14px;padding:10px 14px;font-size:.93rem;line-height:1.9;
+.mayoi-msg .who{font-size:.74rem;color:#97876c;margin-bottom:4px}
+.mayoi-msg .who b{color:#5a4a35;font-size:.86rem;
+font-family:"Zen Maru Gothic","Zen Kaku Gothic New",sans-serif}
+.mayoi-msg .who .when{display:inline-block;margin-left:7px;padding:1px 9px;
+background:#f3ead6;color:#8a7554;border-radius:999px;font-size:.7rem;font-weight:700}
+/* お手紙カードみたいな吹き出し */
+.mayoi-msg .bubble{position:relative;background:#fffdf8;border:1.5px solid #ecd9bd;
+border-radius:4px 18px 18px 18px;padding:12px 16px;font-size:.94rem;line-height:1.95;
+box-shadow:0 3px 0 #f0e2c8;
+font-family:"Zen Maru Gothic","Zen Kaku Gothic New",sans-serif;
 white-space:pre-wrap;word-break:break-word}
+.mayoi-msg:nth-child(even) .bubble{background:#fdf6ec}
+.mayoi-msg .bubble::after{content:"";position:absolute;top:9px;right:11px;
+width:8px;height:8px;border-radius:50%;background:rgba(201,123,132,.45)}
 .mayo-empty{color:var(--mayo-muted);font-size:.9rem;padding:10px 4px;line-height:1.85}
-.mayo-panel-notice .mayo-empty{color:#97876c}
+.mayo-panel-notice .mayo-empty{color:#97876c;text-align:center;
+border:1.5px dashed #dcc7a3;border-radius:14px;background:rgba(255,255,255,.6);
+padding:18px 14px}
 .mayo-send{display:flex;flex-direction:column;gap:8px;margin-top:16px}
-.mayo-send label{font-size:.8rem;font-weight:700;color:#5a4a35;letter-spacing:.05em}
+.mayo-send label{font-size:.8rem;font-weight:700;color:#5a4a35;letter-spacing:.05em;
+font-family:"Zen Maru Gothic","Zen Kaku Gothic New",sans-serif}
+body.mayochan-mode .mayo-panel-notice textarea{border:1.5px dashed #d8c9a8;
+background:rgba(255,255,255,.85);border-radius:14px}
+body.mayochan-mode .mayo-panel-notice textarea:focus{outline:2px solid #e3b7ac;
+border-color:#c97b84}
 body.mayochan-mode .mayo-page textarea,body.mayochan-mode .mayo-page input[type="text"],
 body.mayochan-mode .mayo-page select{border:1px solid var(--mayo-line);background:#fff;
 color:var(--mayo-ink);padding:10px 14px;font-size:.95rem;line-height:1.65;border-radius:10px;
@@ -2727,11 +2773,12 @@ text-decoration:none}
 .mayo-btn.soft{background:#fff;color:var(--mayo-ai);border-color:var(--mayo-line)}
 .mayo-btn.soft:hover{background:var(--mayo-ai-soft);border-color:var(--mayo-ai);color:var(--mayo-ai)}
 .mayo-btn.small{min-height:38px;padding:6px 16px;font-size:.82rem}
-.mayo-send .mayo-btn{align-self:flex-end;background:var(--mayo-shu);border-color:var(--mayo-shu)}
+.mayo-send .mayo-btn{align-self:flex-end;background:var(--mayo-shu);border-color:var(--mayo-shu);
+box-shadow:0 3px 0 #8f3a29;font-family:"Zen Maru Gothic","Zen Kaku Gothic New",sans-serif}
 .mayo-send .mayo-btn:hover{background:#9c4230;border-color:#9c4230}
 /* 談話室：話題ごとのルーム */
 .mayo-rooms{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
-.mayo-room{flex:1 1 200px;max-width:100%;text-align:left;cursor:pointer;font-family:inherit;
+.mayo-room{position:relative;flex:1 1 200px;max-width:100%;text-align:left;cursor:pointer;font-family:inherit;
 border:1px solid var(--mayo-line);border-radius:12px;padding:12px 16px;color:var(--mayo-ink);
 background:#fff;transition:border-color .15s}
 .mayo-room:hover{border-color:var(--mayo-ai)}
@@ -2740,6 +2787,12 @@ box-shadow:inset 0 0 0 1px var(--mayo-ai)}
 .mayo-room .rt{display:block;font-weight:700;font-size:.97rem;line-height:1.5;word-break:break-word}
 .mayo-room .rd{display:block;font-size:.78rem;color:var(--mayo-muted);line-height:1.65;margin-top:2px;word-break:break-word}
 .mayo-room .rm{display:block;font-size:.72rem;color:var(--mayo-muted);margin-top:5px}
+.mayo-room.has-unread{border-color:#dfa294}
+.mayo-room.has-unread .rt{padding-right:42px}
+.mayo-unread{position:absolute;top:10px;right:10px;min-width:24px;height:24px;
+padding:0 7px;border-radius:999px;background:var(--mayo-shu);color:#fff;
+font-size:.78rem;font-weight:900;display:inline-flex;align-items:center;
+justify-content:center;box-shadow:0 2px 6px rgba(184,80,58,.35)}
 .mayo-room-new{flex:1 1 200px;border:1px dashed #c9bda3;background:#fff;
 border-radius:12px;padding:12px 16px;cursor:pointer;font-family:inherit;
 color:var(--mayo-ai);font-weight:700;font-size:.95rem;min-height:64px}
@@ -3889,10 +3942,10 @@ faq: [
   { q:"文系と理系、どちらが有利ですか？", a:"区分ごとに専門試験の選択科目が用意されており、学部・学科による有利不利はありません。配属は本人の希望と適性を踏まえて決めます。民俗学や宗教学の出身者も、工学や情報科学の出身者もいます。" },
   { q:"既卒・社会人でも受験できますか？", a:"年齢要件を満たせば受験できます。職務経験を有する方を対象とした経験者選考も年1回実施しています。詳細は人事課へお問い合わせください。" },
   { q:"障害のある方への配慮はありますか？", a:"障害者を対象とした選考試験を別途実施するほか、一般の試験でも、点字や拡大文字、試験時間の延長などの配慮を申請できます。申込時にご相談ください。" },
-  { q:"転勤はありますか？", a:"本庁と地方事務所の間で、3〜5年を目安に転勤があります。特祀官は、業務の性質上、特殊空間「鎮守」に滞在して勤務する場合があります。" },
+  { q:"転勤はありますか？", a:"本庁と地方事務所の間で、3〜5年を目安に転勤があります。特祀官は、業務の性質上、各自に割り当てられた拠点「鎮守」を拠点として勤務し、祀務庁舎との間を行き来する場合があります。" },
   { q:"試験の過去問題は公表されていますか？", a:"直近3年度の第1次試験の公表問題（基礎能力試験と専門試験［法律］）と正答・解説を、本ページの「過去問題」からご覧いただけます（PDF版も掲載しています）。特定の予備校や教材を推奨することはありません。" },
   { q:"特祀官の等級（一級・二級）は、どのように決まりますか？", a:"神霊感応力などの測定値、契約の安定性、対応実績を踏まえ、等級試験を受けて判定します。任官時は原則として二級とし、対応実績を積んだ上で等級試験に合格した者を一級とします。感応力が高いことだけで一級になることはありません。" },
-  { q:"特祀官は、庁から声を掛けられてなることもありますか？", a:"あります。職務には危険が伴うため、感応力が高いことだけを理由に任官を強制することはありません。ただし、憑物を引き寄せる、特定の個体に狙われやすい、霊的作用の制御が不安定であるなど、特性そのものが通常の生活では本人や周囲を危険にさらす場合は、特殊空間「鎮守」での滞在や訓練・状態管理による保護を目的として、庁から選考への参加を打診し、抜擢することがあります。" }
+  { q:"特祀官は、庁から声を掛けられてなることもありますか？", a:"あります。職務には危険が伴うため、感応力が高いことだけを理由に任官を強制することはありません。ただし、憑物を引き寄せる、特定の個体に狙われやすい、霊的作用の制御が不安定であるなど、特性そのものが通常の生活では本人や周囲を危険にさらす場合は、各自の拠点である特殊拠点「鎮守」での滞在や訓練・状態管理による保護を目的として、庁から選考への参加を打診し、抜擢することがあります。" }
 ],
 contact: {
   dept: "総務部 人事課 採用担当",
@@ -3911,7 +3964,7 @@ const NAV = [
   ["sites","処置サイト"],["press","報道発表"],["public","国民の皆様へ"],["emergency","緊急対応"]
 ];
 const SIDE_MENUS = {
-  about:   {title:"祀務庁について", items:[["about","祀務庁とは"],["recruit","採用情報"],["officer","祀事特殊事案対策官"],["chinju","特殊空間「鎮守」"]]},
+  about:   {title:"祀務庁について", items:[["about","祀務庁とは"],["recruit","採用情報"],["officer","祀事特殊事案対策官"],["chinju","特殊拠点「鎮守」"]]},
   tsukimono:{title:"憑物について", items:[["tsukimono","憑物とは"],["sites","祀事特殊処置サイト"],["hyakki","年末年始の警戒週間"],["public","国民の皆様へ"],["faq","よくある質問"]]},
   sites:   {title:"処置サイト", items:[["sites","祀事特殊処置サイト"],["tsukimono","憑物とは"],["hyakki","年末年始の警戒週間"],["press","報道発表・注意喚起"],["emergency","緊急時の対応"]]},
   press:   {title:"報道発表", items:[["press","報道発表一覧"],["public","国民の皆様へ"],["procedures","届出・申請手続き"],["faq","よくある質問"]]},
@@ -4605,7 +4658,7 @@ ${R.voices.map(v=>'<section class="voice"><div class="voice-head">'
 <li>サイト内での活動に必要な境界耐性</li>
 </ul>
 <h3>保護を目的とする抜擢</h3>
-<p>特祀官の職務には危険が伴います。それでも、特性によっては、一般の生活を続ける方が本人にも周囲にも危険な場合があります。例えば、意図せず憑物を引き寄せる、特定の個体に狙われやすい、霊的作用の制御が不安定で周囲へ影響が及ぶといった場合です。こうした者については、特殊空間「鎮守」での滞在や訓練、契約・状態の管理を通じて保護するため、庁から選考への参加を打診し、特祀官として抜擢することがあります。対処能力の高さだけが抜擢の理由ではありません。</p>
+<p>特祀官の職務には危険が伴います。それでも、特性によっては、一般の生活を続ける方が本人にも周囲にも危険な場合があります。例えば、意図せず憑物を引き寄せる、特定の個体に狙われやすい、霊的作用の制御が不安定で周囲へ影響が及ぶといった場合です。こうした者については、各自の拠点である特殊拠点「鎮守」での滞在や訓練、契約・状態の管理を通じて保護するため、庁から選考への参加を打診し、特祀官として抜擢することがあります。対処能力の高さだけが抜擢の理由ではありません。</p>
 <div class="info-box">※感応力が高いことだけを理由に、任官を強制することはありません。保護を目的とする場合も、職務の危険性と内容を説明し、本人の意思を確認した上で選考を行います。適性を超える単独対応の禁止など、職員の安全を最優先する基準を設けています。自分や周囲に適性の予兆を感じる場合は、選考の申込の前に、まず相談窓口へご連絡ください。</div>
 <h3>任官後の等級</h3>
 <p>特祀官には一級・二級の等級があります。等級は、神霊感応力などの測定値、契約の安定性、対応実績を踏まえ、等級試験を受けて判定します。任官時は原則として二級とし、対応実績を積んだ上で等級試験に合格した者を一級とします。</p>
@@ -4642,7 +4695,7 @@ return pageShell("officer","祀事特殊事案対策官（特祀官）","職務�
 <p>特祀官は全国で96名（一級31名、二級65名）です。平時は観測機器と協力憑物の通報による監視を基本とし、兆候が確認された区域へ、等級による参加制限に沿って班を編成して向かいます。</p>
 <h2>選任について</h2>
 <p>特祀官は通常、年2回の選考に応募した者の中から選任します。職務には危険が伴うため、感応力が高いことだけを理由に任官を強制することはありません。</p>
-<p>一方で、意図せず憑物を引き寄せる、特定の個体に狙われやすい、霊的作用の制御が不安定で周囲へ影響が及ぶなど、特性そのものが通常の生活では本人や周囲を危険にさらす場合があります。そうした者については、特殊空間「鎮守」での滞在、訓練、契約・状態の管理を通じて保護するため、庁から選考への参加を打診し、特祀官として抜擢することがあります。</p>
+<p>一方で、意図せず憑物を引き寄せる、特定の個体に狙われやすい、霊的作用の制御が不安定で周囲へ影響が及ぶなど、特性そのものが通常の生活では本人や周囲を危険にさらす場合があります。そうした者については、各自の拠点である特殊拠点「鎮守」での滞在、訓練、契約・状態の管理を通じて保護するため、庁から選考への参加を打診し、特祀官として抜擢することがあります。</p>
 <p>保護を目的として抜擢された者についても、等級や担当する事案の範囲は適性と対応実績によって決めます。保護の必要があることを理由に、適性を超える対応をさせることはありません。</p>
 <h2>評価基準（5つの適性）</h2>
 <p>選任に当たっては、次の項目を総合して評価します。</p>
@@ -4662,22 +4715,26 @@ ${apt.map(([n,d],i)=>'<h3>'+(i+1)+'. '+esc(n)+'</h3><p>'+esc(d)+'</p>').join("")
 }
 
 function viewChinju(){
-return pageShell("chinju","特殊空間「鎮守」","特祀官の拠点であり、保護した憑物の滞在場所", `
+return pageShell("chinju","特殊拠点「鎮守」","特祀官ごとに割り当てられる、各自の拠点", `
 <h2>鎮守とは</h2>
-<p>「鎮守（ちんじゅ）」は、特祀官の活動拠点であり、研究・訓練施設であり、保護された憑物を収容する特殊空間です。既存の建物を改修したものではありません。</p>
+<p>「鎮守（ちんじゅ）」は、特祀官一人ひとりに一つずつ割り当てられる、各自の拠点です。その特祀官と、契約憑物や協力憑物が共に暮らす場所であり、出動や訓練の起点であると同時に、食事や休息といった日常を営む生活の場でもあります。庁舎の共用施設ではなく、担当する特祀官とその憑物たちのための拠点です。既存の建物を改修したものではありません。</p>
 <p>登録個体の持つ空間形成・維持能力を調査・解析し、その構造を人工的に再現して造られました。そのため、外から見た規模と内部の広さが一致しません。</p>
+<h2>祀務庁舎との行き来</h2>
+<p>各鎮守は祀務庁舎とつながっており、担当する特祀官や許可された者は、祀務庁舎から鎮守へ行き来できます。出動や訓練、庁内での手続きや会議の際は、庁舎を経由して移動します。</p>
 <h2>なぜ必要か</h2>
 <p>憑物には、特定の時間帯にしか存在できない、人間の認識で性質が変わる、他の憑物と触れると不安定になる、建物そのものを浸食するといった、通常の施設では管理しにくい性質があります。特祀官自身も感応力が高いため、通常の職場では安全が確保できません。特性により通常の生活では本人や周囲の安全を確保しにくい特祀官については、鎮守での滞在そのものが保護の手段となります。鎮守はそのために設計されました。</p>
 <h2>内部の設備・区域</h2>
 <ul>
 <li>特祀官の居住区と執務区画</li>
-<li>憑物の滞在区域（個体ごとの専用区域）</li>
+<li>憑物それぞれの居室・滞在区域</li>
+<li>台所や食事・団らんの場、庭など、共に暮らすための生活区域</li>
 <li>主従契約と霊的調整のための施設</li>
 <li>資料保管区域、訓練区域</li>
 <li>出動準備区域</li>
 </ul>
+<p>鎮守の中に売店などの商業施設はありません。食料や日用品は、祀務庁舎内の売店などで調達したものを搬入し、鎮守の中で調理し、分け合います。差し入れなども庁舎を経由して持ち込むのが基本で、暮らしに必要なものは、住まう者たち自身で整えます。</p>
 <div class="alert-box">立入り制限と非公開情報<br>
-鎮守は一般公開されていません。許可のない者は内部へ入れません。所在地や内部構造、収容個体、空間形成技術の詳細は非公開です。なお、空間の性質上、一か所に固定された施設とも限りません。</div>
+鎮守は一般公開されていません。祀務庁舎からの連絡路も含め、許可のない者は内部へ入れません。各鎮守の内部構造や収容個体、空間形成技術の詳細は非公開です。</div>
 `);
 }
 
@@ -4852,7 +4909,7 @@ function viewGuide(){
 const links = [["home","ホーム"],["about","祀務庁とは"],["tsukimono","憑物とは"],["sites","祀事特殊処置サイト"],
 ["press","報道発表・注意喚起"],["public","国民の皆様へ"],["hyakki","年末年始の警戒週間"],["emergency","緊急時の対応"],
 ["procedures","届出・申請手続き"],["faq","よくある質問（FAQ）"],["recruit","採用情報"],
-["officer","祀事特殊事案対策官（特祀官）"],["chinju","特殊空間「鎮守」"],
+["officer","祀事特殊事案対策官（特祀官）"],["chinju","特殊拠点「鎮守」"],
 ["staff","職員はこちら（職員専用ページ）"],["en","English"]];
 return pageShell("guide","このサイトについて","サイトマップと利用案内", `
 <h2 id="sitemap">サイトマップ</h2>
@@ -4927,6 +4984,7 @@ let loginReturnMayo = false; /* まよちゃんねるからログインへ来た
 let mayoiDraft = ""; /* まよいからのお知らせの下書き（運営者のみ） */
 let chatSpeaker = ""; /* まよちゃんねる談話室の発信者。"staff:職員ID"／"tsukimono:協力憑物ID"／"mayoi"（運営者のみ）。登録者としては発言できない */
 let mayoProfileKey = ""; /* まよちゃんねるで基本情報を開いている発言者。"staff:職員ID"／"tsukimono:協力憑物ID"／"mayoi" */
+let readStateCache = null; /* 未読管理（まよちゃんねるのルーム・業務連絡）の既読位置。登録者ごとにこの端末へ保存する */
 let chatMessages = {}; /* roomId -> [{from, no, text, time, ts, system, mine, rid}]（共有データと同期） */
 let editingChar = null; /* {kind, id} 編集中の自分の担当 */
 let viewingChar = null; /* {kind, id} 登録票を表示中の登録 */
@@ -5315,6 +5373,8 @@ function rerenderPreservingScroll(){
 function updateChatLogOnly(){
   const onMayo = currentPageKey() === "mayochan";
   if(onMayo){
+    mayoMarkRoomRead(mayoRoomId);
+    mayoUpdateUnreadBadges();
     const mayoiLog = document.getElementById("mayoiLog");
     if(mayoiLog){
       const near = mayoiLog.scrollHeight - mayoiLog.scrollTop - mayoiLog.clientHeight < 80;
@@ -5509,6 +5569,7 @@ function logoutShared(){
   mayoiDraft = "";
   chatSpeaker = "";
   mayoProfileKey = "";
+  readStateCache = null;
   /* 非公開データは画面からも消す（公開データは公開設定で読み直す） */
   PARTICIPANTS.splice(0, PARTICIPANTS.length);
   STAFF_MEMBERS.splice(0, STAFF_MEMBERS.length);
@@ -5959,6 +6020,7 @@ return '<p class="result-count">'+shown.length+'件の業務連絡</p>'
 : '<div class="news-empty">該当する業務連絡はありません。条件を変更してお試しください。</div>');
 }
 function portalNoticesHtml(){
+markNoticesRead(); /* 開いたら未読は消える */
 return '<div class="intra-page-head"><h1>業務連絡</h1>'
 + '<p>各部署からの業務連絡です。種別とキーワードで絞り込めます。緊急討伐・監視業務などには、特祀官の等級（一級・二級）による参加制限を表示しています。</p></div>'
 + (isOperator()? '<div class="operator-actions"><button type="button" class="pp-btn primary" data-operator-edit="notices">業務連絡を追加・編集する（運営者）</button></div>': '')
@@ -6661,7 +6723,7 @@ return '<div class="intra-page-head"><h1>職員・協力憑物名簿</h1>'
  + '憑物は、人間に協力する協力憑物として登録され、登録名（呼び名）で表示されます。本名（真名）は各登録票に分けて記録されます。</p></div>'
 + subtabsHtml(othersKind, STAFF_MEMBERS.filter(isPublished).length, TSUKIMONO_RECORDS.filter(isPublished).length, "others-kind")
 + (othersKind==="tsukimono"
-? '<div class="chip-row"><button type="button" class="chip" data-portal-tab="targets">処置すべき憑物は「処置対象憑物一覧」へ（'+TARGET_TSUKIMONO.length+'件）</button></div>'
+? '<div class="chip-row"><button type="button" class="chip" data-portal-tab="targets">処置すべき憑物は「処置対象憑物一覧」へ</button></div>'
 : '')
 + body;
 }
@@ -7704,8 +7766,8 @@ const MAYO_LEGACY_ROOM = { id:"mayochan", title:"いつもの談話室",
 /* まよいが用意した定番の話題ルーム。参加者が作るルームと並んで表示され、
    発言は同じように共有される（ルーム自体は消せない）。 */
 const MAYO_PRESET_ROOMS = [
-  { id:"mayo-preset-oyatsu", title:"鎮守のおやつ自慢",
-    desc:"おすすめのお菓子や、差し入れの話", creator:"まよい", creatorNo:"",
+  { id:"mayo-preset-oyatsu", title:"祀務庁舎の売店",
+    desc:"庁舎内の売店のおすすめや、新しく入ったものの話", creator:"まよい", creatorNo:"",
     legacy:true, markerRid:"" },
   { id:"mayo-preset-yakin", title:"夜勤明けのひとこと",
     desc:"夜勤や見回りのあとの、ほっとする一言", creator:"まよい", creatorNo:"",
@@ -7736,17 +7798,17 @@ winter: {
     { from:"ほたる", time:"21:06", text:"こんばんは。鎮守の庭、霜が降りて白く光ってました。……きれいでした。" },
     { from:"榊原 透", time:"21:09", text:"明日の巡回は路面の凍結に注意ですね。滑り止めを用意しておきます。" },
     { from:"葛城 澪", time:"21:11", text:"えー、もうそんな季節？　年末の当番表も出たし、今年もあと少しだねえ。" },
-    { from:"白妙", time:"21:13", text:"年末と聞くと、わたくしはお餅のことばかり考えてしまいます。売店のおしるこ、今年も出るのでございましょうか。" },
-    { from:"まよい", time:"21:15", text:"出るといいな。まよいはお饅頭も食べたいの。誰か置いてくれたら、とっても嬉しいな。" },
+    { from:"白妙", time:"21:13", text:"年末と聞くと、わたくしはお餅のことばかり考えてしまいます。今年もみんなでお餅をつくのでございましょうか。" },
+    { from:"まよい", time:"21:15", text:"つくといいな。まよいはお饅頭も食べたいの。誰か置いてくれたら、とっても嬉しいな。" },
     { from:"葛城 澪", time:"21:16", text:"はいはい、遠回しなおねだりね。明日、みかんと一緒に持っていくよ。" },
     { from:"まよい", time:"21:17", text:"わあ、ありがとう。楽しみに待ってるね。みんなも温かくして休んでね。" }
   ],
   "mayo-preset-oyatsu": [
-    { from:"白妙", time:"15:02", text:"鎮守の売店の焼き芋、ほくほくで最高でございます。蜜がとろけておりました。" },
-    { from:"ほたる", time:"15:05", text:"わたしは干し柿が好きです。窓辺に吊るしてあるの、夕日に透けて……宝石みたい。" },
-    { from:"榊原 透", time:"15:12", text:"出張先で柚子をいただきました。休憩室に置いておくので、どうぞ。柚子湯にも。" },
-    { from:"まよい", time:"15:14", text:"柚子、いい匂いだね。お茶も淹れるね。みんなで分けよう。" },
-    { from:"葛城 澪", time:"15:16", text:"榊原さんの差し入れ、毎回争奪戦になるんだよね。早めに行かなきゃ。" }
+    { from:"白妙", time:"15:02", text:"庁舎の売店の肉まん、蒸したてで最高でございます。皮がふかふかで、餡がぎっしり詰まっておりました。" },
+    { from:"ほたる", time:"15:05", text:"わたしは売店の甘酒が好きです。買ってきてもらったの、ほんのり温かくて……ほっとします。" },
+    { from:"榊原 透", time:"15:12", text:"売店で柚子飴を見つけました。休憩室に置いておくので、どうぞ。喉の乾燥に。" },
+    { from:"まよい", time:"15:14", text:"柚子飴、いい匂いだね。まよいは売店のお饅頭も気になるの。誰か買ってきてくれたら、とっても嬉しいな。" },
+    { from:"葛城 澪", time:"15:16", text:"はいはい、遠回しなおねだりじゃん。帰りに売店寄ってくよ。あと榊原さんの置き菓子、争奪戦になる前に確保しなきゃ。" }
   ],
   "mayo-preset-yakin": [
     { from:"葛城 澪", time:"06:12", text:"夜勤明けー。外、息が真っ白だよ。布団が恋しい。" },
@@ -7762,17 +7824,17 @@ spring: {
     { from:"ほたる", time:"21:06", text:"こんばんは。鎮守の庭の梅、ほころんできました。……いい匂いがします。" },
     { from:"榊原 透", time:"21:09", text:"花粉の季節ですね。巡回用のマスク、補充しておきます。" },
     { from:"葛城 澪", time:"21:11", text:"わたしもう目がかゆいよー。新年度の書類も山積みだし、春って忙しいよね。" },
-    { from:"白妙", time:"21:13", text:"春と聞くと、わたくしは桜餅のことばかり考えてしまいます。売店に今年も並ぶのでございましょうか。" },
-    { from:"まよい", time:"21:15", text:"並ぶといいな。まよいはお饅頭も食べたいの。誰か置いてくれたら、とっても嬉しいな。" },
+    { from:"白妙", time:"21:13", text:"春と聞くと、わたくしは桜餅のことばかり考えてしまいます。今年もみんなで作るのでございましょうか。" },
+    { from:"まよい", time:"21:15", text:"作るといいな。まよいはお饅頭も食べたいの。誰か置いてくれたら、とっても嬉しいな。" },
     { from:"葛城 澪", time:"21:16", text:"はいはい、遠回しなおねだりね。明日、草餅と一緒に持っていくよ。" },
     { from:"まよい", time:"21:17", text:"わあ、ありがとう。楽しみに待ってるね。" }
   ],
   "mayo-preset-oyatsu": [
-    { from:"白妙", time:"15:02", text:"鎮守の売店の桜餅、葉の塩気が絶妙でございます。" },
-    { from:"ほたる", time:"15:05", text:"わたしは蓬の香りが好きです。草餅を頬張ると、野原にいるみたいで。" },
-    { from:"榊原 透", time:"15:12", text:"出張先で苺大福を買ってきました。休憩室に置いておきます。日持ちしないので早めにどうぞ。" },
-    { from:"まよい", time:"15:14", text:"苺大福、ありがとう。お茶を淹れるね。みんなで分けよう。" },
-    { from:"葛城 澪", time:"15:16", text:"榊原さんの差し入れ、毎回争奪戦になるんだよね。早めに行かなきゃ。" }
+    { from:"白妙", time:"15:02", text:"庁舎の売店に桜餅が入っておりました。葉の塩気が絶妙でございます。" },
+    { from:"ほたる", time:"15:05", text:"わたしは草餅が好きです。蓬の香りがして、頬張ると野原にいるみたいで……" },
+    { from:"榊原 透", time:"15:12", text:"売店の苺大福、今日が最後の入荷だそうです。休憩室に置いておきます。日持ちしないので早めにどうぞ。" },
+    { from:"まよい", time:"15:14", text:"苺大福、ありがとう。売店のお饅頭も春の色になってたよ。誰か買ってきてくれたら、とっても嬉しいな。" },
+    { from:"葛城 澪", time:"15:16", text:"はいはい、遠回しなおねだりじゃん。売店の春のお菓子、昼休み前に売り切れるんだよね。早めに行かなきゃ。" }
   ],
   "mayo-preset-yakin": [
     { from:"葛城 澪", time:"06:12", text:"夜勤明けー。朝の風、ちょっと冷たいけど気持ちいい。" },
@@ -7788,17 +7850,17 @@ summer: {
     { from:"ほたる", time:"21:06", text:"こんばんは。鎮守の庭、蛍が飛んでました。……小さな灯りが、ふわりふわり。" },
     { from:"榊原 透", time:"21:09", text:"明日も猛暑の予報です。巡回の水分と塩分、忘れずに。" },
     { from:"葛城 澪", time:"21:11", text:"もう制服が汗で大変だよー。夏の当番、誰か代わってほしいくらい。" },
-    { from:"白妙", time:"21:13", text:"夏と聞くと、わたくしは冷たい甘味のことばかり考えてしまいます。売店のかき氷、今年も出るのでございましょうか。" },
-    { from:"まよい", time:"21:15", text:"出るといいな。まよいはお饅頭も食べたいの。冷やしたのも美味しいかな。" },
+    { from:"白妙", time:"21:13", text:"夏と聞くと、わたくしは冷たい甘味のことばかり考えてしまいます。かき氷、今年もみんなで作るのでございましょうか。" },
+    { from:"まよい", time:"21:15", text:"作るといいな。まよいはお饅頭も食べたいの。冷やしたのも美味しいかな。" },
     { from:"葛城 澪", time:"21:16", text:"はいはい、遠回しなおねだりね。明日、冷やし饅頭持っていくよ。" },
     { from:"まよい", time:"21:17", text:"わあ、ありがとう。楽しみに待ってるね。みんなも涼しくして休んでね。" }
   ],
   "mayo-preset-oyatsu": [
-    { from:"白妙", time:"15:02", text:"鎮守の売店の水羊羹、つるりと喉を通って最高でございます。" },
-    { from:"ほたる", time:"15:05", text:"わたしは冷やした麦茶が好きです。グラスの水滴、……きらきらして。" },
-    { from:"榊原 透", time:"15:12", text:"出張先で西瓜をいただきました。休憩室の冷蔵庫に入れておきます。切り分けてどうぞ。" },
-    { from:"まよい", time:"15:14", text:"西瓜、ありがとう。お塩も用意するね。みんなで分けよう。" },
-    { from:"葛城 澪", time:"15:16", text:"榊原さんの差し入れ、毎回争奪戦になるんだよね。早めに行かなきゃ。" }
+    { from:"白妙", time:"15:02", text:"庁舎の売店の水羊羹、よく冷えておりました。つるりと喉を通って最高でございます。" },
+    { from:"ほたる", time:"15:05", text:"わたしは売店の冷やし麦茶が好きです。ボトルの水滴、……きらきらして。" },
+    { from:"榊原 透", time:"15:12", text:"売店で塩飴を買っておきました。休憩室に置いておくので、巡回の前にどうぞ。" },
+    { from:"まよい", time:"15:14", text:"塩飴、ありがとう。売店に冷やしお饅頭もあったよ。誰か買ってきてくれたら、とっても嬉しいな。" },
+    { from:"葛城 澪", time:"15:16", text:"はいはい、遠回しなおねだりじゃん。売店のアイスも争奪戦になるんだよね。早めに行かなきゃ。" }
   ],
   "mayo-preset-yakin": [
     { from:"葛城 澪", time:"06:12", text:"夜勤明けー。もう朝から暑いじゃん。シャワー浴びて寝たい。" },
@@ -7814,17 +7876,17 @@ autumn: {
     { from:"ほたる", time:"21:06", text:"こんばんは。鎮守の庭の金木犀、香ってきました。……秋の匂いです。" },
     { from:"榊原 透", time:"21:09", text:"日が短くなりましたね。夕方の巡回は懐中電灯を忘れずに。" },
     { from:"葛城 澪", time:"21:11", text:"わかるー。帰り道もう真っ暗だもん。秋って一瞬で終わるよね。" },
-    { from:"白妙", time:"21:13", text:"秋と聞くと、わたくしは栗のことばかり考えてしまいます。売店の栗きんとん、今年も出るのでございましょうか。" },
-    { from:"まよい", time:"21:15", text:"出るといいな。まよいはお饅頭も食べたいの。栗入りのもいいな。" },
+    { from:"白妙", time:"21:13", text:"秋と聞くと、わたくしは栗のことばかり考えてしまいます。栗きんとん、今年もみんなで作るのでございましょうか。" },
+    { from:"まよい", time:"21:15", text:"作るといいな。まよいはお饅頭も食べたいの。栗入りのもいいな。" },
     { from:"葛城 澪", time:"21:16", text:"はいはい、遠回しなおねだりね。明日、栗饅頭持っていくよ。" },
     { from:"まよい", time:"21:17", text:"わあ、ありがとう。楽しみに待ってるね。" }
   ],
   "mayo-preset-oyatsu": [
-    { from:"白妙", time:"15:02", text:"鎮守の売店の栗きんとん、ほっくり甘くて最高でございます。" },
-    { from:"ほたる", time:"15:05", text:"わたしは焼き栗が好きです。殻の香ばしい匂い、……秋だなあって。" },
-    { from:"榊原 透", time:"15:12", text:"出張先で柿をいただきました。休憩室に置いておくので、どうぞ。" },
-    { from:"まよい", time:"15:14", text:"柿、ありがとう。お茶を淹れるね。みんなで分けよう。" },
-    { from:"葛城 澪", time:"15:16", text:"榊原さんの差し入れ、毎回争奪戦になるんだよね。早めに行かなきゃ。" }
+    { from:"白妙", time:"15:02", text:"庁舎の売店に栗きんとんが入っておりました。ほっくり甘くて最高でございます。" },
+    { from:"ほたる", time:"15:05", text:"わたしは売店の焼き栗が好きです。殻の香ばしい匂い、……秋だなあって。" },
+    { from:"榊原 透", time:"15:12", text:"売店で柿を買っておきました。休憩室に置いておくので、どうぞ。" },
+    { from:"まよい", time:"15:14", text:"柿、ありがとう。売店の栗入りお饅頭も気になるの。誰か買ってきてくれたら、とっても嬉しいな。" },
+    { from:"葛城 澪", time:"15:16", text:"はいはい、遠回しなおねだりじゃん。秋の売店、栗のお菓子がすぐ売り切れるんだよね。早めに行かなきゃ。" }
   ],
   "mayo-preset-yakin": [
     { from:"葛城 澪", time:"06:12", text:"夜勤明けー。朝の空気、ひんやりして気持ちいい。" },
@@ -7876,6 +7938,114 @@ return rooms.find(r=>r.id===mayoRoomId) || rooms[0];
 }
 const mayoCanDeleteRoom = room => !!room && !room.legacy && !!participantUser
   && (isOperator() || normalizeId(room.creatorNo || "") === normalizeId(participantUser.id));
+/* 未読管理（まよちゃんねるのルーム・業務連絡）。
+   既読位置は登録者ごとにこの端末へ保存する。初めて使うときは、
+   その時点で表示されている発言・業務連絡を既読として基準にし、
+   それより後に増えたものだけを未読として数える。
+   ルーム／業務連絡を開くと、その未読は消える。 */
+function readStateKey(){
+return participantUser? "shimu-read-state:"+normalizeId(participantUser.id): "";
+}
+function saveReadState(key,state){
+try{ localStorage.setItem(key || readStateKey(), JSON.stringify(state)); }catch(e){}
+}
+function readState(){
+if(!participantUser) return null;
+const key = readStateKey();
+if(readStateCache && readStateCache.key===key) return readStateCache.state;
+let state = null;
+try{
+  const raw = localStorage.getItem(key);
+  if(raw) state = JSON.parse(raw);
+}catch(e){ state = null; }
+if(!state || typeof state!=="object" || Array.isArray(state)){
+  state = { mayo:{}, notices:{} };
+  mayoRooms().forEach(r=>{ state.mayo[r.id] = mayoRoomLatestTs(r.id); });
+  sortedNotices().forEach(n=>noticeReadKeys(n).forEach(k=>{ state.notices[k]=1; }));
+  saveReadState(key,state);
+}
+if(!state.mayo || typeof state.mayo!=="object") state.mayo = {};
+if(!state.notices || typeof state.notices!=="object") state.notices = {};
+readStateCache = { key:key, state:state };
+return state;
+}
+/* まよちゃんねる：定番ルームの既存の会話（表示専用）と
+   ルーム作成の目印、自分の発言は未読に数えない */
+function mayoRoomPosts(roomId){
+return (chatMessages[roomId]||[])
+  .filter(m=>!m.system && m.speakerKind!=="mayo-room");
+}
+function mayoRoomLatestTs(roomId){
+return mayoRoomPosts(roomId).reduce((a,m)=>Math.max(a,m.ts||0),0);
+}
+function mayoUnreadCount(roomId){
+const state = readState(); if(!state) return 0;
+const last = state.mayo[roomId] || 0;
+return mayoRoomPosts(roomId).filter(m=>!m.mine && (m.ts||0)>last).length;
+}
+function mayoUnreadTotal(){
+return mayoRooms().reduce((a,r)=>a+mayoUnreadCount(r.id),0);
+}
+function mayoMarkRoomRead(roomId){
+const state = readState(); if(!state || !roomId) return;
+const latest = mayoRoomLatestTs(roomId);
+if(roomId in state.mayo && (state.mayo[roomId]||0) >= latest) return;
+state.mayo[roomId] = latest;
+saveReadState("",state);
+}
+function mayoForgetRoomRead(roomId){
+const state = readState(); if(!state) return;
+if(roomId in state.mayo){ delete state.mayo[roomId]; saveReadState("",state); }
+}
+function mayoUnreadBadgeHtml(roomId){
+const n = mayoUnreadCount(roomId);
+return n? '<span class="mayo-unread" aria-label="未読'+n+'件">'
+  + (n>99? "99+": n)+'</span>': "";
+}
+/* 入力中に新しい発言が届いたときなど、再描画せずバッジだけ更新する */
+function mayoUpdateUnreadBadges(){
+document.querySelectorAll("[data-mayo-room]").forEach(btn=>{
+  const n = mayoUnreadCount(btn.dataset.mayoRoom);
+  let badge = btn.querySelector(".mayo-unread");
+  if(n>0){
+    if(!badge){
+      badge = document.createElement("span");
+      badge.className = "mayo-unread";
+      btn.appendChild(badge);
+    }
+    badge.textContent = n>99? "99+": String(n);
+    badge.setAttribute("aria-label","未読"+n+"件");
+    btn.classList.add("has-unread");
+  }else{
+    if(badge) badge.remove();
+    btn.classList.remove("has-unread");
+  }
+});
+}
+/* 業務連絡：共有レコードIDで見分け、IDが付く前は日付・件名・部署でも引ける */
+function noticeReadKeys(n){
+const keys = [];
+const rid = syncRecordIds.get(n);
+if(rid) keys.push("id:"+rid);
+keys.push("k:"+[n.date||"",n.title||"",n.dept||""].join("|"));
+return keys;
+}
+function unreadNoticeCount(){
+const state = readState(); if(!state) return 0;
+return sortedNotices()
+  .filter(n=>!noticeReadKeys(n).some(k=>state.notices[k])).length;
+}
+function markNoticesRead(){
+const state = readState(); if(!state) return;
+let changed = false;
+sortedNotices().forEach(n=>noticeReadKeys(n).forEach(k=>{
+  if(!state.notices[k]){ state.notices[k] = 1; changed = true; }
+}));
+if(changed) saveReadState("",state);
+}
+function unreadBadgeHtml(n){
+return n? '<span class="unread-badge">未読 '+n+'</span>': "";
+}
 /* 発言者のアイコン。基本は登録票の画像で、談話室用に変えた場合は
    登録票の mayoIcon が優先される（登録票の画像自体は変わらない）。
    アイコンは発言ごとには保存せず、表示のたびに発信した子の現在の
@@ -8082,7 +8252,7 @@ return posts.map(p=>'<div class="mayoi-msg">'
   + '<button type="button" class="mayo-avatar small mayo-avatar-btn"'
   + ' data-mayo-profile="mayoi" aria-label="まよいの基本情報を見る">ま</button>'
   + '<div class="mayoi-msg-main"><div class="who"><b>'+esc(p.from)+'</b>'
-  + (p.time? '　'+esc(p.time): '')+'</div>'
+  + (p.time? '<span class="when">'+esc(p.time)+'</span>': '')+'</div>'
   + '<div class="bubble">'+esc(p.text)+'</div></div></div>').join("");
 }
 /* 談話室の発言一覧（目印の発言は出さない） */
@@ -8138,6 +8308,7 @@ ensureChatSeeded();
 const rooms = mayoRooms();
 const room = mayoCurrentRoom();
 mayoRoomId = room.id;
+mayoMarkRoomRead(room.id); /* 開いているルームの未読は消える */
 const speaker = ensureMayoSpeaker();
 const plum = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2c1.5 0 2.6 1.4 2.6 3.1 0 .5-.1 1-.3 1.4.4-.2.9-.3 1.4-.3 1.7 0 3.1 1.1 3.1 2.6 0 1.4-1.2 2.5-2.8 2.6.4.3.7.8.9 1.3.5 1.6-.2 3.3-1.6 3.8-1.3.4-2.8-.3-3.3-1.7-.5 1.4-2 2.1-3.3 1.7-1.4-.5-2.1-2.2-1.6-3.8.2-.5.5-1 .9-1.3C6.4 12.5 5.2 11.4 5.2 10c0-1.5 1.4-2.6 3.1-2.6.5 0 1 .1 1.4.3-.2-.4-.3-.9-.3-1.4 0-1.7 1.1-3.1 2.6-3.1z"/></svg>';
 const bubbleIco = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4c5 0 9 3.6 9 8s-4 8-9 8c-1 0-2-.1-2.9-.4L4 21l1.5-3.9C4.2 15.7 3 13.9 3 12c0-4.4 4-8 9-8z"/></svg>';
@@ -8154,7 +8325,8 @@ return '<div class="mayo-page"><div class="mayo-wrap">'
 + portalMsgHtml()
 + '<div class="mayo-grid">'
 + '<section class="mayo-panel mayo-panel-notice" aria-label="まよいからのお知らせ">'
-+ '<h2><span class="mayo-h-ico" aria-hidden="true">'+plum+'</span>まよいからのお知らせ</h2>'
++ '<h2><span class="mayo-h-ico" aria-hidden="true">'+plum+'</span>まよいからのお知らせ'
++ '<span class="mayo-h-ico" aria-hidden="true">'+plum+'</span></h2>'
 + '<p class="mayo-panel-desc">'+esc(mayoiRoom().desc || "まよいが聞いたことと、まよいのお願い")+'</p>'
 + '<div class="mayoi-log" id="mayoiLog">'+mayoiAnnouncementsHtml()+'</div>'
 + (isOperator()
@@ -8172,12 +8344,14 @@ return '<div class="mayo-page"><div class="mayo-wrap">'
 + '話したい話題があったら、新しいルームを作ってね。'
 + '登録者同士の相談は、職員ポータルの「登録者相談所」でどうぞ。</p>'
 + '<div class="mayo-rooms" role="list" aria-label="談話室のルーム一覧">'
-+ rooms.map(r=>'<button type="button" class="mayo-room" data-mayo-room="'+esc(r.id)+'"'
++ rooms.map(r=>'<button type="button" class="mayo-room'
+  + (mayoUnreadCount(r.id)? " has-unread": "")+'" data-mayo-room="'+esc(r.id)+'"'
   + ' aria-current="'+String(r.id===room.id)+'">'
   + '<span class="rt">'+esc(r.title)+'</span>'
   + (r.desc? '<span class="rd">'+esc(r.desc)+'</span>': '')
   + '<span class="rm">'+esc(r.creator? r.creator+"が作ったルーム": "")
-  + (r.creator? '　': '')+'発言 '+r.count+'件</span></button>').join("")
+  + (r.creator? '　': '')+'発言 '+r.count+'件</span>'
+  + mayoUnreadBadgeHtml(r.id)+'</button>').join("")
 + '<button type="button" class="mayo-room-new" data-mayo-room-new'
 + (speaker? '': ' disabled')
 + ' aria-expanded="'+String(mayoRoomFormOpen)+'">＋ 新しいルームを作る</button>'
@@ -8185,7 +8359,7 @@ return '<div class="mayo-page"><div class="mayo-wrap">'
 + (mayoRoomFormOpen
   ? '<form class="mayo-room-form" id="mayoRoomForm">'
     + '<div><label for="mayoRoomTitle">話題（ルームの名前）</label>'
-    + '<input id="mayoRoomTitle" type="text" maxlength="40" placeholder="例：鎮守のおやつ自慢" value="'+esc(mayoRoomTitleDraft)+'"></div>'
+    + '<input id="mayoRoomTitle" type="text" maxlength="40" placeholder="例：庁舎の売店のおすすめ" value="'+esc(mayoRoomTitleDraft)+'"></div>'
     + '<div><label for="mayoRoomDesc">ひとこと説明（なくてもいいよ）</label>'
     + '<input id="mayoRoomDesc" type="text" maxlength="80" placeholder="例：おすすめのお菓子を教えて" value="'+esc(mayoRoomDescDraft)+'"></div>'
     + '<div class="row"><button type="button" class="mayo-btn soft small" data-mayo-room-cancel>やめる</button>'
@@ -8328,12 +8502,12 @@ return '<div class="intra-page-head"><h1>百鬼夜行特別警戒日における
 + '<h3>■ 夜行への参加</h3><p>冗談・好奇心・遊戯目的を問わず、百鬼夜行の列に加わることは禁止します。憑物に連行された場合も、可能な限り離脱を試み、所属部署へ連絡してください。</p>'
 
 + '<h2>⑥ 鎮守の変質について</h2>'
-+ '<p>鎮守は通常、特祀官の活動拠点として安定した空間を維持していますが、百鬼夜行発生時には鎮守そのものが影響を受け、変質する可能性があります。</p>'
++ '<p>鎮守は通常、特祀官各自の拠点として安定した空間を維持し、祀務庁舎から行き来できますが、百鬼夜行発生時には鎮守そのものが影響を受け、変質する可能性があります。</p>'
 + '<p>確認されている変質には、次のようなものがあります。</p>'
 + '<ul><li>夜間の景観への変化</li><li>空間の拡張</li><li>通路の増加</li>'
 + '<li>本来存在しない道路・街並みの出現</li><li>他サイトとの接続</li>'
 + '<li>出入口の位置変化</li><li>内部構造の一時的な消失</li></ul>'
-+ '<p>夜行中の鎮守は平時の鎮守とは異なるため、鎮守の内部にいること自体を安全の根拠としないでください。鎮守内に出現した「夜の道」は通常の通路として使用せず、鎮守の外観・構造が変化した場合も、無理に元の状態へ戻そうとしないでください。鎮守およびサイトの自己修復機能を阻害する可能性があります。</p>'
++ '<p>夜行中の鎮守は平時の鎮守とは異なるため、鎮守の内部にいること自体を安全の根拠としないでください。鎮守内に出現した「夜の道」は通常の通路として使用せず、祀務庁舎との連絡路も平時どおり使えるとは限らないため、無理に移動しようとしないでください。鎮守の外観・構造が変化した場合も、無理に元の状態へ戻そうとしないでください。鎮守およびサイトの自己修復機能を阻害する可能性があります。</p>'
 
 + '<h2>⑦ いつ終わるか</h2>'
 + '<p>百鬼夜行は原則として日の出とともに収束しますが、日の出を迎えた時点で、次の各点が確認できるまでは警戒態勢を解除しないでください。</p>'
@@ -8398,6 +8572,8 @@ const urgent = notices.filter(n=>n.priority==="緊急");
 const mineS = myStaff(), mineT = myTsukimono();
 const dangerSites = CASE_SITES.filter(s=>s.danger==="特"||s.danger==="高");
 const dangerTargets = urgentTargets().slice().sort((a,b)=>dangerRank(a.danger)-dangerRank(b.danger) || b.lastSeen.localeCompare(a.lastSeen));
+const unreadNotices = unreadNoticeCount();
+const mayoUnread = mayoUnreadTotal();
 return '<section class="pp-panel pp-idcard">'
 + '<span class="avatar" aria-hidden="true">'+esc(initialOf(u.name))+'</span>'
 + '<div><div class="pp-name">'+esc(u.name)+'</div>'
@@ -8422,7 +8598,7 @@ return '<section class="pp-panel pp-idcard">'
 + '<button type="button" class="portal-stat" data-portal-tab="sites"><span class="n red">'+dangerSites.length+'件</span><span class="l">危険度の高い事案サイト（活動中 '+CASE_SITES.length+'区域）</span></button>'
 + '</div>'
 + '<div class="intra-grid"><div>'
-+ '<section class="widget"><h2>業務連絡'
++ '<section class="widget"><h2>業務連絡'+unreadBadgeHtml(unreadNotices)
 + '<button type="button" class="more text-link" data-portal-tab="notices" style="background:none;border:none;cursor:pointer">すべて見る</button></h2>'
 + '<div class="widget-body">'+notices.slice(0,4).map(miniNoticeHtml).join("")+'</div></section>'
 + '<section class="widget"><h2>危険度の高い事案サイト'
@@ -8460,8 +8636,8 @@ return '<section class="pp-panel pp-idcard">'
 + '<button type="button" data-portal-tab="archive">憑物管理部書庫 ↗<small>別ページ・動きのない区域の記録・閲覧制限記録</small></button>'
   + '<button type="button" data-portal-tab="hyakki">百鬼夜行<small>特別警戒日・特祀官活動要領</small></button>'
   + '<button type="button" data-portal-tab="chat">登録者相談所<small>事案・登録票の相談（登録者として発信）</small></button>'
-  + '<a href="#/mayochan">まよちゃんねる ↗<small>別ページ・まよいからのお知らせ・談話室</small></a>'
-+ '<button type="button" data-portal-tab="notices">業務連絡<small>管理課からのお知らせ</small></button>'
+  + '<a href="#/mayochan">まよちゃんねる ↗'+unreadBadgeHtml(mayoUnread)+'<small>別ページ・まよいからのお知らせ・談話室</small></a>'
++ '<button type="button" data-portal-tab="notices">業務連絡'+unreadBadgeHtml(unreadNotices)+'<small>管理課からのお知らせ</small></button>'
 + (isOperator()? '<button type="button" data-portal-tab="operator">運営<small>登録者・報道発表・サイト・業務連絡の追加・編集／まよい発信</small></button>': '')
 + '<a href="#/home">公開サイト<small>祀務庁 公式ウェブサイト</small></a>'
 + '</div></section>'
@@ -8529,6 +8705,8 @@ setBreadcrumb(null);
 const u = participantUser;
 if(portalTab==="archive") return archivePageHtml(u);
 const urgentCount = sortedNotices().filter(n=>n.priority==="緊急").length;
+const unreadNotices = unreadNoticeCount();
+const mayoUnread = mayoUnreadTotal();
 const tabLabel = (PORTAL_TABS.find(t=>t[0]===portalTab)||PORTAL_TABS[0])[1];
 const body = (viewingChar && (portalTab==="mine" || portalTab==="others"))? viewingSheetHtml()
 : portalTab==="mine"? portalMineHtml()
@@ -8564,15 +8742,17 @@ return '<div class="intra participant-portal theme-'+portalTheme+(hyakkiNoiseOn(
 + '<nav class="side-panel" aria-label="職員ポータル内メニュー"><h3>メニュー</h3><ul class="side-nav">'
 + PORTAL_TABS.filter(([k])=>k!=="operator" || isOperator()).map(([k,label])=>'<li><button type="button" data-portal-tab="'+k+'"'
 + (portalTab===k? ' aria-current="page"': '')+'>'+label+(k==="archive"? ' <span aria-hidden="true">↗</span>': '')
-  + (k==="archive" && ARCHIVE_RECORDS.some(r=>archiveLocked(r))? '<span class="cnt">閲覧制限 '+ARCHIVE_RECORDS.filter(r=>archiveLocked(r)).length+'</span>'
-  : k==="hyakki"? '<span class="cnt">'+hyakkiSideBadge()+'</span>'
-  : k==="notices" && urgentCount? '<span class="cnt">緊急 '+urgentCount+'</span>'
-: k==="targets" && urgentTargets().length? '<span class="cnt">特・高 '+urgentTargets().length+'</span>'
+  + (k==="hyakki"? '<span class="cnt">'+hyakkiSideBadge()+'</span>'
+  : k==="notices" && (unreadNotices || urgentCount)? '<span class="cnt">'
+    + (unreadNotices? '未読 '+unreadNotices: '')
+    + (unreadNotices && urgentCount? '・': '')
+    + (urgentCount? '緊急 '+urgentCount: '')+'</span>'
 : k==="mine"? '<span class="cnt">'+(myStaff().length+myTsukimono().length)+'</span>': '')
 + '</button></li>').join("")
 + '</ul></nav>'
 + '<div class="side-panel"><h3>その他</h3><ul class="side-nav">'
-+ '<li><a href="#/mayochan">まよちゃんねる ↗</a></li>'
++ '<li><a href="#/mayochan">まよちゃんねる ↗'
++ (mayoUnread? '<span class="cnt">未読 '+mayoUnread+'</span>': '')+'</a></li>'
 + '<li><a href="#/home">公開サイトへ戻る</a></li>'
   + '<li><a href="#/hyakki">年末年始の警戒週間（国民向け）</a></li>'
   + '<li><a href="#/tsukimono">憑物について</a></li>'
@@ -9707,7 +9887,7 @@ document.getElementById("footerTop").innerHTML = `
 <div><h3>祀務庁について</h3><ul class="footer-links">
 <li><a href="#/about">祀務庁とは</a></li><li><a href="#/about/org">組織・沿革</a></li>
 <li><a href="#/recruit">採用情報</a></li><li><a href="#/officer">祀事特殊事案対策官</a></li>
-<li><a href="#/chinju">特殊空間「鎮守」</a></li>
+<li><a href="#/chinju">特殊拠点「鎮守」</a></li>
 <li><a href="#/staff">職員はこちら（職員専用ページ）</a></li></ul></div>
 <div><h3>政策・業務</h3><ul class="footer-links">
 <li><a href="#/tsukimono">憑物について</a></li><li><a href="#/sites">祀事特殊処置サイト</a></li>
@@ -10368,6 +10548,7 @@ input.focus();
 document.querySelectorAll("[data-mayo-room]").forEach(btn=>{
 btn.addEventListener("click",()=>{
 mayoRoomId = btn.dataset.mayoRoom;
+mayoMarkRoomRead(mayoRoomId); /* 開いたら未読は消える */
 mayoRoomDeleting = "";
 portalMsg = "";
 rerenderPortal(true);
@@ -10429,6 +10610,7 @@ rid:syncNewId("chat")
 }];
 scheduleSync(0);
 mayoRoomId = roomId;
+mayoMarkRoomRead(roomId);
 mayoRoomFormOpen = false;
 mayoRoomTitleDraft = "";
 mayoRoomDescDraft = "";
@@ -10461,6 +10643,7 @@ chatMessages[room.id] = isOperator()? []
 : msgs.filter(m=>m.speakerKind!=="mayo-room" && !m.mine);
 if(!chatMessages[room.id].length) delete chatMessages[room.id];
 scheduleSync(0);
+mayoForgetRoomRead(room.id);
 mayoRoomDeleting = "";
 mayoRoomId = "mayochan";
 portalMsg = "ルーム「"+room.title+"」を消したよ。";
@@ -10573,6 +10756,7 @@ text:text, time:chatTimeNow(),
 ts:Date.now(), system:false, mine:true, rid:syncNewId("chat")
 });
 scheduleSync(0);
+mayoMarkRoomRead(mayoRoomId);
 mayoDrafts[mayoRoomId] = "";
 input.value = "";
 logEl.innerHTML = mayoLogHtml(mayoRoomId);
