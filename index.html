@@ -6864,7 +6864,7 @@ let basicFields = '<div class="sheet-image-editor">'
 + '<div class="pp-form">'
 + ppField("name",staff? "登録名（祀名）": "登録名（呼び名）",v.name,{required:true,wide:true,
 placeholder:staff? "例：潮騒": "例：ふわり",
-hint:staff? "特祀官は本名ではなく、人名らしくない呼称「祀名」で登録します（例：潮騒・夕凪・朝露・風鈴）。形式は自由で、漢字・かな・一字・言葉の断片など、各自に由来のある名前を付けてください。一覧や登録票にはこの登録名が表示されます。"
+hint:staff? ""
 : "識別しやすく呼びやすい、ニックネーム的な名前を付けてください（例：ふわり・みぞれ・はなび）。一覧・名簿・登録票にはこの登録名が表示され、庁内では原則として登録名で呼びます。「」は付けません。"})
 + ppField("yomi","登録名の読み",v.yomi,{wide:true,placeholder:staff? "例：しおさい": "例：ふわり"})
 + ppField("realName",staff? "本名": "本名（真名）",v.realName,{wide:true,
