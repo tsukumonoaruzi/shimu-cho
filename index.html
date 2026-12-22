@@ -6051,6 +6051,59 @@ return '<button type="button" class="mini-notice" data-portal-tab="notices" data
 }
 
 
+/* まよちゃんねるの定番ルームで話している子たちの登録票。
+   ほたるのように共有データに登録がある子はそちらが使われる。
+   ここにある子も、共有データに同名の登録ができればそちらを優先し、
+   こちらは出さない。共有データには保存せず、自分の担当登録にも
+   数えない（編集・削除の対象にもならない）。 */
+function mayoSeedSheets(kind){
+const common = { realName:"", realNameYomi:"", image:"", imageUrl:"",
+  sheetUrl:"", basicAbilities:{}, skills:{}, contracts:[],
+  goodSites:"", badSites:"", goodTypes:"", badTypes:"",
+  goal:"", secret:"", note:"", freeText:"",
+  published:true, ownerId:"", creator:"祀務庁" };
+if(kind === "staff") return [
+  Object.assign({}, common, {
+    id:"SH-SAKAKIBARA", name:"榊原 透", yomi:"さかきばら とおる",
+    age:"", gender:"", dept:"公安部", division:"鎮定課", role:"一般職員",
+    specialty:"巡回・現場対応の調整", status:"勤務中",
+    profile:"巡回や現場対応の段取りを担う職員。言葉数は少ないが、必要な備品や差し入れを先回りして用意する。",
+    personality:"簡潔で実務的。気遣いは言葉より行動で示す。",
+    likes:"柚子飴、柿" }),
+  Object.assign({}, common, {
+    id:"SH-KATSURAGI", name:"葛城 澪", yomi:"かつらぎ みお",
+    age:"", gender:"", dept:"公安部", division:"鎮定課", role:"一般職員",
+    specialty:"夜勤・巡回対応", status:"勤務中",
+    profile:"夜勤や巡回を担う職員。明るく面倒見がよく、庁舎の売店事情にも詳しい。",
+    personality:"くだけた同僚口調で、明るいツッコミ役。頼まれごとは快く引き受ける。",
+    likes:"売店のお菓子、みかん" })
+];
+return [
+  Object.assign({}, common, {
+    id:"TM-SHIROTAE", name:"白妙", yomi:"しろたえ",
+    realName:"不明（真名未確認）", registeredYear:"", manifestation:"",
+    type:"妖性", sub:"", classificationComponents:[], uniqueAbilities:[],
+    danger:"低", status:"協力中", site:"祀務庁舎", area:"",
+    dept:"憑物管理部 管理課", lastSeen:inUniverseTodayIso(),
+    summary:"庁舎で過ごす協力憑物。季節の甘味に目がなく、売店の新入荷にも詳しい。",
+    handling:"通常の協力憑物として対応する。", caution:"",
+    personality:"古風で上品な言葉遣い。食べ物の話になると真剣で、少し大げさになる。",
+    likes:"肉まん、桜餅、水羊羹、栗きんとんなど季節の甘味" })
+];
+}
+const sheetNameKey = s => String(s || "").replace(/[\s　「」]/g, "");
+/* 名簿・登録票・まよちゃんねるで引くときの全登録（共有＋定番の子） */
+function allStaff(){
+const names = new Set(STAFF_MEMBERS.map(c => sheetNameKey(c.name)));
+return STAFF_MEMBERS.concat(mayoSeedSheets("staff")
+  .filter(c => !names.has(sheetNameKey(c.name))));
+}
+function allTsukimono(){
+const names = new Set(TSUKIMONO_RECORDS.map(c => sheetNameKey(c.name)));
+return TSUKIMONO_RECORDS.concat(mayoSeedSheets("tsukimono")
+  .filter(c => !names.has(sheetNameKey(c.name))));
+}
+
 /* 登録票：参考サイト「祀務庁 登録管理システム」の
    項目・構成に合わせる。01基本情報 02基本能力値
    03祀事特殊事案適性／憑物個体評価 04技能 05契約 06相性
@@ -6284,7 +6337,7 @@ return '<div class="sheet-form-head"><div class="pp-actions" style="margin:0 0 1
 }
 function viewingSheetHtml(){
 if(!viewingChar) return "";
-const list = viewingChar.kind==="staff"? STAFF_MEMBERS: TSUKIMONO_RECORDS;
+const list = viewingChar.kind==="staff"? allStaff(): allTsukimono();
 const c = list.find(x=>x.id===viewingChar.id);
 if(!c) return "";
 if(!isPublished(c) && !isMine(c)) return '<div class="news-empty">この登録票は非公開です。</div>';
@@ -6365,7 +6418,7 @@ return '<article class="tsukimono-card sheet-card danger-' + esc(r.danger) + '">
 }
 function filteredStaff(){
 const kw = staffSearch.keyword.trim();
-return STAFF_MEMBERS.filter(s => isPublished(s) &&
+return allStaff().filter(s => isPublished(s) &&
 (staffSearch.dept==="すべて" || s.dept===staffSearch.dept) &&
 (staffSearch.status==="すべて" || s.status===staffSearch.status) &&
 (staffSearch.owner==="すべて" || normalizeId(s.ownerId||"")===normalizeId(staffSearch.owner)) &&
@@ -6378,7 +6431,7 @@ const dangerRank = d => { const i = TSUKIMONO_DANGERS.indexOf(d); return i < 0 ?
 const attentionRecords = () => TSUKIMONO_RECORDS.filter(r => r.status === "連絡待ち");
 function filteredTsukimono(){
 const kw = tsukimonoSearch.keyword.trim();
-const list = TSUKIMONO_RECORDS.filter(r => isPublished(r) &&
+const list = allTsukimono().filter(r => isPublished(r) &&
 (tsukimonoSearch.type === "すべて" || r.type === tsukimonoSearch.type) &&
 (tsukimonoSearch.danger === "すべて" || r.danger === tsukimonoSearch.danger) &&
 (tsukimonoSearch.status === "すべて" || r.status === tsukimonoSearch.status) &&
@@ -6727,19 +6780,19 @@ body = '<form class="staff-search-bar" id="tsukimonoSearchForm">'
 return '<div class="intra-page-head"><h1>職員・協力憑物名簿</h1>'
 + '<p>職員が登録した職員・協力憑物の一覧です。職員と憑物はタブで切り替えます。登録職員でも絞り込めます。'
  + '憑物は、人間に協力する協力憑物として登録され、登録名（呼び名）で表示されます。本名（真名）は各登録票に分けて記録されます。</p></div>'
-+ subtabsHtml(othersKind, STAFF_MEMBERS.filter(isPublished).length, TSUKIMONO_RECORDS.filter(isPublished).length, "others-kind")
++ subtabsHtml(othersKind, allStaff().filter(isPublished).length, allTsukimono().filter(isPublished).length, "others-kind")
 + (othersKind==="tsukimono"
 ? '<div class="chip-row"><button type="button" class="chip" data-portal-tab="targets">処置すべき憑物は「処置対象憑物一覧」へ</button></div>'
 : '')
 + body;
 }
 function staffResultsHtml(list){
-return '<p class="result-count">'+list.length+'名の登録職員が該当します（全'+STAFF_MEMBERS.filter(isPublished).length+'名）</p>'
+return '<p class="result-count">'+list.length+'名の登録職員が該当します（全'+allStaff().filter(isPublished).length+'名）</p>'
 + (list.length? '<div class="staff-grid">'+list.map(s=>staffCard(s,false)).join("")+'</div>'
 : '<div class="news-empty">該当する登録はありません。条件を変更してお試しください。</div>');
 }
 function tsukimonoResultsHtml(list){
-return '<p class="result-count">'+list.length+'件の協力憑物が該当します（全'+TSUKIMONO_RECORDS.filter(isPublished).length+'件）</p>'
+return '<p class="result-count">'+list.length+'件の協力憑物が該当します（全'+allTsukimono().filter(isPublished).length+'件）</p>'
 + (list.length? '<div class="staff-grid">'+list.map(r=>tsukimonoCard(r,false)).join("")+'</div>'
 : '<div class="news-empty">該当する登録はありません。条件を変更してお試しください。</div>');
 }
@@ -7788,7 +7841,8 @@ const MAYO_PRESET_ROOMS = [
    3〜5月=春、6〜8月=夏、9〜11月=秋、12〜2月=冬。
    発言者の口調は次のとおりで、書き足すときも崩さないこと。
    ・まよい：自称「まよい」、語尾は「だよ」「なの」「〜てね」。
-     無邪気で少し甘える。お饅頭が好き。ですます調にはしない。
+     無邪気で少し甘える。お饅頭が好きで、ほしいときは遠回しにせず
+     素直に頼む。おねだりは会話の中で一度だけ。ですます調にはしない。
    ・ほたる（協力憑物）：ゆったりした短い文。「……」の間があり、
      光・匂い・庭の様子など、感じたことを静かに話す。
    ・白妙（協力憑物）：古風で上品。「わたくし」「〜でございます」。
@@ -7796,7 +7850,7 @@ const MAYO_PRESET_ROOMS = [
    ・榊原 透（職員）：簡潔で実務的。短文で用件と気遣いを済ませる。
      感嘆符は使わず、差し入れなど行動で優しさを見せる。
    ・葛城 澪（職員）：くだけた同僚口調。「〜だよね」「〜じゃん」。
-     明るいツッコミ役で、まよいの遠回しなおねだりに気づく。 */
+     明るいツッコミ役で、まよいの素直なおねだりにも快く応える。 */
 const MAYO_SEED_TALK = {
 winter: {
   "mayochan": [
@@ -7805,16 +7859,16 @@ winter: {
     { from:"榊原 透", time:"21:09", text:"明日の巡回は路面の凍結に注意ですね。滑り止めを用意しておきます。" },
     { from:"葛城 澪", time:"21:11", text:"えー、もうそんな季節？　年末の当番表も出たし、今年もあと少しだねえ。" },
     { from:"白妙", time:"21:13", text:"年末と聞くと、わたくしはお餅のことばかり考えてしまいます。今年もみんなでお餅をつくのでございましょうか。" },
-    { from:"まよい", time:"21:15", text:"つくといいな。まよいはお饅頭も食べたいの。誰か置いてくれたら、とっても嬉しいな。" },
-    { from:"葛城 澪", time:"21:16", text:"はいはい、遠回しなおねだりね。明日、みかんと一緒に持っていくよ。" },
+    { from:"まよい", time:"21:15", text:"つくといいな。まよい、お饅頭も食べたいの。明日、買ってきてほしいな。" },
+    { from:"葛城 澪", time:"21:16", text:"はいはい、素直でよろしい。明日、みかんと一緒に持っていくよ。" },
     { from:"まよい", time:"21:17", text:"わあ、ありがとう。楽しみに待ってるね。みんなも温かくして休んでね。" }
   ],
   "mayo-preset-oyatsu": [
     { from:"白妙", time:"15:02", text:"庁舎の売店の肉まん、蒸したてで最高でございます。皮がふかふかで、餡がぎっしり詰まっておりました。" },
     { from:"ほたる", time:"15:05", text:"わたしは売店の甘酒が好きです。買ってきてもらったの、ほんのり温かくて……ほっとします。" },
     { from:"榊原 透", time:"15:12", text:"売店で柚子飴を見つけました。休憩室に置いておくので、どうぞ。喉の乾燥に。" },
-    { from:"まよい", time:"15:14", text:"柚子飴、いい匂いだね。まよいは売店のお饅頭も気になるの。誰か買ってきてくれたら、とっても嬉しいな。" },
-    { from:"葛城 澪", time:"15:16", text:"はいはい、遠回しなおねだりじゃん。帰りに売店寄ってくよ。あと榊原さんの置き菓子、争奪戦になる前に確保しなきゃ。" }
+    { from:"まよい", time:"15:14", text:"柚子飴、いい匂いだね。喉が潤いそう。ありがとう。" },
+    { from:"葛城 澪", time:"15:16", text:"榊原さんの置き菓子、争奪戦になる前に確保しなきゃ。売店の肉まんも昼には売り切れるんだよね。" }
   ],
   "mayo-preset-yakin": [
     { from:"葛城 澪", time:"06:12", text:"夜勤明けー。外、息が真っ白だよ。布団が恋しい。" },
@@ -7831,16 +7885,16 @@ spring: {
     { from:"榊原 透", time:"21:09", text:"花粉の季節ですね。巡回用のマスク、補充しておきます。" },
     { from:"葛城 澪", time:"21:11", text:"わたしもう目がかゆいよー。新年度の書類も山積みだし、春って忙しいよね。" },
     { from:"白妙", time:"21:13", text:"春と聞くと、わたくしは桜餅のことばかり考えてしまいます。今年もみんなで作るのでございましょうか。" },
-    { from:"まよい", time:"21:15", text:"作るといいな。まよいはお饅頭も食べたいの。誰か置いてくれたら、とっても嬉しいな。" },
-    { from:"葛城 澪", time:"21:16", text:"はいはい、遠回しなおねだりね。明日、草餅と一緒に持っていくよ。" },
+    { from:"まよい", time:"21:15", text:"作るといいな。まよい、お饅頭も食べたいの。明日、買ってきてほしいな。" },
+    { from:"葛城 澪", time:"21:16", text:"はいはい、素直でよろしい。明日、草餅と一緒に持っていくよ。" },
     { from:"まよい", time:"21:17", text:"わあ、ありがとう。楽しみに待ってるね。" }
   ],
   "mayo-preset-oyatsu": [
     { from:"白妙", time:"15:02", text:"庁舎の売店に桜餅が入っておりました。葉の塩気が絶妙でございます。" },
     { from:"ほたる", time:"15:05", text:"わたしは草餅が好きです。蓬の香りがして、頬張ると野原にいるみたいで……" },
     { from:"榊原 透", time:"15:12", text:"売店の苺大福、今日が最後の入荷だそうです。休憩室に置いておきます。日持ちしないので早めにどうぞ。" },
-    { from:"まよい", time:"15:14", text:"苺大福、ありがとう。売店のお饅頭も春の色になってたよ。誰か買ってきてくれたら、とっても嬉しいな。" },
-    { from:"葛城 澪", time:"15:16", text:"はいはい、遠回しなおねだりじゃん。売店の春のお菓子、昼休み前に売り切れるんだよね。早めに行かなきゃ。" }
+    { from:"まよい", time:"15:14", text:"苺大福、ありがとう。春の色で、見てるだけで嬉しくなるね。" },
+    { from:"葛城 澪", time:"15:16", text:"売店の春のお菓子、昼休み前に売り切れるんだよね。早めに行かなきゃ。" }
   ],
   "mayo-preset-yakin": [
     { from:"葛城 澪", time:"06:12", text:"夜勤明けー。朝の風、ちょっと冷たいけど気持ちいい。" },
@@ -7857,16 +7911,16 @@ summer: {
     { from:"榊原 透", time:"21:09", text:"明日も猛暑の予報です。巡回の水分と塩分、忘れずに。" },
     { from:"葛城 澪", time:"21:11", text:"もう制服が汗で大変だよー。夏の当番、誰か代わってほしいくらい。" },
     { from:"白妙", time:"21:13", text:"夏と聞くと、わたくしは冷たい甘味のことばかり考えてしまいます。かき氷、今年もみんなで作るのでございましょうか。" },
-    { from:"まよい", time:"21:15", text:"作るといいな。まよいはお饅頭も食べたいの。冷やしたのも美味しいかな。" },
-    { from:"葛城 澪", time:"21:16", text:"はいはい、遠回しなおねだりね。明日、冷やし饅頭持っていくよ。" },
+    { from:"まよい", time:"21:15", text:"作るといいな。まよい、冷やしたお饅頭も食べたいの。明日、買ってきてほしいな。" },
+    { from:"葛城 澪", time:"21:16", text:"はいはい、素直でよろしい。明日、冷やし饅頭持っていくよ。" },
     { from:"まよい", time:"21:17", text:"わあ、ありがとう。楽しみに待ってるね。みんなも涼しくして休んでね。" }
   ],
   "mayo-preset-oyatsu": [
     { from:"白妙", time:"15:02", text:"庁舎の売店の水羊羹、よく冷えておりました。つるりと喉を通って最高でございます。" },
     { from:"ほたる", time:"15:05", text:"わたしは売店の冷やし麦茶が好きです。ボトルの水滴、……きらきらして。" },
     { from:"榊原 透", time:"15:12", text:"売店で塩飴を買っておきました。休憩室に置いておくので、巡回の前にどうぞ。" },
-    { from:"まよい", time:"15:14", text:"塩飴、ありがとう。売店に冷やしお饅頭もあったよ。誰か買ってきてくれたら、とっても嬉しいな。" },
-    { from:"葛城 澪", time:"15:16", text:"はいはい、遠回しなおねだりじゃん。売店のアイスも争奪戦になるんだよね。早めに行かなきゃ。" }
+    { from:"まよい", time:"15:14", text:"塩飴、ありがとう。巡回の前に舐めると安心だね。" },
+    { from:"葛城 澪", time:"15:16", text:"売店のアイスも争奪戦になるんだよね。早めに行かなきゃ。" }
   ],
   "mayo-preset-yakin": [
     { from:"葛城 澪", time:"06:12", text:"夜勤明けー。もう朝から暑いじゃん。シャワー浴びて寝たい。" },
@@ -7883,16 +7937,16 @@ autumn: {
     { from:"榊原 透", time:"21:09", text:"日が短くなりましたね。夕方の巡回は懐中電灯を忘れずに。" },
     { from:"葛城 澪", time:"21:11", text:"わかるー。帰り道もう真っ暗だもん。秋って一瞬で終わるよね。" },
     { from:"白妙", time:"21:13", text:"秋と聞くと、わたくしは栗のことばかり考えてしまいます。栗きんとん、今年もみんなで作るのでございましょうか。" },
-    { from:"まよい", time:"21:15", text:"作るといいな。まよいはお饅頭も食べたいの。栗入りのもいいな。" },
-    { from:"葛城 澪", time:"21:16", text:"はいはい、遠回しなおねだりね。明日、栗饅頭持っていくよ。" },
+    { from:"まよい", time:"21:15", text:"作るといいな。まよい、栗入りのお饅頭も食べたいの。明日、買ってきてほしいな。" },
+    { from:"葛城 澪", time:"21:16", text:"はいはい、素直でよろしい。明日、栗饅頭持っていくよ。" },
     { from:"まよい", time:"21:17", text:"わあ、ありがとう。楽しみに待ってるね。" }
   ],
   "mayo-preset-oyatsu": [
     { from:"白妙", time:"15:02", text:"庁舎の売店に栗きんとんが入っておりました。ほっくり甘くて最高でございます。" },
     { from:"ほたる", time:"15:05", text:"わたしは売店の焼き栗が好きです。殻の香ばしい匂い、……秋だなあって。" },
     { from:"榊原 透", time:"15:12", text:"売店で柿を買っておきました。休憩室に置いておくので、どうぞ。" },
-    { from:"まよい", time:"15:14", text:"柿、ありがとう。売店の栗入りお饅頭も気になるの。誰か買ってきてくれたら、とっても嬉しいな。" },
-    { from:"葛城 澪", time:"15:16", text:"はいはい、遠回しなおねだりじゃん。秋の売店、栗のお菓子がすぐ売り切れるんだよね。早めに行かなきゃ。" }
+    { from:"まよい", time:"15:14", text:"柿、ありがとう。秋の味だね。みんなで分けよう。" },
+    { from:"葛城 澪", time:"15:16", text:"秋の売店、栗のお菓子がすぐ売り切れるんだよね。早めに行かなきゃ。" }
   ],
   "mayo-preset-yakin": [
     { from:"葛城 澪", time:"06:12", text:"夜勤明けー。朝の空気、ひんやりして気持ちいい。" },
@@ -8063,6 +8117,26 @@ function mayoIconOf(c){
 const v = String((c && c.mayoIcon) || "").trim();
 return (/^data:image\//.test(v) || /^https?:\/\//.test(v))? v: charImage(c);
 }
+/* まよいのアイコン。運営者（茶屋）だけが変えられ、お知らせ部屋の
+   icon として共有データに保存される。表示のたびにここから引くので、
+   過去のお知らせ・発言のアイコンも全部新しいものになる */
+function mayoiIcon(){
+const v = String((mayoiRoom() || {}).icon || "").trim();
+return (/^data:image\//.test(v) || /^https?:\/\//.test(v))? v: "";
+}
+const mayoiAvatarInner = () => {
+const img = mayoiIcon();
+return img? '<img src="'+esc(img)+'" alt="">': "ま";
+};
+function ensureMayoiRoom(){
+let room = CHAT_ROOMS.find(r=>r.id==="mayoi");
+if(!room){
+  room = { id:"mayoi", name:"まよいからのお知らせ", from:"まよい",
+    desc:"まよいが聞いたことと、まよいのお願い", announcements:[] };
+  CHAT_ROOMS.unshift(room);
+}
+return room;
+}
 /* 発言から発信した子を引く。定番ルームの既存の会話や、発信者の記録が
    ない古い発言は名前で照合する（空白の有無などの表記ゆれは吸収する）。
    非公開の子もここでは引き、基本情報側で表示を絞る */
@@ -8078,8 +8152,8 @@ const pick = list => (owner
     ? list.find(c=>normalizeId(c.ownerId || "") === owner): null)
   || list.find(isMine) || list.find(isPublished) || list[0] || null;
 const lists = preferKind === "tsukimono"
-  ? [["tsukimono", TSUKIMONO_RECORDS], ["staff", STAFF_MEMBERS]]
-  : [["staff", STAFF_MEMBERS], ["tsukimono", TSUKIMONO_RECORDS]];
+  ? [["tsukimono", allTsukimono()], ["staff", allStaff()]]
+  : [["staff", allStaff()], ["tsukimono", allTsukimono()]];
 for(const [kind, list] of lists){
   const c = pick(list.filter(x=>mayoNameKey(x.name)===key));
   if(c) return { kind:kind, char:c, name:c.name };
@@ -8094,8 +8168,8 @@ if(m.speakerKind === "mayoi"
 if(m.speakerNo){
   const no = normalizeId(m.speakerNo);
   const lists = m.speakerKind === "tsukimono"
-    ? [["tsukimono", TSUKIMONO_RECORDS], ["staff", STAFF_MEMBERS]]
-    : [["staff", STAFF_MEMBERS], ["tsukimono", TSUKIMONO_RECORDS]];
+    ? [["tsukimono", allTsukimono()], ["staff", allStaff()]]
+    : [["staff", allStaff()], ["tsukimono", allTsukimono()]];
   for(const [kind, list] of lists){
     const c = list.find(x=>normalizeId(x.id)===no);
     if(c) return { kind:kind, char:c, name:c.name };
@@ -8115,7 +8189,7 @@ if(!sp)
     + esc(initialOf(m.from))+'</button>';
 if(sp.kind === "mayoi")
   return '<button type="button" class="mayo-avatar mini mayoi mayo-avatar-btn"'
-    + ' data-mayo-profile="mayoi" aria-label="まよいの基本情報を見る">ま</button>';
+    + ' data-mayo-profile="mayoi" aria-label="まよいの基本情報を見る">'+mayoiAvatarInner()+'</button>';
 const img = mayoIconOf(sp.char);
 return '<button type="button" class="mayo-avatar mini mayo-avatar-btn"'
   + ' data-mayo-profile="'+sp.kind+':'+esc(sp.char.id)+'"'
@@ -8127,7 +8201,7 @@ return '<button type="button" class="mayo-avatar mini mayo-avatar-btn"'
 function mayoSenderAvatarHtml(sp){
 if(sp.kind === "mayoi")
   return '<button type="button" class="mayo-avatar sender mayoi mayo-avatar-btn"'
-    + ' data-mayo-profile="mayoi" aria-label="まよいの基本情報を見る">ま</button>';
+    + ' data-mayo-profile="mayoi" aria-label="まよいの基本情報を見る">'+mayoiAvatarInner()+'</button>';
 const img = mayoIconOf(sp.char);
 return '<button type="button" class="mayo-avatar sender mayo-avatar-btn"'
   + ' data-mayo-profile="'+sp.kind+':'+esc(sp.char.id)+'"'
@@ -8158,7 +8232,7 @@ return rows.filter(([label,value])=>String(value || "").trim());
 function mayoProfileHtml(key){
 let name, yomi = "", img = "", initial = "", mayoi = false, rows = [], note = "";
 if(key === "mayoi"){
-  mayoi = true; name = "まよい"; initial = "ま";
+  mayoi = true; name = "まよい"; initial = "ま"; img = mayoiIcon();
   rows = [["区分", "憑物（まよちゃんねる管理人）"],
     ["概要", "まよちゃんねるの管理人だよ。お知らせを届けたり、談話室を見守ったりしているの。みんながのんびりお話しできる場所にしたいな。"]];
 } else {
@@ -8177,8 +8251,8 @@ if(key === "mayoi"){
     rows = [["区分", "談話室の発言者"+(speakerNo? "（"+speakerNo+"）": "")]];
     note = "この子の登録票は見つからなかったよ。";
   } else {
-    const list = kind === "staff"? STAFF_MEMBERS
-      : kind === "tsukimono"? TSUKIMONO_RECORDS: null;
+    const list = kind === "staff"? allStaff()
+      : kind === "tsukimono"? allTsukimono(): null;
     const c = list? list.find(x=>normalizeId(x.id)===normalizeId(id)): null;
     if(!c){
       /* 登録票がまだ読み込めていない・消えている場合も無反応にしない */
@@ -8256,7 +8330,7 @@ if(!posts.length)
   return '<p class="mayo-empty">まだお知らせはないよ。まよいが聞いたことがあったら、ここに書くね。</p>';
 return posts.map(p=>'<div class="mayoi-msg">'
   + '<button type="button" class="mayo-avatar small mayo-avatar-btn"'
-  + ' data-mayo-profile="mayoi" aria-label="まよいの基本情報を見る">ま</button>'
+  + ' data-mayo-profile="mayoi" aria-label="まよいの基本情報を見る">'+mayoiAvatarInner()+'</button>'
   + '<div class="mayoi-msg-main"><div class="who"><b>'+esc(p.from)+'</b>'
   + (p.time? '<span class="when">'+esc(p.time)+'</span>': '')+'</div>'
   + '<div class="bubble">'+esc(p.text)+'</div></div></div>').join("");
@@ -8281,7 +8355,7 @@ return msgs.map(m=>'<div class="mayo-msg'+(m.mine? " mine": "")
 function mayoHeadHtml(loggedIn){
 return '<header class="mayo-head">'
 + '<button type="button" class="mayo-avatar mayo-avatar-btn"'
-+ ' data-mayo-profile="mayoi" aria-label="まよいの基本情報を見る">ま</button>'
++ ' data-mayo-profile="mayoi" aria-label="まよいの基本情報を見る">'+mayoiAvatarInner()+'</button>'
 + '<div class="mayo-title"><h1>まよちゃんねる</h1>'
 + '<p>まよいが管理しているページだよ</p></div>'
 + '<nav class="mayo-head-links" aria-label="まよちゃんねるメニュー">'
@@ -8299,7 +8373,7 @@ return '<div class="mayo-page"><div class="mayo-wrap">'
 + mayoHeadHtml(false)
 + '<section class="mayo-panel mayo-gate">'
 + '<button type="button" class="mayo-avatar mayo-avatar-btn"'
-+ ' data-mayo-profile="mayoi" aria-label="まよいの基本情報を見る">ま</button>'
++ ' data-mayo-profile="mayoi" aria-label="まよいの基本情報を見る">'+mayoiAvatarInner()+'</button>'
 + '<h2>ここは登録者だけの場所だよ</h2>'
 + '<p>まよちゃんねるは、登録番号を持っている人だけが入れるページだよ。<br>'
 + 'ログインしてから、また来てね。</p>'
@@ -8321,7 +8395,7 @@ const bubbleIco = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4c5 
 return '<div class="mayo-page"><div class="mayo-wrap">'
 + mayoHeadHtml(true)
 + '<div class="mayo-greet"><button type="button" class="mayo-avatar mayo-avatar-btn"'
-+ ' data-mayo-profile="mayoi" aria-label="まよいの基本情報を見る">ま</button>'
++ ' data-mayo-profile="mayoi" aria-label="まよいの基本情報を見る">'+mayoiAvatarInner()+'</button>'
 + '<p class="mayo-bubble-say">まよいだよ。'
 + (inUniverseNow().getHours()>=5 && inUniverseNow().getHours()<11? 'おはよう'
   : inUniverseNow().getHours()>=11 && inUniverseNow().getHours()<18? 'こんにちは'
@@ -8337,6 +8411,14 @@ return '<div class="mayo-page"><div class="mayo-wrap">'
 + '<div class="mayoi-log" id="mayoiLog">'+mayoiAnnouncementsHtml()+'</div>'
 + (isOperator()
   ? '<form class="mayo-send" id="mayoiForm">'
+    + '<div class="mayo-sender-row"><span class="mayo-avatar mini mayoi" aria-hidden="true">'
+    + mayoiAvatarInner()+'</span>'
+    + '<label class="mayo-btn soft small mayo-icon-change" for="mayoiIconInput">まよいのアイコンを変える</label>'
+    + '<input type="file" id="mayoiIconInput" data-mayo-icon-input="mayoi" accept="image/*" hidden>'
+    + (mayoiIcon()
+      ? '<button type="button" class="mayo-btn soft small" data-mayo-icon-reset="mayoi">元の表示に戻す</button>'
+      : '')
+    + '</div>'
     + '<label for="mayoiInput">まよいとして発信</label>'
     + '<textarea id="mayoiInput" rows="2" placeholder="まよいからのお知らせを入力" aria-label="まよいからのお知らせ">'+esc(mayoiDraft)+'</textarea>'
     + '<button type="submit" class="mayo-btn">まよいとして発信</button></form>'
@@ -8391,18 +8473,28 @@ return '<div class="mayo-page"><div class="mayo-wrap">'
     + '<div class="mayo-sender-row"><label for="chatSpeaker">発信者</label>'
     + mayoSenderAvatarHtml(speaker)
     + '<select id="chatSpeaker" aria-label="発信者">'+chatSpeakerOptionsHtml()+'</select>'
-    + (speaker.char
+    + (speaker.char || speaker.kind==="mayoi"
       ? '<label class="mayo-btn soft small mayo-icon-change" for="mayoIconInput">アイコンを変える</label>'
-        + '<input type="file" id="mayoIconInput" accept="image/*" hidden>'
-        + (speaker.char.mayoIcon
-          ? '<button type="button" class="mayo-btn soft small" data-mayo-icon-reset>登録票の画像に戻す</button>'
+        + '<input type="file" id="mayoIconInput" data-mayo-icon-input="'
+        + (speaker.char? "speaker": "mayoi")+'" accept="image/*" hidden>'
+        + ((speaker.char? speaker.char.mayoIcon: mayoiIcon())
+          ? '<button type="button" class="mayo-btn soft small" data-mayo-icon-reset="'
+            + (speaker.char? "speaker": "mayoi")+'">'
+            + (speaker.char? "登録票の画像に戻す": "元の表示に戻す")+'</button>'
           : '')
       : '')
     + '</div>'
-    + '<p class="mayo-sender-note mayo-icon-note">アイコンは登録票の画像が基本だよ。'
-    + (speaker.char? '「アイコンを変える」で、まよちゃんねるだけのアイコンにもできるよ。'
-      + '変えると過去の発言のアイコンも全部新しいものに変わるし、'
-      + '変更は保存されて、ほかの端末でも同じアイコンになるよ。': '')
+    + '<p class="mayo-sender-note mayo-icon-note">'
+    + (speaker.char
+      ? 'アイコンは登録票の画像が基本だよ。'
+        + '「アイコンを変える」で、まよちゃんねるだけのアイコンにもできるよ。'
+        + '変えると過去の発言のアイコンも全部新しいものに変わるし、'
+        + '変更は保存されて、ほかの端末でも同じアイコンになるよ。'
+      : speaker.kind==="mayoi"
+        ? '「アイコンを変える」で、まよいのアイコンを変えられるよ。'
+          + '変えると過去のお知らせ・発言のアイコンも全部新しいものに変わるし、'
+          + '変更は保存されて、ほかの端末でも同じアイコンになるよ。'
+        : '')
     + '</p>'
     + '<textarea id="mayoChatInput" rows="2" placeholder="メッセージを入力" aria-label="メッセージ">'
     + esc(mayoDrafts[room.id] || "")+'</textarea>'
@@ -8600,7 +8692,7 @@ return '<section class="pp-panel pp-idcard">'
 + '<div class="portal-stats">'
 + '<button type="button" class="portal-stat" data-portal-tab="mine" data-mine-kind-preset="staff"><span class="n">'+mineS.length+'名</span><span class="l">担当の登録職員</span></button>'
 + '<button type="button" class="portal-stat" data-portal-tab="mine" data-mine-kind-preset="tsukimono"><span class="n">'+mineT.length+'件</span><span class="l">担当の協力憑物</span></button>'
-+ '<button type="button" class="portal-stat" data-portal-tab="others"><span class="n">'+(STAFF_MEMBERS.filter(isPublished).length+TSUKIMONO_RECORDS.filter(isPublished).length)+'件</span><span class="l">職員・協力憑物名簿</span></button>'
++ '<button type="button" class="portal-stat" data-portal-tab="others"><span class="n">'+(allStaff().filter(isPublished).length+allTsukimono().filter(isPublished).length)+'件</span><span class="l">職員・協力憑物名簿</span></button>'
 + '<button type="button" class="portal-stat" data-portal-tab="sites"><span class="n red">'+dangerSites.length+'件</span><span class="l">危険度の高い事案サイト（活動中 '+CASE_SITES.length+'区域）</span></button>'
 + '</div>'
 + '<div class="intra-grid"><div>'
@@ -10701,11 +10793,34 @@ if(kept && !syncDirty){
 }
 rerenderPortal(true);
 };
-const mayoIconInput = document.getElementById("mayoIconInput");
-if(mayoIconInput) mayoIconInput.addEventListener("change",()=>{
+const saveMayoiIcon = async (expected, doneMsg)=>{
+rerenderPortal(true); /* 過去のお知らせ・発言も含め、すぐ新しいアイコンで描き直す */
+syncDirty = true;
+await pushSync();
+for(let i = 0; i < 100 && (syncPushInFlight || syncTimer); i++)
+  await new Promise(r=>setTimeout(r, 100));
+const room = CHAT_ROOMS.find(r=>r.id==="mayoi");
+const kept = !!room && (room.icon || undefined) === expected;
+if(kept && !syncDirty){
+  portalMsg = doneMsg;
+  portalMsgErr = false;
+}else if(kept){
+  portalMsg = "まよいのアイコンを変えたよ。"
+    + "過去のお知らせ・発言も全部新しいアイコンになっているよ。"
+    + "保存はまだ終わっていないから、少し待ってね（自動で再送するよ）。";
+  portalMsgErr = true;
+}else{
+  portalMsg = "アイコンを保存できなかったよ。もう一度試してね。";
+  portalMsgErr = true;
+}
+rerenderPortal(true);
+};
+document.querySelectorAll("[data-mayo-icon-input]").forEach(mayoIconInput=>{
+mayoIconInput.addEventListener("change",()=>{
 const file = mayoIconInput.files && mayoIconInput.files[0];
+const forMayoi = mayoIconInput.dataset.mayoIconInput === "mayoi";
 const sp = mayoSpeaker();
-if(!file || !sp || !sp.char) return;
+if(!file || (forMayoi? !isOperator(): (!sp || !sp.char))) return;
 const reader = new FileReader();
 reader.onload = ev=>{
 const img = new Image();
@@ -10717,10 +10832,18 @@ const ctx = canvas.getContext("2d");
 ctx.fillStyle = "#fff"; ctx.fillRect(0,0,size,size);
 const side = Math.min(img.width,img.height);
 ctx.drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,size,size);
-sp.char.mayoIcon = canvas.toDataURL("image/jpeg",.85);
-saveMayoIcon(sp, sp.char.mayoIcon,
-  "「"+sp.char.name+"」のアイコンを変えたよ。"
-  + "過去の発言のアイコンも全部新しいものになったよ。保存も済んだよ。");
+const dataUrl = canvas.toDataURL("image/jpeg",.85);
+if(forMayoi){
+  ensureMayoiRoom().icon = dataUrl;
+  saveMayoiIcon(dataUrl,
+    "まよいのアイコンを変えたよ。"
+    + "過去のお知らせ・発言のアイコンも全部新しいものになったよ。保存も済んだよ。");
+}else{
+  sp.char.mayoIcon = dataUrl;
+  saveMayoIcon(sp, sp.char.mayoIcon,
+    "「"+sp.char.name+"」のアイコンを変えたよ。"
+    + "過去の発言のアイコンも全部新しいものになったよ。保存も済んだよ。");
+}
 };
 img.onerror = ()=>{
 portalMsg = "画像を読み込めなかったよ。別の画像で試してね。";
@@ -10731,8 +10854,17 @@ img.src = ev.target.result;
 };
 reader.readAsDataURL(file);
 });
+});
 document.querySelectorAll("[data-mayo-icon-reset]").forEach(btn=>{
 btn.addEventListener("click",()=>{
+if(btn.dataset.mayoIconReset === "mayoi"){
+  if(!isOperator()) return;
+  delete ensureMayoiRoom().icon;
+  saveMayoiIcon(undefined,
+    "まよいのアイコンを元の表示に戻したよ。"
+    + "過去のお知らせ・発言のアイコンも全部戻ったよ。保存も済んだよ。");
+  return;
+}
 const sp = mayoSpeaker();
 if(!sp || !sp.char) return;
 delete sp.char.mayoIcon;
