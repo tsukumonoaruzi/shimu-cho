@@ -2717,7 +2717,7 @@ color:var(--mayo-ai);text-decoration:none}
 border-radius:4px 16px 16px 16px;padding:13px 18px;font-size:.97rem;line-height:1.9;
 max-width:640px}
 .mayo-bubble-say b{color:var(--mayo-shu)}
-.mayo-grid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px;align-items:start}
+.mayo-grid{display:grid;grid-template-columns:380px minmax(0,1fr);gap:20px;align-items:start}
 /* 部屋に入っている間は談話室だけを横いっぱいに広げる */
 .mayo-grid-room{grid-template-columns:minmax(0,1fr)}
 .mayo-panel{background:var(--mayo-card);border:1px solid var(--mayo-line);border-radius:16px;
@@ -2752,13 +2752,15 @@ transform:translateX(-50%) rotate(-2deg);width:112px;height:24px;z-index:2;
 background:repeating-linear-gradient(45deg,rgba(201,123,132,.38) 0 8px,rgba(249,232,228,.6) 8px 16px);
 border-left:2px dashed rgba(255,255,255,.7);border-right:2px dashed rgba(255,255,255,.7);
 border-radius:2px;pointer-events:none}
+/* 見出しは1行に収める（狭い欄で最後の1文字だけ折り返さない） */
 .mayo-panel-notice>h2{justify-content:center;text-align:center;margin-top:6px;
 font-family:"Zen Maru Gothic","Zen Kaku Gothic New",sans-serif;
-font-size:1.22rem;font-weight:900;letter-spacing:.12em;color:#5a4a35}
-.mayo-panel-notice>h2 .mayo-h-ico{width:34px;height:34px;background:#f9e8e4;
+font-size:clamp(.95rem,4.6vw,1.14rem);font-weight:900;letter-spacing:.06em;
+color:#5a4a35;white-space:nowrap;gap:7px}
+.mayo-panel-notice>h2 .mayo-h-ico{width:30px;height:30px;background:#f9e8e4;
 border:1.5px dashed rgba(201,123,132,.55);border-radius:50%}
-.mayo-panel-notice>h2 .mayo-h-ico svg{width:19px;height:19px;fill:#c97b84}
-.mayo-panel-notice .mayo-panel-desc{color:#97876c;text-align:center}
+.mayo-panel-notice>h2 .mayo-h-ico svg{width:17px;height:17px;fill:#c97b84}
+.mayo-panel-notice .mayo-panel-desc{color:#97876c;text-align:center;text-wrap:balance}
 .mayoi-log{max-height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:16px;
 padding:8px 4px;scrollbar-width:thin;scrollbar-color:#dfc4a8 transparent}
 .mayoi-log::-webkit-scrollbar{width:8px}
@@ -2783,7 +2785,7 @@ background:#f3ead6;color:#8a7554;border-radius:999px;font-size:.7rem;font-weight
 border-radius:4px 18px 18px 18px;padding:12px 16px;font-size:.94rem;line-height:1.95;
 box-shadow:0 3px 0 #f0e2c8;
 font-family:"Zen Maru Gothic","Zen Kaku Gothic New",sans-serif;
-white-space:pre-wrap;word-break:break-word}
+white-space:pre-wrap;overflow-wrap:break-word;line-break:strict;text-wrap:pretty}
 .mayoi-msg:nth-child(even) .bubble{background:#fdf6ec}
 .mayoi-msg .bubble::after{content:"";position:absolute;top:9px;right:11px;
 width:8px;height:8px;border-radius:50%;background:rgba(201,123,132,.45)}
@@ -2870,7 +2872,7 @@ font-size:.86rem;margin-bottom:12px}
 .mayo-log{max-height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:16px;
 padding:16px 14px;border-radius:12px;background:#fbf9f4;border:1px solid var(--mayo-line)}
 /* 部屋の中では会話スペースを広く取る */
-.mayo-panel-talk.is-room .mayo-log{max-height:62vh;min-height:340px;gap:18px;padding:22px 24px}
+.mayo-panel-talk.is-room .mayo-log{max-height:74vh;max-height:74dvh;min-height:340px;gap:18px;padding:22px 24px}
 .mayo-panel-talk.is-room .mayo-msg{max-width:min(840px,88%)}
 .mayo-msg{display:flex;gap:10px;align-items:flex-start;max-width:92%}
 .mayo-msg-main{min-width:0}
@@ -2947,7 +2949,7 @@ color:var(--mayo-ink);margin-bottom:10px;justify-content:center}
 .mayo-grid{grid-template-columns:1fr}
 .mayoi-log{max-height:44vh}
 .mayo-log{max-height:48vh}
-.mayo-panel-talk.is-room .mayo-log{max-height:56vh;min-height:300px}
+.mayo-panel-talk.is-room .mayo-log{max-height:68vh;max-height:68dvh;min-height:300px}
 }
 @media(max-width:560px){
 .mayo-page{padding:14px 10px calc(34px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
@@ -2974,6 +2976,57 @@ font-size:.8rem;white-space:normal;text-align:center;box-shadow:none}
 .mayo-profile-rows .row{grid-template-columns:6.2em minmax(0,1fr);gap:10px}
 }
 @media(prefers-reduced-motion:reduce){.mayo-room{transition:none}}
+/* 部屋の中では画面の高さいっぱいを使って、トーク履歴を縦に大きく見せる。
+   部屋名と入力欄は上下に置いたまま、履歴だけが残りの高さで伸びて
+   その中でスクロールする */
+body.mayochan-mode:has(.mayo-panel-talk.is-room){padding-bottom:0}
+.mayo-page:has(.mayo-panel-talk.is-room){height:100vh;height:100dvh;min-height:0;
+display:flex;padding:14px 16px calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.mayo-page:has(.mayo-panel-talk.is-room) .mayo-wrap{flex:1;min-width:0;min-height:0;
+width:100%;display:flex;flex-direction:column;gap:12px}
+/* 部屋名と戻る矢印がヘッダーの代わりになるので、ページ見出しは引っ込める */
+.mayo-page:has(.mayo-panel-talk.is-room) .mayo-head{display:none}
+.mayo-room-portal{text-decoration:none}
+@media(max-width:860px){.mayo-room-portal{display:none}}
+.mayo-page:has(.mayo-panel-talk.is-room) .pp-msg{flex-shrink:0}
+.mayo-page:has(.mayo-panel-talk.is-room) .mayo-foot{display:none}
+.mayo-grid-room{flex:1;min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch}
+.mayo-panel-talk.is-room{display:flex;flex-direction:column;min-height:0;height:100%;
+padding:16px 20px 14px}
+.mayo-panel-talk.is-room .mayo-room-head{flex-shrink:0;margin-bottom:10px}
+.mayo-panel-talk.is-room .mayo-del-confirm{flex-shrink:0}
+.mayo-panel-talk.is-room .mayo-log{flex:1;min-height:0;max-height:none}
+.mayo-panel-talk.is-room .mayo-chat-form{flex-shrink:0;margin-top:12px;gap:8px}
+.mayo-panel-talk.is-room .mayo-avatar.sender{width:38px;height:38px}
+.mayo-panel-talk.is-room .mayo-sender-row select{padding:7px 10px}
+.mayo-panel-talk.is-room .mayo-chat-form textarea{height:56px;padding:8px 12px;line-height:1.55}
+/* 説明文は背の高い画面でだけ出し、それ以外は履歴の高さを優先する */
+.mayo-panel-talk.is-room .mayo-icon-note,
+.mayo-panel-talk.is-room .mayo-note{display:none}
+@media(min-height:920px){
+.mayo-panel-talk.is-room .mayo-icon-note{display:block;font-size:.72rem;line-height:1.55}
+.mayo-panel-talk.is-room .mayo-note{display:flex;flex-shrink:0;margin-top:8px}
+}
+.mayo-panel-talk.is-room .mayo-no-speaker{flex-shrink:0}
+@media(max-width:560px){
+.mayo-page:has(.mayo-panel-talk.is-room){padding:10px 10px
+calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.mayo-page:has(.mayo-panel-talk.is-room) .mayo-wrap{gap:10px}
+.mayo-panel-talk.is-room{padding:12px 12px 10px}
+.mayo-panel-talk.is-room .mayo-log{padding:14px 10px;gap:16px}
+/* 発信者の行は1行に収め、送信ボタンは入力欄の横に置く */
+.mayo-panel-talk.is-room .mayo-sender-row{gap:8px}
+.mayo-panel-talk.is-room .mayo-sender-row>label[for="chatSpeaker"]{display:none}
+.mayo-panel-talk.is-room .mayo-sender-row .mayo-btn{padding:6px 10px;
+font-size:.78rem;white-space:nowrap}
+.mayo-panel-talk.is-room .mayo-chat-form>.mayo-btn{width:auto;flex-shrink:0;
+min-width:84px;padding:9px 18px}
+}
+@media(max-height:560px){
+.mayo-panel-talk.is-room .mayo-icon-note,
+.mayo-panel-talk.is-room .mayo-note{display:none}
+.mayo-panel-talk.is-room .mayo-chat-form textarea{height:48px}
+}
 
 /* 一覧に並ぶ登録票の四角（カード）自体の大きさ（小／中／大）。
    大が今までの大きさ。小・中は画像欄だけでなく、カードの幅・高さ・
@@ -8849,6 +8902,7 @@ return '<div class="mayo-page"><div class="mayo-wrap">'
         room.creator? room.creator+"が作ったルーム": "",
         "発言 "+room.count+"件"].filter(Boolean).join("　"))+'</p></div>'
     + '<span class="spacer">'
+    + '<a class="mayo-btn soft small mayo-room-portal" href="#/staff-portal">職員ポータルへ戻る</a>'
     + '<button type="button" class="mayo-btn soft small" data-chat-copy="'+esc(room.id)+'">ログをコピー</button>'
     + (mayoCanDeleteRoom(room) && mayoRoomDeleting!==room.id
       ? '<button type="button" class="mayo-del-room" data-mayo-room-delete>このルームを消す</button>': '')
