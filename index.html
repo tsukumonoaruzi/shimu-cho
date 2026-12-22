@@ -7804,15 +7804,17 @@ const MAYO_PRESET_ROOMS = [
    中心は特祀官と協力憑物（まよいを含む）で、一般職員は各季節に
    2件だけ、たまに顔を出す程度にする。
    台本の o1〜o5 は登録済みの特祀官、t1〜t4 は登録済みの協力憑物、
-   g1 は登録済みの一般職員、mayoi はまよい。部屋と季節で顔ぶれが
-   少しずつ替わるよう、登録票の並びからずらして選ぶ。選ばれた子の
+   g1 は登録済みの一般職員、mayoi はまよい。選ばれた子の
    名前・アイコン・基本情報は登録票からそのまま引かれる。
    話題は作中の季節（実時間＋200年）で切り替わる。季節の境目は
    3〜5月=春、6〜8月=夏、9〜11月=秋、12〜2月=冬。
    まよいのおねだりは遠回しにせず素直に頼み、季節ごとに談話室で
    一度だけ。鎮守は特祀官各自の拠点、売店は祀務庁舎内。
-   口調は台本の枠ごとに分ける（季節・部屋が替わっても同じ枠は
-   同じ話し方）。o1=元気で率直なタメ口、o2=丁寧で世話焼き、
+   口調はキャラごとに固定する。一人ひとりに口調の枠を一つだけ
+   割り当て、季節・部屋で顔ぶれを替えるときも同じ口調の子同士で
+   だけ入れ替えるので、同じ子が季節や部屋で別の口調になることは
+   ない（割り当ては mayoSeedTalk 側）。o1=元気で率直なタメ口、
+   o2=丁寧で世話焼き、
    o3=寡黙でぶっきらぼうな短文、o4=軽口でお調子者（〜っす）、
    o5=のんびりマイペースで語尾を伸ばす、t1=静かで詩的、
    t2=上品でしっかりした敬語、t3=ぼんやり天然（〜かなあ）、
@@ -7967,7 +7969,7 @@ summer: {
     ["t3","15:13","塩飴、汗をかいたあとにちょうどいいねえ。"],
     ["o3","15:16","アイスも入ってた。争奪戦になる前に、どうぞ。"],
     ["t4","15:19","アイスの冷たさ、頭に響くよね！　……でも、やめられないんだよ。"],
-    ["o4","15:22","自分の分は、冷凍庫の奥に隠しときました。内緒ですよお。"],
+    ["o4","15:22","自分の分は、冷凍庫の奥に隠しときました。内緒っすよ。"],
     ["t1","15:25","隠し場所、覚えちゃった。……内緒にしておくね。"],
     ["o5","15:28","ところてんも入ってましたねえ。黒蜜と酢醤油、どちらも捨てがたいですよお。"],
     ["t2","15:31","冷たいものは、見ているだけでも涼しくなりますね。"],
@@ -8025,7 +8027,7 @@ autumn: {
     ["t3","15:13","柿、甘いのが当たるとうれしいねえ。"],
     ["o3","15:16","梨も入ってた。冷やして食べるのが一番だ。"],
     ["t4","15:19","梨の瑞々しさ、喉が潤うよね！　しゃりしゃり感がたまらないよ。"],
-    ["o4","15:22","自分の分は冷蔵庫に隠しときました。内緒ですよお。"],
+    ["o4","15:22","自分の分は冷蔵庫に隠しときました。内緒っすよ。"],
     ["t1","15:25","隠し場所、また覚えちゃった。……内緒にしておくね。"],
     ["o5","15:28","焼き芋も入ってましたねえ。蜜が滲んで、美味しそうでしたよお。"],
     ["t2","15:31","秋の売店は、誘惑が多いですね。つい目移りしてしまいます。"],
@@ -8056,20 +8058,27 @@ const m = inUniverseNow().getMonth() + 1;
 return m>=3 && m<=5? "spring" : m>=6 && m<=8? "summer"
   : m>=9 && m<=11? "autumn" : "winter";
 }
-/* 登録済みの子たちから、発言する顔ぶれを選ぶ。
-   公開されている登録票だけを使い、休暇中・休眠中の子は除く
-   （除くと誰もいなくなる場合は、そのまま使う）。 */
-function mayoSeedPool(list, keep){
-const published = list.filter(c=>isPublished(c) && c.name);
-const active = published.filter(keep);
-return (active.length? active: published)
+/* 口調はキャラごとに固定する。
+   公開されている登録票の並び（職員番号・登録番号順）で、一人ずつ
+   口調の枠を割り当てる（特祀官は o1〜o5、協力憑物は t1〜t4、
+   一般職員は全員 g1）。季節・部屋で顔ぶれを替えるときは、同じ
+   口調を割り当てられた子同士でだけ入れ替えるので、同じ子が
+   季節や部屋によって別の口調で話すことはない。
+   休暇中・休眠中かどうかは割り当てに影響させない（状態が
+   変わっても口調がずれないように）。配役では活動中の子を優先し、
+   その口調の子が全員休んでいるときだけ、休んでいる子に出て
+   もらう。その口調の子が一人もいなければ、その発言は出さない
+   （別の口調の子に言わせて口調を崩さない）。 */
+function mayoSeedPool(list){
+return list.filter(c=>isPublished(c) && c.name)
   .slice().sort((a,b)=> String(a.id||a.name) < String(b.id||b.name)? -1: 1);
 }
-function mayoSeedCast(pool, offset, size){
-if(!pool.length) return [];
-const n = Math.min(size, pool.length), cast = [];
-for(let i=0;i<n;i++) cast.push(pool[(offset+i) % pool.length]);
-return cast;
+function mayoSeedSpeaker(pool, toneIdx, toneCount, keep, turn){
+const group = pool.filter((c,i)=> i % toneCount === toneIdx);
+if(!group.length) return null;
+const active = group.filter(keep);
+const list = active.length? active: group;
+return list[turn % list.length];
 }
 function mayoSeedTalk(roomId){
 const season = mayoSeason();
@@ -8078,19 +8087,27 @@ if(!script.length) return [];
 const seasonIdx = ["winter","spring","summer","autumn"].indexOf(season);
 const roomIdx = Math.max(0,
   ["mayochan","mayo-preset-oyatsu","mayo-preset-yakin"].indexOf(roomId));
+/* 同じ口調の子同士で、季節と部屋ごとに顔ぶれを替える順番 */
+const turn = seasonIdx*3 + roomIdx;
 const isOfficer = c => /対策官|特祀官|（一級）|（二級）/.test(c.role || "");
-const officers = mayoSeedCast(
-  mayoSeedPool(STAFF_MEMBERS.filter(isOfficer), c=>c.status!=="休暇中"),
-  seasonIdx*3 + roomIdx*5, 5);
-const general = mayoSeedCast(
-  mayoSeedPool(STAFF_MEMBERS.filter(c=>!isOfficer(c)), c=>c.status!=="休暇中"),
-  seasonIdx + roomIdx, 1);
-const tsukimono = mayoSeedCast(
-  mayoSeedPool(TSUKIMONO_RECORDS.filter(c=>sheetNameKey(c.name)!=="まよい"),
-    c=>c.status!=="休眠中" && c.status!=="連絡待ち"),
-  seasonIdx*4 + roomIdx*4, 4);
-const casts = { o:[officers,"staff"], t:[tsukimono,"tsukimono"],
-  g:[general,"staff"] };
+const speakers = {};
+const officerPool = mayoSeedPool(STAFF_MEMBERS.filter(isOfficer));
+for(let i=0;i<5;i++){
+  const c = mayoSeedSpeaker(officerPool, i, 5,
+    x=>x.status!=="休暇中", turn);
+  if(c) speakers["o"+(i+1)] = { c:c, kind:"staff" };
+}
+const general = mayoSeedSpeaker(
+  mayoSeedPool(STAFF_MEMBERS.filter(c=>!isOfficer(c))), 0, 1,
+  x=>x.status!=="休暇中", turn);
+if(general) speakers.g1 = { c:general, kind:"staff" };
+const tsukimonoPool = mayoSeedPool(
+  TSUKIMONO_RECORDS.filter(c=>sheetNameKey(c.name)!=="まよい"));
+for(let i=0;i<4;i++){
+  const c = mayoSeedSpeaker(tsukimonoPool, i, 4,
+    x=>x.status!=="休眠中" && x.status!=="連絡待ち", turn);
+  if(c) speakers["t"+(i+1)] = { c:c, kind:"tsukimono" };
+}
 const msgs = [];
 script.forEach(([slot,time,text])=>{
   if(slot === "mayoi"){
@@ -8098,11 +8115,10 @@ script.forEach(([slot,time,text])=>{
       time:time, text:text });
     return;
   }
-  const entry = casts[slot.charAt(0)];
-  if(!entry || !entry[0].length) return; /* 登録がなければ、その発言は出さない */
-  const c = entry[0][(parseInt(slot.slice(1),10) - 1) % entry[0].length];
-  msgs.push({ from:c.name, speakerKind:entry[1], speakerNo:c.id || "",
-    time:time, text:text });
+  const sp = speakers[slot];
+  if(!sp) return; /* その口調の子がいなければ、その発言は出さない */
+  msgs.push({ from:sp.c.name, speakerKind:sp.kind,
+    speakerNo:sp.c.id || "", time:time, text:text });
 });
 return msgs;
 }
