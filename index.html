@@ -3100,6 +3100,84 @@ font:inherit;min-width:40px;min-height:36px;padding:5px 11px;line-height:1.2}
 color:#fff;font-weight:700}
 .reg-card-size button:focus-visible{outline:2px solid var(--pp-accent2,#0077a8);outline-offset:2px}
 .reg-card-size-row{display:flex;justify-content:flex-end;margin:0 0 12px}
+
+/* ============================================================
+   職員ページ：パソコンで画面を半分にしたときの中間幅
+   （721〜1180px。スマホ幅と全画面のあいだ）
+   全画面用の配置のままだと、上部バーが2段に折れて固定位置が
+   ずれたり、左メニューの分だけ本文が細くなって2列の部品が
+   押し潰されたりするので、この幅だけ組み替える。
+   ============================================================ */
+@media(min-width:721px) and (max-width:1180px){
+/* 上部バーは1行に収める（2段になると固定したサブバーと重なる） */
+.participant-portal .intra-top-inner{flex-wrap:nowrap;gap:10px;
+padding-left:16px;padding-right:16px}
+.participant-portal .intra-brand{flex-shrink:0}
+.participant-portal .intra-brand .b-name,
+.participant-portal .intra-brand .b-en{white-space:nowrap}
+.participant-portal .intra-brand .b-en{letter-spacing:.14em}
+.intra-sys{display:none}
+.participant-portal .intra-top-right{flex-wrap:nowrap;gap:8px;min-width:0}
+.participant-portal .intra-userchip{min-width:0;padding-right:10px}
+.participant-portal .intra-userchip>span:last-child{
+white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.participant-portal .btn-logout,.participant-portal .intra-public-link,
+.pp-theme-btn{flex-shrink:0;white-space:nowrap;padding:7px 11px}
+.participant-portal .intra-subbar-inner{padding-left:16px;padding-right:16px}
+/* 左メニューを細くして本文を広く取り、固定位置もサブバーに合わせる */
+.participant-portal .intra-shell{grid-template-columns:208px minmax(0,1fr);
+gap:18px;padding:22px 16px 44px}
+.participant-portal .intra-side{top:134px;
+max-height:calc(100vh - 150px);max-height:calc(100dvh - 150px)}
+.participant-portal .side-nav button,.participant-portal .side-nav a{
+padding:11px 12px;font-size:.85rem}
+.participant-portal .side-nav .cnt{padding:1px 6px}
+/* 本文の中で横に並ぶ部品は、細い本文に合わせて落とす */
+.target-detail-grid{grid-template-columns:minmax(0,1fr)}
+.case-map-body{grid-template-columns:minmax(0,1fr)}
+.case-region-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.sheet-detail-head{grid-template-columns:208px minmax(0,1fr);gap:20px}
+.sheet-detail-image{height:280px}
+.sheet-detail-title h1{font-size:1.8rem}
+.pp-chat{grid-template-columns:196px minmax(0,1fr)}
+.grade-rule-row{grid-template-columns:10em 12.5em minmax(0,1fr)}
+.widget th{width:7em}
+.staff-search-bar{gap:10px}
+.staff-search-bar>div{min-width:0}
+.staff-search-bar .grow{min-width:160px}
+.staff-search-bar select,.staff-search-bar input{max-width:100%}
+.participant-portal .hyakki-doc{padding:8px 18px 18px}
+.participant-portal .hyakki-doc table{font-size:.82rem}
+.participant-portal .hyakki-doc th,.participant-portal .hyakki-doc td{
+padding:8px 9px;overflow-wrap:anywhere}
+/* ログイン画面も半分の幅に収める */
+.login-card{grid-template-columns:260px minmax(0,1fr)}
+.login-side{padding:28px 24px}
+.login-main{padding:28px 26px}
+}
+@media(min-width:721px) and (max-width:1024px){
+/* ホームの2列ウィジェットと統計4列は、本文の細さに合わせて落とす */
+.intra-grid{grid-template-columns:minmax(0,1fr)}
+.portal-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sheet-rating-grid,.sheet-detail-rating-grid{
+grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:721px) and (max-width:900px){
+.participant-portal .intra-brand .b-en{display:none}
+.participant-portal .intra-userchip>span:last-child>span{display:none}
+.pp-chat{grid-template-columns:minmax(0,1fr)}
+.pp-chat-main{min-height:0}
+.sheet-detail-head{grid-template-columns:180px minmax(0,1fr)}
+.sheet-detail-image{height:240px}
+.sheet-detail-title h1{font-size:1.55rem}
+.sheet-table th{width:128px}
+.pp-subtabs button{padding:11px 14px}
+.staff-grid{grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr))}
+.intra-greet,.intra-page-head{padding:18px 20px}
+.pp-panel{padding:18px 20px}
+.login-card{grid-template-columns:230px minmax(0,1fr)}
+.login-main{padding:24px 22px}
+}
 </style>
 </head>
 <body>
