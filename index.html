@@ -5405,6 +5405,16 @@ STAFF_NOTICES.forEach(n => {
   n.body = shiftHyakkiText(n.body);
 });
 STAFF_MEMBERS.forEach(m => { delete m.clearance; });
+/* 事案サイト・書庫記録の「関係憑物」欄は廃止した。登録していない憑物の
+   情報が残らないよう、共有データに残る旧値も読み込み時に取り除く。
+   運営者がログインしているときは、取り除いた内容を共有データへ
+   保存し直して旧値自体を消す。 */
+let removedRelatedField = false;
+CASE_SITES.forEach(s => { if("related" in s){ delete s.related; removedRelatedField = true; } });
+ARCHIVE_RECORDS.forEach(r => { if("related" in r){ delete r.related; removedRelatedField = true; } });
+if(removedRelatedField && participantUser && isOperator()
+  && typeof scheduleSync === "function")
+  scheduleSync(0);
 PARTICIPANTS.forEach(p => { delete p.dept; delete p.division; delete p.role;
   delete p.password; });
 /* 運営登録の入れ替え（2226-12-23、一度だけ）。
@@ -5668,7 +5678,7 @@ if(participantUser && isOperator() && !SITE_REGISTRY.operatorRegistry2226){
       region:"関東", area:"深来県八木台市蛇落町（旧・八岐蛇落地惡谷）",
       danger:"高", status:"見守り中", trend:"横ばい",
       access:"立入禁止", scale:"谷一帯（約40ha）",
-      dept:"憑物管理部 調査課", related:"", updated:"2226-12-23",
+      dept:"憑物管理部 調査課", updated:"2226-12-23",
       summary:"八岐蛇落地惡谷（やちじゃらくちあくこく）は、宅地開発に伴って周辺が八木台と改称された後も、谷底一帯だけが旧地名のまま残る指定区域である。開発区域から外れた谷は人の出入りが途絶え、夜間を中心に方向感覚の喪失や、存在しない標識の目撃が続いている。",
       phenomena:"谷底で蛇の這うような音が響く。落石のないはずの斜面から小石が落ち続ける。旧地名の書かれた標識や境界杭が、設置記録のない場所に現れる。谷へ下りた者が、登り返すはずの斜面で何度も同じ地点へ戻る。",
       history:"旧地名は八岐蛇落地惡谷。蛇の落ちる谷として近隣集落では近づくことを避けられてきた。宅地開発の際に周辺は八木台と改称され、谷底一帯は調整池と緑地として開発区域から外された。改称後も谷内での行方不明と転落が続き、祀事特殊処置サイトに指定された。",
@@ -8198,8 +8208,7 @@ dangerRank(a.danger)-dangerRank(b.danger) || b.lastSeen.localeCompare(a.lastSeen
 const idx = sorted.findIndex(x=>x.id===r.id);
 const prev = idx > 0? sorted[idx-1]: null;
 const next = idx >= 0 && idx < sorted.length-1? sorted[idx+1]: null;
-const relatedSite = CASE_SITES.find(s=>s.id===r.caseSite)
-|| CASE_SITES.find(s=>s.related && s.related===r.name);
+const relatedSite = CASE_SITES.find(s=>s.id===r.caseSite);
 const pins = TARGET_TSUKIMONO.map(t=>({
 region:t.region || "全国・電脳", danger:t.danger, ...targetPinPos(t),
 label:t.name + "（危険度" + t.danger + "）",
@@ -8647,7 +8656,6 @@ return '<article class="tsukimono-card danger-'+esc(s.danger)+'">'
 + (s.scale? '<dt>影響範囲</dt><dd>'+esc(s.scale)+'</dd>': "")
 + '<dt>担当</dt><dd>'+esc(s.dept||"―")+'</dd>'
 + '<dt>参加制限</dt><dd>'+esc(participationShort(s.grade, s.danger) || "―")+'</dd>'
-+ (s.related? '<dt>関係憑物</dt><dd>'+esc(s.related)+'</dd>': "")
 + (s.updated? '<dt>最終確認</dt><dd>'+esc(s.updated)+'</dd>': "")
 + (s.nextAction? '<dt>次回対応</dt><dd>'+esc(s.nextAction)+'</dd>': "")
 + '</dl>'
@@ -8665,7 +8673,7 @@ dangerRank(a.danger)-dangerRank(b.danger) || (b.updated||"").localeCompare(a.upd
 const idx = sorted.findIndex(x=>x.id===s.id);
 const prev = idx > 0? sorted[idx-1]: null;
 const next = idx >= 0 && idx < sorted.length-1? sorted[idx+1]: null;
-const relatedTarget = TARGET_TSUKIMONO.find(t=>t.caseSite===s.id || t.name===s.related);
+const relatedTarget = TARGET_TSUKIMONO.find(t=>t.caseSite===s.id);
 const pins = CASE_SITES.map(x=>({
 region:x.region, danger:x.danger, ...sitePinPos(x),
 label:x.name + "（危険度" + x.danger + "）",
@@ -8677,7 +8685,6 @@ const para = v=> v? '<p>' + esc(v) + '</p>': "";
 const containment = [
 "立入区分は「" + (s.access||"―") + "」。影響範囲（" + (s.scale||"―") + "）への立入は、" + (s.dept||"担当部署") + "の指示に従うこと。",
 s.entry,
-s.related? "関係憑物である" + s.related + "の活動に変化があれば、" + (s.dept||"担当部署") + "へ即時報告すること。": "",
 "百鬼夜行特別警戒日の夜はサイトが活性化し、空間構造や出入口が変化する場合がある。警戒時間中は入域せず、外周からの観測に留めること。",
 "現象を確認した場合は、撮影・投稿・拡散を行わず、時刻・場所・状況を記録して" + (s.dept||"担当部署") + "へ報告すること。"
 ].filter(Boolean);
@@ -8692,7 +8699,7 @@ const rows = [
 ["動向", s.trend], ["種別", s.kind], ["状態", s.status],
 ["所在地", s.area], ["管轄区域", s.region],
 ["立入区分", s.access], ["影響範囲", s.scale],
-["担当部署", s.dept], ["関係憑物", s.related],
+["担当部署", s.dept],
 ["参加制限", participationShort(s.grade, s.danger)],
 ["最終確認", s.updated], ["次回対応", s.nextAction]
 ].filter(([,v])=>v).map(([k,v])=>'<dt>' + k + '</dt><dd>' + esc(v) + '</dd>').join("");
@@ -8794,7 +8801,7 @@ return '<div class="intra-page-head"><h1>事案サイト一覧（活動中）</h
 + siteOverviewHtml()
 + '<div id="caseMap">' + caseMapHtml() + '</div>'
 + '<form class="staff-search-bar" id="caseSearchForm">'
-+ '<div class="grow"><label for="cKw">キーワード（名称・所在地・関係憑物・現象など）</label>'
++ '<div class="grow"><label for="cKw">キーワード（名称・所在地・現象など）</label>'
 + '<input id="cKw" type="search" placeholder="例：鬼手山、夜間、山彦" value="'+esc(caseSearch.keyword)+'"></div>'
 + '<div><label for="cRegion">区域</label><select id="cRegion"><option>すべて</option>'
 + MAP_REGIONS.map(r=>'<option'+(caseSearch.region===r.name?' selected':'')+'>'+esc(r.name)+'</option>').join("")+'</select></div>'
@@ -8880,7 +8887,7 @@ return ARCHIVE_RECORDS.filter(r =>
 (archiveSearch.region==="すべて" || r.region===archiveSearch.region) &&
 (archiveSearch.status==="すべて" || r.status===archiveSearch.status) &&
 (archiveSearch.access==="すべて" || r.access===archiveSearch.access) &&
-(!kw || (r.id+r.callNo+r.name+r.kind+r.region+r.area+r.status+r.related+(archiveLocked(r)? "": r.summary+r.history)).includes(kw)));
+(!kw || (r.id+r.callNo+r.name+r.kind+r.region+r.area+r.status+(archiveLocked(r)? "": r.summary+r.history)).includes(kw)));
 }
 function archiveCardHtml(r){
 const locked = archiveLocked(r);
@@ -8898,7 +8905,6 @@ return '<article class="archive-card'+(restricted?" restricted":"")+'">'
 + '<dt>指定</dt><dd>'+esc(r.designated||"―")+'</dd>'
 + '<dt>最終の動き</dt><dd>'+esc(r.lastActivity||"―")+'</dd>'
 + '<dt>書架</dt><dd>'+esc(r.shelf||"―")+'</dd>'
-+ (r.related? '<dt>関係憑物</dt><dd>'+esc(r.related)+'</dd>': "")
 + '</dl>'
 + (locked
 ? '<p class="ar-redacted">閲覧制限記録です。内容は閲覧権限のある職員にのみ表示可能です。閲覧は職員名と登録番号で記録されます。</p>'
@@ -8930,7 +8936,7 @@ const rows = [
 ["閲覧区分", r.access], ["種別", r.kind], ["所在地", r.area],
 ["管轄区域", r.region], ["指定", r.designated],
 ["最後に動きが確認された時期", r.lastActivity],
-["書架位置", r.shelf], ["関係憑物", r.related],
+["書架位置", r.shelf],
 ["管轄", "憑物管理部 記録管理課"]
 ].filter(([,v])=>v).map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v)+'</dd>').join("");
 return '<div class="archive archive-detail">'
@@ -9000,7 +9006,7 @@ return '<div class="archive">'
 + ["すべて",...ARCHIVE_STATUSES].map(st=>'<button type="button" class="chip" data-archive-status="'+esc(st)+'" aria-pressed="'+String(archiveSearch.status===st)+'">'+esc(st)+'</button>').join("")
 + '</div></section>'
 + '<form class="staff-search-bar archive-search" id="archiveSearchForm">'
-+ '<div class="grow"><label for="aKw">キーワード（名称・所在地・請求記号・関係憑物など）</label>'
++ '<div class="grow"><label for="aKw">キーワード（名称・所在地・請求記号など）</label>'
 + '<input id="aKw" type="search" placeholder="例：井戸、封印、管-建" value="'+esc(archiveSearch.keyword)+'"></div>'
 + '<div><label for="aAccess">閲覧区分</label><select id="aAccess">'
 + ["すべて","通常","閲覧制限"].map(a=>'<option'+(archiveSearch.access===a?' selected':'')+'>'+a+'</option>').join("")
@@ -10659,7 +10665,7 @@ const EDITOR_SETS = [
     title:s => (s.id || "") + "　" + (s.name || "（無名）"),
     newItem:() => ({ id:"SITE-000", name:"新しい事案サイト", kind:"建築サイト", region:"関東", area:"",
       danger:"中", status:"見守り中", trend:"横ばい", access:"許可制", scale:"",
-      dept:"憑物管理部 管理課", related:"", updated:"2226-12-22",
+      dept:"憑物管理部 管理課", updated:"2226-12-22",
       summary:"", phenomena:"", history:"", response:"", entry:"", caution:"",
       grade:"丙（管理可能）", nextAction:"", addenda:[] }),
     fields:[
@@ -10674,7 +10680,6 @@ const EDITOR_SETS = [
       {key:"trend", label:"動向", type:"select", options:["拡大","横ばい","縮小","不明"]},
       {key:"access", label:"立入区分"}, {key:"scale", label:"影響範囲"},
       {key:"dept", label:"担当部署", wide:true},
-      {key:"related", label:"関係憑物", wide:true, hint:"憑物の名前を「」なしで書きます。"},
       {key:"updated", label:"最終確認日", hint:"2226-12-22 の形式。"},
       {key:"summary", label:"概要", type:"textarea", rows:4, wide:true},
       {key:"phenomena", label:"主な現象", type:"textarea", rows:3, wide:true},
@@ -10694,7 +10699,7 @@ const EDITOR_SETS = [
     title:r => (r.id || "") + "　" + (r.name || "（無名）"),
     newItem:() => ({ id:"ARC-0000", callNo:"管-建-0000", name:"新しい書庫記録", kind:"建築サイト",
       region:"関東", area:"", status:"静穏", access:"通常", designated:"2226年",
-      lastActivity:"2226年", shelf:"第3書庫 A列-01", related:"",
+      lastActivity:"2226年", shelf:"第3書庫 A列-01",
       summary:"", history:"", phenomena:"", handling:"", caution:"", addenda:[] }),
     fields:[
       {key:"id", label:"記録番号", hint:"重複できません。例：ARC-0025"},
@@ -10711,7 +10716,6 @@ const EDITOR_SETS = [
       {key:"designated", label:"指定年", hint:"例：2149年"},
       {key:"lastActivity", label:"最後に動きが確認された時期", hint:"例：2198年"},
       {key:"shelf", label:"書架位置", hint:"例：第3書庫 B列-14"},
-      {key:"related", label:"関係憑物", wide:true, hint:"憑物の名前を「」なしで書きます。"},
       {key:"summary", label:"記録概要", type:"textarea", rows:4, wide:true},
       {key:"history", label:"経緯", type:"textarea", rows:4, wide:true},
       {key:"phenomena", label:"確認された現象", type:"textarea", rows:3, wide:true},
