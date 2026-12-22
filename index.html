@@ -7877,7 +7877,12 @@ return rooms.find(r=>r.id===mayoRoomId) || rooms[0];
 const mayoCanDeleteRoom = room => !!room && !room.legacy && !!participantUser
   && (isOperator() || normalizeId(room.creatorNo || "") === normalizeId(participantUser.id));
 /* 発言者のアイコン。基本は登録票の画像で、談話室用に変えた場合は
-   登録票の mayoIcon が優先される（登録票の画像自体は変わらない） */
+   登録票の mayoIcon が優先される（登録票の画像自体は変わらない）。
+   アイコンは発言ごとには保存せず、表示のたびに発信した子の現在の
+   登録票から引く。そのためアイコンを変えると、過去の発言（ほかの
+   ルームや定番ルームの既存の会話も含む）のアイコンも全部変わる。
+   mayoIcon は登録票の一部として共有データに保存されるので、
+   再読み込みしても、ほかの端末でも同じアイコンになる */
 function mayoIconOf(c){
 const v = String((c && c.mayoIcon) || "").trim();
 return (/^data:image\//.test(v) || /^https?:\/\//.test(v))? v: charImage(c);
@@ -7886,15 +7891,23 @@ return (/^data:image\//.test(v) || /^https?:\/\//.test(v))? v: charImage(c);
    ない古い発言は名前で照合する（空白の有無などの表記ゆれは吸収する）。
    非公開の子もここでは引き、基本情報側で表示を絞る */
 const mayoNameKey = s => String(s || "").replace(/[\s　「」]/g, "");
-function mayoFindCharByName(name){
+/* 同じ名前の子が複数いる場合は、発言した登録者の担当登録を優先する
+   （見る人によって過去の発言のアイコンが変わらないように）。
+   区分が分かっている発言は、その区分を先に探す */
+function mayoFindCharByName(name, ownerNo, preferKind){
 const key = mayoNameKey(name);
 if(!key) return null;
-const staff = STAFF_MEMBERS.filter(c=>mayoNameKey(c.name)===key);
-const s = staff.find(isMine) || staff.find(isPublished) || staff[0];
-if(s) return { kind:"staff", char:s, name:s.name };
-const tsuki = TSUKIMONO_RECORDS.filter(c=>mayoNameKey(c.name)===key);
-const t = tsuki.find(isMine) || tsuki.find(isPublished) || tsuki[0];
-if(t) return { kind:"tsukimono", char:t, name:t.name };
+const owner = ownerNo? normalizeId(ownerNo): "";
+const pick = list => (owner
+    ? list.find(c=>normalizeId(c.ownerId || "") === owner): null)
+  || list.find(isMine) || list.find(isPublished) || list[0] || null;
+const lists = preferKind === "tsukimono"
+  ? [["tsukimono", TSUKIMONO_RECORDS], ["staff", STAFF_MEMBERS]]
+  : [["staff", STAFF_MEMBERS], ["tsukimono", TSUKIMONO_RECORDS]];
+for(const [kind, list] of lists){
+  const c = pick(list.filter(x=>mayoNameKey(x.name)===key));
+  if(c) return { kind:kind, char:c, name:c.name };
+}
 return null;
 }
 function mayoMessageSpeaker(m){
@@ -7912,7 +7925,7 @@ if(m.speakerNo){
     if(c) return { kind:kind, char:c, name:c.name };
   }
 }
-return mayoFindCharByName(m.from);
+return mayoFindCharByName(m.from, m.no, m.speakerKind);
 }
 /* 談話室の発言アイコン。登録票が引けない発言でも、押せば名前と
    その旨が見られるよう、必ずボタンにする */
@@ -8207,7 +8220,9 @@ return '<div class="mayo-page"><div class="mayo-wrap">'
       : '')
     + '</div>'
     + '<p class="mayo-sender-note mayo-icon-note">アイコンは登録票の画像が基本だよ。'
-    + (speaker.char? '「アイコンを変える」で、まよちゃんねるだけのアイコンにもできるよ。': '')
+    + (speaker.char? '「アイコンを変える」で、まよちゃんねるだけのアイコンにもできるよ。'
+      + '変えると過去の発言のアイコンも全部新しいものに変わるし、'
+      + '変更は保存されて、ほかの端末でも同じアイコンになるよ。': '')
     + '</p>'
     + '<textarea id="mayoChatInput" rows="2" placeholder="メッセージを入力" aria-label="メッセージ">'
     + esc(mayoDrafts[room.id] || "")+'</textarea>'
@@ -10470,7 +10485,33 @@ const sel = document.getElementById("chatSpeaker");
 if(sel) sel.focus();
 });
 /* アイコンの変更：登録票の画像はそのままに、まよちゃんねる用の
-   アイコン（mayoIcon）を正方形に切り取って登録票へ保存する */
+   アイコン（mayoIcon）を正方形に切り取って登録票へ保存する。
+   過去の発言のアイコンは表示のたびに現在の登録票から引くので、
+   変えた時点で全部新しいアイコンになる。保存は共有データへの
+   送信が終わるまで待ってから知らせる */
+const saveMayoIcon = async (sp, expected, doneMsg)=>{
+rerenderPortal(true); /* 過去の発言も含め、すぐ新しいアイコンで描き直す */
+syncDirty = true;
+await pushSync();
+for(let i = 0; i < 100 && (syncPushInFlight || syncTimer); i++)
+  await new Promise(r=>setTimeout(r, 100));
+const list = sp.kind === "tsukimono"? TSUKIMONO_RECORDS: STAFF_MEMBERS;
+const kept = list.includes(sp.char)
+  && (sp.char.mayoIcon || undefined) === expected;
+if(kept && !syncDirty){
+  portalMsg = doneMsg;
+  portalMsgErr = false;
+}else if(kept){
+  portalMsg = "「"+sp.char.name+"」のアイコンを変えたよ。"
+    + "過去の発言も全部新しいアイコンになっているよ。"
+    + "保存はまだ終わっていないから、少し待ってね（自動で再送するよ）。";
+  portalMsgErr = true;
+}else{
+  portalMsg = "アイコンを保存できなかったよ。もう一度試してね。";
+  portalMsgErr = true;
+}
+rerenderPortal(true);
+};
 const mayoIconInput = document.getElementById("mayoIconInput");
 if(mayoIconInput) mayoIconInput.addEventListener("change",()=>{
 const file = mayoIconInput.files && mayoIconInput.files[0];
@@ -10488,10 +10529,9 @@ ctx.fillStyle = "#fff"; ctx.fillRect(0,0,size,size);
 const side = Math.min(img.width,img.height);
 ctx.drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,size,size);
 sp.char.mayoIcon = canvas.toDataURL("image/jpeg",.85);
-scheduleSync(0);
-portalMsg = "「"+sp.char.name+"」のアイコンを変えたよ。";
-portalMsgErr = false;
-rerenderPortal(true);
+saveMayoIcon(sp, sp.char.mayoIcon,
+  "「"+sp.char.name+"」のアイコンを変えたよ。"
+  + "過去の発言のアイコンも全部新しいものになったよ。保存も済んだよ。");
 };
 img.onerror = ()=>{
 portalMsg = "画像を読み込めなかったよ。別の画像で試してね。";
@@ -10507,10 +10547,9 @@ btn.addEventListener("click",()=>{
 const sp = mayoSpeaker();
 if(!sp || !sp.char) return;
 delete sp.char.mayoIcon;
-scheduleSync(0);
-portalMsg = "「"+sp.char.name+"」のアイコンを登録票の画像に戻したよ。";
-portalMsgErr = false;
-rerenderPortal(true);
+saveMayoIcon(sp, undefined,
+  "「"+sp.char.name+"」のアイコンを登録票の画像に戻したよ。"
+  + "過去の発言のアイコンも全部戻ったよ。保存も済んだよ。");
 });
 });
 mayoChatForm.addEventListener("submit", e=>{
