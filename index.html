@@ -5979,6 +5979,23 @@ function syncUniquifyId(list, item){
   }
   item.id = candidate;
 }
+/* 発言レコードの形。編集済み・既存会話の上書きの印は、あるときだけ
+   入れる（空の印を全発言に入れると、保存済みの全発言が差分になって
+   送信待ちの列が長くなり、編集した発言の保存が後回しになるため） */
+function chatMessageData(roomId, m){
+  const data = { roomId:roomId, from:m.from, no:m.no, text:m.text,
+    time:m.time, ts:m.ts || 0,
+    speakerKind:m.speakerKind || "", speakerNo:m.speakerNo || "" };
+  if(m.editedAt) data.editedAt = m.editedAt;
+  if(m.seedKey) data.seedKey = m.seedKey;
+  if(m.seedOriginal) data.seedOriginal = m.seedOriginal;
+  return data;
+}
+function chatMessageRecord(roomId, m){
+  return { kind:"chat_message", id:m.rid,
+    owner_registration:m.no ? normalizeId(m.no) : null,
+    data:chatMessageData(roomId, m) };
+}
 function buildLocalRecords(){
   const records = [];
   SYNC_COLLECTIONS.forEach(col => {
@@ -6008,16 +6025,38 @@ function buildLocalRecords(){
   Object.keys(chatMessages).forEach(roomId => {
     (chatMessages[roomId] || []).forEach(m => {
       if(m.system || !m.rid) return;
-      records.push({ kind:"chat_message", id:m.rid,
-        owner_registration:m.no ? normalizeId(m.no) : null,
-        data:{ roomId:roomId, from:m.from, no:m.no, text:m.text,
-          time:m.time, ts:m.ts || 0,
-          speakerKind:m.speakerKind || "", speakerNo:m.speakerNo || "",
-          editedAt:m.editedAt || 0,
-          seedKey:m.seedKey || "", seedOriginal:m.seedOriginal || "" } });
+      records.push(chatMessageRecord(roomId, m));
     });
   });
   return records;
+}
+const syncRecordValue = r => canonicalJson({
+  owner:r.owner_registration || null, data:r.data });
+/* 画面の内容と、最後に共有と一致した内容の差分が残っているか */
+function recomputeSyncDirty(){
+  const local = buildLocalRecords();
+  const keys = new Set(local.map(r => r.kind + "\n" + r.id));
+  syncDirty = local.some(r =>
+    syncSnapshot.get(r.kind + "\n" + r.id) !== syncRecordValue(r))
+    || [...syncSnapshot.keys()].some(k => !keys.has(k));
+  return syncDirty;
+}
+/* 自分の送信が次の取得で再描画にならないよう、送信内容を基準にする */
+function markLocalAsSharedSignature(){
+  const recs = buildLocalRecords()
+    .map(r => [r.kind, r.id, r.owner_registration || null, r.data])
+    .sort((a, b) => (a[0] + "\n" + a[1]).localeCompare(b[0] + "\n" + b[1]));
+  lastSharedSignature = canonicalJson({ scope:"full", records:recs,
+    participants:lastKnownParticipants, participant:lastKnownParticipant });
+}
+/* 発言の編集・削除を直接保存したあとの後始末。ほかの差分が残って
+   いれば通常の同期に回し、なければ保存済みとして基準を合わせる */
+function afterDirectChatSave(){
+  if(recomputeSyncDirty()) scheduleSync(0);
+  else{
+    syncDirty = false;
+    markLocalAsSharedSignature();
+  }
 }
 function snapshotFromRecords(records){
   const map = new Map();
@@ -6154,6 +6193,7 @@ function currentPageKey(){
   return (location.hash.replace(/^#\/?/, "") || "home").split("/")[0];
 }
 function isEditingSharedForm(){
+  if(chatEditing) return true; /* 発言の編集中は共有内容で上書きしない */
   const el = document.activeElement;
   if(el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA"
     || el.tagName === "SELECT" || el.isContentEditable)) return true;
@@ -6248,6 +6288,10 @@ async function refreshSharedStateInner(force){
   }
   syncRefreshFailures = 0;
   syncRecovered();
+  /* 取得している間に画面側で編集・送信が始まっていたら、この取得結果は
+     古い内容なので反映しない（未保存の編集を上書きして消さないため。
+     次の取得で新しい共有内容を読み直す） */
+  if(syncDirty || syncPushInFlight || chatEditing) return;
   if(stateSignature(bundle) === lastSharedSignature) return;
   const active = document.activeElement;
   if(active && (active.id === "chatInput" || active.id === "mayoChatInput") && isEditingSharedForm()){
@@ -6287,13 +6331,26 @@ async function pushSync(){
   let permissionFailed = false;
   try{
     const local = buildLocalRecords();
+    /* 発言の投稿・編集は先に送る（ほかの差分の送信待ちで後回しに
+       なると、その間に画面を閉じたときに保存されないため） */
+    local.sort((a, b) =>
+      (a.kind === "chat_message" ? 0 : 1) - (b.kind === "chat_message" ? 0 : 1));
     const localMap = new Map();
     local.forEach(r => localMap.set(r.kind + "\n" + r.id, r));
     for(const r of local){
       const key = r.kind + "\n" + r.id;
-      const value = canonicalJson({
-        owner:r.owner_registration || null, data:r.data });
+      const value = syncRecordValue(r);
       if(syncSnapshot.get(key) === value) continue;
+      if(r.kind === "chat_message"){
+        /* 送信中にその発言が編集・削除されていたら、古い文を送って
+           上書きしない。新しい内容は次の送信で送る */
+        const current = findPostedChatMessage(r.id);
+        if(!current
+          || syncRecordValue(chatMessageRecord(current.roomId, current.message)) !== value){
+          syncPushQueued = true;
+          continue;
+        }
+      }
       try{
         await supabaseRpc("shimu_upsert_record", { p_token:authToken,
           p_kind:r.kind, p_id:r.id,
@@ -6308,6 +6365,12 @@ async function pushSync(){
       if(localMap.has(key)) continue;
       const sep = key.indexOf("\n");
       const kind = key.slice(0, sep), id = key.slice(sep + 1);
+      /* 送信中に新しく保存された発言を、古い一覧にないからといって
+         消さない */
+      if(kind === "chat_message" && findPostedChatMessage(id)){
+        syncPushQueued = true;
+        continue;
+      }
       try{
         await supabaseRpc("shimu_delete_record",
           { p_token:authToken, p_kind:kind, p_id:id });
@@ -6317,12 +6380,7 @@ async function pushSync(){
           permissionFailed = true;
       }
     }
-    const remainLocal = buildLocalRecords();
-    const remainKeys = new Set(remainLocal.map(r => r.kind + "\n" + r.id));
-    syncDirty = remainLocal.some(r =>
-      syncSnapshot.get(r.kind + "\n" + r.id) !== canonicalJson({
-        owner:r.owner_registration || null, data:r.data }))
-      || [...syncSnapshot.keys()].some(k => !remainKeys.has(k));
+    recomputeSyncDirty();
     if(permissionFailed){
       /* 権限のない変更は保存できないため、共有内容に戻す */
       try{
@@ -6337,12 +6395,7 @@ async function pushSync(){
       syncFailed("通信に失敗しました。変更はこの画面に残っており、自動で再送します。");
     }else{
       syncRecovered();
-      /* 自分の送信が次の取得で再描画にならないよう、送信内容を基準にする */
-      const recs = buildLocalRecords()
-        .map(r => [r.kind, r.id, r.owner_registration || null, r.data])
-        .sort((a, b) => (a[0] + "\n" + a[1]).localeCompare(b[0] + "\n" + b[1]));
-      lastSharedSignature = canonicalJson({ scope:"full", records:recs,
-        participants:lastKnownParticipants, participant:lastKnownParticipant });
+      markLocalAsSharedSignature();
     }
   }finally{
     syncPushInFlight = false;
@@ -6470,18 +6523,30 @@ function forceLogoutExpired(){
   syncToast("ログインの有効期限が切れました。再度ログインしてください。");
   if(location.hash === "#/staff") route(); else location.hash = "#/staff";
 }
+/* 発言の削除・編集は、通常同期の送信待ちに回さず、その場で共有データへ
+   直接保存して完了を確認してから画面へ反映する（送信待ちの間に画面を
+   閉じたり再読み込みしたりすると、保存されないまま消えてしまうため）。
+   保存できなかったときは画面の内容を変えず、その旨を知らせる */
 async function deleteChatMessage(rid){
-  let found = null;
-  Object.keys(chatMessages).forEach(roomId => {
-    const i = (chatMessages[roomId] || []).findIndex(m => m.rid === rid);
-    if(i >= 0) found = { roomId:roomId, index:i };
-  });
-  if(!found) return;
-  chatMessages[found.roomId].splice(found.index, 1);
+  const found = findPostedChatMessage(rid);
+  if(!found || !authToken) return;
+  try{
+    await supabaseRpc("shimu_delete_record",
+      { p_token:authToken, p_kind:"chat_message", p_id:rid });
+  }catch(e){
+    syncErrorShown = true;
+    syncToast(currentPageKey() === "mayochan"
+      ? "発言を削除できなかったよ。もう一度試してね。"
+      : "発言を削除できませんでした。もう一度お試しください。");
+    return;
+  }
+  const again = findPostedChatMessage(rid);
+  if(again) chatMessages[again.roomId].splice(again.index, 1);
+  syncSnapshot.delete("chat_message\n" + rid);
   if(chatEditing && chatEditing.key === "msg:" + rid) chatEditing = null;
   ensureChatSeeded();
+  afterDirectChatSave();
   updateChatLogOnly();
-  scheduleSync(0);
 }
 /* 発言の編集。投稿された発言は、自分の発言（運営者はすべて）を
    その場で直せる。定番ルームに最初から残っている会話は運営者だけが
@@ -6519,22 +6584,26 @@ function chatEditBoxHtml(m, variant){
       ? "8番の発言は、保存すると文字化けして届くよ。"
       : "Ctrl+Enterでも保存できるよ。")
     : "Ctrl+Enterでも保存できます。";
+  const saving = !!(chatEditing && chatEditing.saving);
+  const dis = saving? " disabled": "";
   return '<div class="chat-edit-box ' + variant + '">'
-    + '<textarea data-chat-edit-input rows="' + rows
-    + '" aria-label="発言を編集" placeholder="発言を入力">'
+    + '<textarea data-chat-edit-input rows="' + rows + '"' + dis
+    + ' aria-label="発言を編集" placeholder="発言を入力">'
     + esc(draft) + '</textarea>'
     + (chatEditing && chatEditing.error
       ? '<p class="chat-edit-error" role="alert">'
         + esc(chatEditing.error) + '</p>': "")
     + '<div class="chat-edit-actions"><span class="chat-edit-hint">'
-    + esc(hint) + '</span>'
+    + esc(saving
+      ? (variant === "mayo"? "保存しているよ…": "保存しています…")
+      : hint) + '</span>'
     + (m.seed && m.seedEdited
-      ? '<button type="button" class="chat-edit-btn" data-chat-edit-reset>'
+      ? '<button type="button" class="chat-edit-btn" data-chat-edit-reset' + dis + '>'
         + '元の文に戻す</button>': "")
-    + '<button type="button" class="chat-edit-btn" data-chat-edit-cancel>'
+    + '<button type="button" class="chat-edit-btn" data-chat-edit-cancel' + dis + '>'
     + 'キャンセル</button>'
-    + '<button type="button" class="chat-edit-btn primary" data-chat-edit-save>'
-    + '保存する</button></div></div>';
+    + '<button type="button" class="chat-edit-btn primary" data-chat-edit-save' + dis + '>'
+    + (saving? "保存中…": "保存する") + '</button></div></div>';
 }
 function findPostedChatMessage(rid){
   let found = null;
@@ -6581,7 +6650,7 @@ function startChatEdit(key, variant){
   focusChatEditInput();
 }
 function cancelChatEdit(){
-  if(!chatEditing) return;
+  if(!chatEditing || chatEditing.saving) return;
   const key = chatEditing.key;
   chatEditing = null;
   updateChatLogOnly();
@@ -6594,8 +6663,8 @@ function removeSeedChatEdit(seed){
   if(i >= 0) list.splice(i, 1);
   if(!list.length) delete chatMessages[seed.seedRoomId];
 }
-function saveChatEdit(){
-  if(!chatEditing) return;
+async function saveChatEdit(){
+  if(!chatEditing || chatEditing.saving) return;
   const editing = chatEditing;
   const draft = String(editing.draft || "").trim();
   if(!draft){
@@ -6617,55 +6686,114 @@ function saveChatEdit(){
   const m = found.message;
   const newText = editing.variant === "mayo" && isHachibanMessage(m)
     ? garbleHachibanText(draft): draft;
-  if(seed){
-    if(newText === m.seedOriginal){
+  if(!seed && newText === String(m.text || "")){
+    chatEditing = null;
+    updateChatLogOnly();
+    focusChatEditButton(editing.key);
+    return;
+  }
+  /* 保存が終わるまで編集欄を開いたままにし、失敗したら下書きを
+     残して知らせる（保存されたつもりで閉じて消えないように） */
+  editing.saving = true;
+  editing.error = "";
+  updateChatLogOnly();
+  try{
+    if(seed && newText === m.seedOriginal){
       /* 元の文と同じなら、上書きを消して既定の会話に戻す */
+      const rid = "mayo-seed-edit-" + m.seedKey;
+      await supabaseRpc("shimu_delete_record",
+        { p_token:authToken, p_kind:"chat_message", p_id:rid });
       removeSeedChatEdit(m);
-    }else{
+      syncSnapshot.delete("chat_message\n" + rid);
+    }else if(seed){
+      const override = { rid:"mayo-seed-edit-" + m.seedKey,
+        from:m.from, no:participantUser.id,
+        speakerKind:"mayo-seed-edit", speakerNo:m.speakerNo || "",
+        text:newText, time:m.time || "", ts:0, system:false, mine:true,
+        editedAt:Date.now(), seedKey:m.seedKey,
+        seedOriginal:m.seedOriginal };
+      const record = chatMessageRecord(m.seedRoomId, override);
+      await supabaseRpc("shimu_upsert_record", { p_token:authToken,
+        p_kind:record.kind, p_id:record.id,
+        p_owner_registration:record.owner_registration,
+        p_data:record.data });
       if(!chatMessages[m.seedRoomId]) chatMessages[m.seedRoomId] = [];
       const list = chatMessages[m.seedRoomId];
-      let override = list.find(x => x.speakerKind === "mayo-seed-edit"
+      const i = list.findIndex(x => x.speakerKind === "mayo-seed-edit"
         && x.seedKey === m.seedKey);
-      if(!override){
-        override = { rid:"mayo-seed-edit-" + m.seedKey,
-          speakerKind:"mayo-seed-edit", seedKey:m.seedKey,
-          system:false, mine:true, ts:0 };
-        list.push(override);
+      if(i >= 0) list[i] = override; else list.push(override);
+      syncSnapshot.set(record.kind + "\n" + record.id,
+        syncRecordValue(record));
+    }else{
+      const edited = Object.assign({}, m,
+        { text:newText, editedAt:Date.now() });
+      const record = chatMessageRecord(found.roomId, edited);
+      await supabaseRpc("shimu_upsert_record", { p_token:authToken,
+        p_kind:record.kind, p_id:record.id,
+        p_owner_registration:record.owner_registration,
+        p_data:record.data });
+      const again = findPostedChatMessage(m.rid);
+      if(again){
+        again.message.text = newText;
+        again.message.editedAt = edited.editedAt;
       }
-      override.from = m.from;
-      override.no = participantUser.id;
-      override.speakerNo = m.speakerNo || "";
-      override.seedOriginal = m.seedOriginal;
-      override.text = newText;
-      override.time = m.time || "";
-      override.editedAt = Date.now();
+      syncSnapshot.set(record.kind + "\n" + record.id,
+        syncRecordValue(record));
     }
-  }else{
-    if(newText === String(m.text || "")){
-      chatEditing = null;
+  }catch(e){
+    editing.saving = false;
+    editing.error = editing.variant === "mayo"
+      ? "保存できなかったよ。下書きは残っているから、もう一度「保存する」を押してね。"
+      : "保存できませんでした。下書きは残っています。もう一度「保存する」を押してください。";
+    if(chatEditing === editing){
       updateChatLogOnly();
-      focusChatEditButton(editing.key);
-      return;
+      focusChatEditInput();
     }
-    m.text = newText;
-    m.editedAt = Date.now();
+    return;
   }
-  chatEditing = null;
-  scheduleSync(0);
+  if(chatEditing === editing) chatEditing = null;
+  afterDirectChatSave();
   updateChatLogOnly();
   focusChatEditButton(editing.key);
+  syncToast(editing.variant === "mayo"
+    ? "発言を保存したよ。": "発言を保存しました。");
 }
-function resetSeedChatEdit(){
-  if(!chatEditing || chatEditing.kind !== "seed") return;
-  const key = chatEditing.key;
+async function resetSeedChatEdit(){
+  if(!chatEditing || chatEditing.kind !== "seed" || chatEditing.saving) return;
+  const editing = chatEditing;
+  const key = editing.key;
   const found = findSeedChatMessage(key.slice(5));
-  if(found && canEditChatMessage(found.message)){
-    removeSeedChatEdit(found.message);
-    scheduleSync(0);
+  if(!found || !canEditChatMessage(found.message)){
+    chatEditing = null;
+    updateChatLogOnly();
+    return;
   }
-  chatEditing = null;
+  editing.saving = true;
+  editing.error = "";
+  updateChatLogOnly();
+  const rid = "mayo-seed-edit-" + found.message.seedKey;
+  try{
+    await supabaseRpc("shimu_delete_record",
+      { p_token:authToken, p_kind:"chat_message", p_id:rid });
+  }catch(e){
+    editing.saving = false;
+    editing.error = editing.variant === "mayo"
+      ? "元の文に戻せなかったよ。もう一度試してね。"
+      : "元の文に戻せませんでした。もう一度お試しください。";
+    if(chatEditing === editing){
+      updateChatLogOnly();
+      focusChatEditInput();
+    }
+    return;
+  }
+  removeSeedChatEdit(found.message);
+  syncSnapshot.delete("chat_message\n" + rid);
+  if(chatEditing === editing) chatEditing = null;
+  afterDirectChatSave();
   updateChatLogOnly();
   focusChatEditButton(key);
+  syncToast(editing.variant === "mayo"
+    ? "元の文に戻したよ。": "元の文に戻しました。");
 }
 async function operatorSaveParticipant(item){
   let meta = participantMeta.get(item);
@@ -9898,7 +10026,7 @@ return '<div class="mayo-page"><div class="mayo-wrap">'
     + '<div class="mayo-room-head-main"><h2>'+esc(room.title)+'</h2>'
     + '<p class="meta">'+esc([room.desc || "",
         room.creator? room.creator+"が作ったルーム": "",
-        room.speakers? "主な発言者："+room.speakers: "",
+        room.speakers || "",
         "発言 "+room.count+"件"].filter(Boolean).join("　"))+'</p></div>'
     + '<span class="spacer">'
     + '<a class="mayo-btn soft small mayo-room-portal" href="#/staff-portal">職員ポータルへ戻る</a>'
@@ -9926,7 +10054,7 @@ return '<div class="mayo-page"><div class="mayo-wrap">'
       + '<span class="rt">'+esc(r.title)+'</span>'
       + (r.desc? '<span class="rd">'+esc(r.desc)+'</span>': '')
       + '<span class="rm">'+esc([r.creator? r.creator+"が作ったルーム": "",
-          r.speakers? "主な発言者："+r.speakers: "",
+          r.speakers || "",
           "発言 "+r.count+"件"].filter(Boolean).join("　"))+'</span>'
       + mayoUnreadBadgeHtml(r.id)
       + '<span class="chev" aria-hidden="true">›</span></button>').join("")
