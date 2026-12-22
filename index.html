@@ -869,7 +869,20 @@ white-space:nowrap;line-height:1.7}
 .danger-badge.d-高{background:#c95f16;color:#fff}
 .danger-badge.d-中{background:#a8861a;color:#fff}
 .danger-badge.d-低{background:#147d72;color:#fff}
-/* 危険度は憑物個体評価の総合で自動判定する（手動設定はしない） */
+/* 現在の管理リスクは危険度と分けて、枠線だけのバッジで示す */
+.risk-badge{display:inline-block;font-weight:700;font-size:.75rem;padding:1px 9px;border-radius:999px;
+white-space:nowrap;line-height:1.7;border:1.5px solid;background:transparent}
+.risk-badge.d-特{color:#c22e20;border-color:#d63a2c}
+.risk-badge.d-高{color:#b35410;border-color:#c95f16}
+.risk-badge.d-中{color:#7d6410;border-color:#a8861a}
+.risk-badge.d-低{color:#0f6a5f;border-color:#147d72}
+.theme-dark .risk-badge.d-特{color:#ff9a8a;border-color:#ff9a8a}
+.theme-dark .risk-badge.d-高{color:#ffb27a;border-color:#ffb27a}
+.theme-dark .risk-badge.d-中{color:#e8cd7a;border-color:#e8cd7a}
+.theme-dark .risk-badge.d-低{color:#6fd8c6;border-color:#6fd8c6}
+.danger-factors{flex-basis:100%;font-size:.72rem;line-height:1.7;
+color:var(--sheet-muted,var(--pp-muted))}
+/* 危険度・現在の管理リスクは憑物個体評価などから自動判定する（手動設定はしない） */
 .danger-auto{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:44px;
 padding:8px 11px;border:1px dashed var(--sheet-line,var(--pp-line));
 background:var(--sheet-accent-light,var(--pp-chip));color:var(--sheet-ink,var(--pp-ink))}
@@ -1198,9 +1211,10 @@ grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px}
 .sheet-skill-name{font-size:.85rem;color:var(--sheet-ink)}
 .sheet-skill-desc{display:block;color:var(--sheet-muted);font-size:.68rem;margin-top:2px;line-height:1.6}
 .sheet-level{display:flex;gap:3px;align-items:center}
-.sheet-level button{width:18px;height:22px;padding:0;border:1px solid var(--sheet-muted);
-background:var(--sheet-paper);color:transparent;font-size:0;cursor:pointer}
-.sheet-level button.selected{background:var(--sheet-accent);border-color:var(--sheet-accent)}
+.sheet-level button,.sheet-level .seg{width:18px;height:22px;padding:0;border:1px solid var(--sheet-muted);
+background:var(--sheet-paper);color:transparent;font-size:0}
+.sheet-level button{cursor:pointer}
+.sheet-level button.selected,.sheet-level .seg.selected{background:var(--sheet-accent);border-color:var(--sheet-accent)}
 .sheet-level button:hover{border-color:var(--sheet-accent)}
 .sheet-level .lv{font-size:.78rem;color:var(--sheet-muted);margin-left:5px;min-width:14px;text-align:center}
 .sheet-specs{padding:10px 12px 12px;border-top:1px dashed var(--sheet-line);background:var(--sheet-paper)}
@@ -1268,6 +1282,7 @@ padding-bottom:5px;border-bottom:1px solid var(--sheet-line)}
 padding:7px 0;border-bottom:1px dotted var(--sheet-line);font-size:.85rem;color:var(--sheet-ink)}
 .sheet-skill-detail-row .hint{display:block;color:var(--sheet-muted);font-size:.68rem;margin-top:2px;line-height:1.6}
 .sheet-skill-detail-row .val{color:var(--sheet-accent);font-weight:700;white-space:nowrap}
+.sheet-skill-detail-row .sheet-level{flex-shrink:0;margin-top:1px}
 .sheet-skill-detail-row.spec{padding-left:20px}
 .sheet-contract-detail{border:1px solid var(--sheet-line);margin-bottom:12px;background:var(--sheet-paper)}
 .sheet-contract-detail:last-child{margin-bottom:0}
@@ -1594,7 +1609,7 @@ background-size:24px 24px}
 .sheet-section-num{background:linear-gradient(140deg,#0a7fa8,#0a3a5f);color:#fff;border:none;
 font-family:"Share Tech Mono",ui-monospace,monospace;
 clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px))}
-.sheet-level button.selected{background:linear-gradient(180deg,#19c2e6,#0a7fa8);
+.sheet-level button.selected,.sheet-level .seg.selected{background:linear-gradient(180deg,#19c2e6,#0a7fa8);
 border-color:#0a7fa8;box-shadow:0 0 8px var(--pp-glow)}
 .sheet-num-selector button.selected{background:linear-gradient(140deg,#0a7fa8,#0a3a5f);
 border-color:transparent;box-shadow:0 0 12px var(--pp-glow)}
@@ -5231,7 +5246,7 @@ let othersKind = "staff";
 let noticeCat = "すべて";
 let noticeKeyword = "";
 let staffSearch = { keyword:"", dept:"すべて", owner:"すべて" };
-let tsukimonoSearch = { keyword:"", type:"すべて", danger:"すべて", sort:"danger", owner:"すべて" };
+let tsukimonoSearch = { keyword:"", type:"すべて", danger:"すべて", risk:"すべて", sort:"danger", owner:"すべて" };
 let caseSearch = { keyword:"", region:"すべて", kind:"すべて", danger:"すべて", status:"すべて", activity:"すべて", sort:"danger" };
 let archiveSearch = { keyword:"", region:"すべて", status:"すべて", access:"すべて" };
 let viewingArchive = null; /* 憑物管理部書庫の記録詳細を表示中の記録番号 */
@@ -5486,7 +5501,7 @@ if(participantUser && isOperator() && !SITE_REGISTRY.operatorRegistry2226){
       basicAbilities:{肉体:"C",持久:"C",知性:"B",意思:"B",敏捷:"B",幸運:"B"},
       evaluations:{認識度:"A",境界干渉力:"A",制御可能性:"S",怪異耐性:"A",異能出力:"A"},
       abManifest:85, abInfluence:85, abContractFit:95, abExistence:85, abOutput:85,
-      danger:"高",
+      danger:"高", managementRisk:"低",
       skills:skillsOf({運動:2,器用:3,格闘:1,視覚:3,聴覚:3,嗅覚:4,直感:3,検索:3,
         学術:[["建築学",4],["歴史",2]],祀事知識:3,
         祀事技術:[["結界術",5]],交渉:4,威圧:2,魅了:4,演技:3}),
@@ -5520,7 +5535,7 @@ if(participantUser && isOperator() && !SITE_REGISTRY.operatorRegistry2226){
       basicAbilities:{肉体:"C",持久:"B",知性:"B",意思:"A",敏捷:"S",幸運:"B"},
       evaluations:{認識度:"B",境界干渉力:"S",制御可能性:"C",怪異耐性:"B",異能出力:"A"},
       abManifest:70, abInfluence:95, abContractFit:55, abExistence:70, abOutput:85,
-      danger:"高",
+      danger:"高", managementRisk:"高",
       skills:skillsOf({運動:3,器用:3,格闘:2,視覚:4,聴覚:4,嗅覚:4,直感:3,検索:5,
         学術:[["言語学",4],["歴史",4]],祀事知識:3,
         祀事技術:[["浄化",2]],交渉:4,威圧:3,魅了:5,演技:3}),
@@ -5557,7 +5572,7 @@ if(participantUser && isOperator() && !SITE_REGISTRY.operatorRegistry2226){
       evaluations:{認識度:"S",境界干渉力:"S",
         制御可能性:"測定不能または測定限界以下",怪異耐性:"A",異能出力:"A"},
       abManifest:95, abInfluence:95, abContractFit:"", abExistence:85, abOutput:85,
-      danger:"特",
+      danger:"特", managementRisk:"特",
       skills:skillsOf({運動:5,器用:2,格闘:4,視覚:3,聴覚:3,嗅覚:5,直感:3,検索:1,
         交渉:0,威圧:5,魅了:3,演技:3}),
       contracts:[{partner:"四二", name:"対価関係",
@@ -5586,7 +5601,7 @@ if(participantUser && isOperator() && !SITE_REGISTRY.operatorRegistry2226){
       basicAbilities:{肉体:"C",持久:"C",知性:"A",意思:"B",敏捷:"A",幸運:"B"},
       evaluations:{認識度:"C",境界干渉力:"B",制御可能性:"A",怪異耐性:"C",異能出力:"B"},
       abManifest:55, abInfluence:70, abContractFit:85, abExistence:55, abOutput:70,
-      danger:"中",
+      danger:"中", managementRisk:"中",
       skills:skillsOf({運動:3,器用:3,格闘:2,視覚:3,聴覚:3,嗅覚:3,直感:4,検索:5,
         交渉:4,威圧:2,魅了:2,演技:5}),
       contracts:[{partner:"〆", name:"雇用関係",
@@ -6933,28 +6948,103 @@ const v = Number(n);
 return v>=90? "S": v>=75? "A": v>=60? "B": v>=45? "C": "D";
 };
 const gradeToNumber = g => ({"S":95,"A":85,"B":70,"C":55,"D":35}[g] ?? "");
-/* 協力憑物の危険度は手動で設定せず、「03 憑物個体評価」5項目の総合で
-   自動判定する。S=5・A=4・B=3・C=2・D=1 とし、制御可能性だけは
-   高いほど安全なので逆転して数える（S=1 … D=5）。
-   総合（25点満点）20以上=特／16〜19=高／12〜15=中／11以下=低。
-   「測定不能または測定限界以下」の項目は除き、残りの項目で25点満点に
-   換算する。測定できる項目が一つもなければ判定保留とし、保存済みの
-   危険度（なければ「中」）をそのまま使う。
+/* 協力憑物の危険度と現在の管理リスクは手動で設定せず、自動判定する。
+   【危険度】個体自体の強さ。「03 憑物個体評価」のうち認識度・境界干渉力・
+   怪異耐性・異能出力の4項目（制御可能性は含めない）を、境界干渉力と
+   異能出力を重くした加重平均で出す。等級は S=5…D=1 をそのまま平均せず
+   (値/5)^1.3×100 に変換し、S の突出が薄まらないようにする。境界干渉力と
+   異能出力がともに A 以上なら相乗、S があれば突出として加算する。
+   【現在の管理リスク】危険度に制御可能性の係数（S=×0.45 … D=×1.02、
+   測定不能は軽減なしで×1.08）を掛け、契約強度で引き、侵食度・未契約・
+   複数契約、全国／市街／電脳など人の生活圏との接触、情報性の拡散、
+   測定できていない項目の不確実性を加減する。生活圏から離れた山岳・
+   森林のみの場合は引く。制御できていても個体が強ければリスクは残り、
+   弱くても制御できず生活圏に広がっていればリスクは上がる。
+   どちらも100点満点で、85以上=特／62〜84=高／38〜61=中／37以下=低。
+   「測定不能または測定限界以下」の危険度項目は除いて換算し、4項目とも
+   測定できなければ判定保留として保存済みの値をそのまま使う。
    処置対象憑物・事案サイトには個体評価がないため、そちらの危険度は
-   従来どおり運営側で設定する。 */
+   従来どおり運営側で設定する（管理リスクは付けない）。 */
 const EVAL_GRADE_POINTS = {S:5,A:4,B:3,C:2,D:1};
-function dangerAssessmentFromEvaluations(evaluations){
-let total = 0, count = 0;
-TSUKIMONO_EVALUATIONS.forEach(([name])=>{
-const p = EVAL_GRADE_POINTS[evaluations? evaluations[name]: ""];
+const dangerGradeLabel = score => score>=85? "特": score>=62? "高": score>=38? "中": "低";
+const DANGER_WEIGHTS = [["境界干渉力",32],["異能出力",30],["認識度",20],["怪異耐性",18]];
+const CONTROL_FACTORS = {S:.45,A:.72,B:.84,C:.93,D:1.02};
+function dangerAssessmentFromEvaluations(evaluations, context){
+context = context || {};
+const pts = name => EVAL_GRADE_POINTS[evaluations? evaluations[name]: ""] || 0;
+let weighted = 0, weightSum = 0, count = 0, peak = 0;
+DANGER_WEIGHTS.forEach(([name,w])=>{
+const p = pts(name);
 if(!p) return;
-total += name==="制御可能性"? 6-p: p;
-count++;
+weighted += Math.pow(p/5,1.3)*100*w;
+weightSum += w; count++; peak = Math.max(peak,p);
 });
 if(!count) return null;
-const score = Math.round(total/count*5);
-return { score, count,
-danger: score>=20? "特": score>=16? "高": score>=12? "中": "低" };
+let dangerRaw = weighted/weightSum;
+const dangerFactors = [];
+const boundary = pts("境界干渉力"), output = pts("異能出力");
+if(boundary>=4 && output>=4){
+const synergy = (Math.min(boundary,output)-3)*4;
+dangerRaw += synergy;
+dangerFactors.push({label:"相乗（境界干渉力×異能出力）", points:synergy});
+}
+if(peak>=5){ dangerRaw += 4; dangerFactors.push({label:"突出項目（S）", points:4}); }
+dangerRaw = Math.max(0,Math.min(100,dangerRaw));
+/* 現在の管理リスク */
+const controlGrade = evaluations? evaluations["制御可能性"]: "";
+const controlFactor = CONTROL_FACTORS[controlGrade] || 1.08;
+const factors = [{label:"制御可能性 "
++ (CONTROL_FACTORS[controlGrade]? controlGrade: "測定不能")
++ "（×"+controlFactor.toFixed(2)+"）", points:dangerRaw*(controlFactor-1)}];
+let riskRaw = dangerRaw*controlFactor;
+const contracts = Array.isArray(context.contracts)? context.contracts: [];
+if(contracts.length){
+const strength = Math.max(...contracts.map(ct=>Math.max(0,Math.min(5,Number(ct.strength)||0))));
+const erosion = Math.max(...contracts.map(ct=>Math.max(0,Math.min(5,Number(ct.erosion)||0))));
+const mitigation = -(strength*1.5*(1-erosion/10));
+riskRaw += mitigation;
+factors.push({label:"契約強度 "+strength, points:mitigation});
+if(erosion>0){
+const erosionPts = erosion*4 + (erosion>=3? 4: 0);
+riskRaw += erosionPts;
+factors.push({label:"侵食度 "+erosion+(erosion>=3? "（深刻）": ""), points:erosionPts});
+}
+if(contracts.length>1){
+const multi = (contracts.length-1)*2;
+riskRaw += multi;
+factors.push({label:"複数契約（"+contracts.length+"件）", points:multi});
+}
+} else {
+riskRaw += 6;
+factors.push({label:"契約なし", points:6});
+}
+const place = String(context.site||"")+" "+String(context.area||"");
+let exposure = 0;
+[["全国",3],["市街サイト",2],["電脳サイト",2],["交通サイト",2],
+["建築サイト",1],["祭祀サイト",1],["水辺サイト",1]].forEach(([word,p])=>{
+if(place.includes(word)) exposure += p;
+});
+exposure = Math.min(8,exposure);
+if(exposure>0){
+riskRaw += exposure;
+factors.push({label:"人の生活圏との接触", points:exposure});
+} else if(/山岳サイト|森林サイト/.test(place)){
+riskRaw -= 3;
+factors.push({label:"生活圏から離れている", points:-3});
+}
+if(context.type==="情報性" && /電脳サイト|市街サイト/.test(place)){
+riskRaw += 1;
+factors.push({label:"情報性の拡散", points:1});
+}
+if(count<4){
+const uncertainty = (4-count)*3;
+riskRaw += uncertainty;
+factors.push({label:"測定できていない項目（"+(4-count)+"項目）", points:uncertainty});
+}
+const score = Math.round(dangerRaw);
+const riskScore = Math.round(Math.max(0,Math.min(100,riskRaw)));
+return { score, danger:dangerGradeLabel(score), count, dangerFactors,
+riskScore, risk:dangerGradeLabel(riskScore), factors };
 }
 function dangerAssessmentOf(c){
 const evaluations = {};
@@ -6962,16 +7052,34 @@ TSUKIMONO_EVALUATIONS.forEach(([name,desc,legacy])=>{
 evaluations[name] = (c && c.evaluations && c.evaluations[name])
 || gradeFromNumber(c && c[legacy]) || "";
 });
-return dangerAssessmentFromEvaluations(evaluations);
+return dangerAssessmentFromEvaluations(evaluations, {
+contracts:contractsOf("tsukimono", c||{}),
+site:c && c.site, area:c && c.area, type:c && c.type });
 }
 const tsukimonoDanger = c=>{
 const a = dangerAssessmentOf(c);
 if(a) return a.danger;
 return ["特","高","中","低"].includes(c && c.danger)? c.danger: "中";
 };
+const tsukimonoRisk = c=>{
+const a = dangerAssessmentOf(c);
+if(a) return a.risk;
+return ["特","高","中","低"].includes(c && c.managementRisk)? c.managementRisk: tsukimonoDanger(c);
+};
+const tsukimonoRiskScore = c=>{
+const a = dangerAssessmentOf(c);
+return a? a.riskScore: (Number(c && c.managementRiskScore)||0);
+};
+const dangerFactorsText = factors => (factors||[])
+.filter(f=>Math.abs(f.points)>=.05)
+.map(f=>f.label+" "+(f.points>0? "+": "")+(Math.round(f.points*10)/10))
+.join("／");
 const dangerAutoHtml = a=> a
 ? '<span class="danger-badge d-'+esc(a.danger)+'">危険度 '+esc(a.danger)+'</span>'
-+ '<span class="danger-score">憑物個体評価の総合 '+a.score+'／25</span>'
++ '<span class="danger-score">'+a.score+'／100</span>'
++ '<span class="risk-badge d-'+esc(a.risk)+'">現在の管理リスク '+esc(a.risk)+'</span>'
++ '<span class="danger-score">'+a.riskScore+'／100</span>'
++ '<span class="danger-factors">管理リスクの内訳：'+esc(dangerFactorsText(a.factors))+'</span>'
 : '<span class="danger-score">判定保留（測定できる項目がありません）</span>';
 function charImage(c){
 const v = String((c && (c.image || c.imageUrl)) || "").trim();
@@ -7026,6 +7134,16 @@ return '<div class="sheet-detail-rating-grid">'
 + '<div class="rd">'+esc(it.desc)+'</div></div>').join("")
 + '</div>';
 }
+/* 閲覧画面の技能バー。編集画面のレベル選択（0〜5の6区画＋数値）と
+   同じ見た目で、操作はできない表示専用にする */
+function skillBarHtml(value,label){
+const v = Math.max(0,Math.min(5,Number(value)||0));
+return '<span class="sheet-level readonly" role="img" aria-label="'
++ esc(label)+' 習熟度'+v+'／5">'
++ [0,1,2,3,4,5].map(n=>'<span class="seg'+(n<=v? " selected": "")
++ '" aria-hidden="true"></span>').join("")
++ '<span class="lv" aria-hidden="true">'+v+'</span></span>';
+}
 function skillsDetailHtml(c){
 return '<div class="sheet-notice">習熟度：0～5（0は未習得、5はその分野における極めて高い習熟）</div>'
 + SKILL_CATEGORIES.map(cat=>'<div class="sheet-skill-detail-cat"><h4>'+esc(cat.name)+'</h4>'
@@ -7033,14 +7151,14 @@ return '<div class="sheet-notice">習熟度：0～5（0は未習得、5はその
 if(!specialized){
 return '<div class="sheet-skill-detail-row"><div>'+esc(name)
 + '<span class="hint">'+esc(desc)+'</span></div>'
-+ '<span class="val">'+skillValue(c,name)+'</span></div>';
++ skillBarHtml(skillValue(c,name), name)+'</div>';
 }
 const targets = skillTargets(c,name);
 return '<div class="sheet-skill-detail-row"><div>'+esc(name)
 + '<span class="hint">'+esc(desc)+'</span></div>'
 + '<span class="val">'+(targets.length? "登録あり": "―")+'</span></div>'
 + targets.map(t=>'<div class="sheet-skill-detail-row spec"><div>└ '+esc(t.name||"（専門分野未記入）")
-+ '</div><span class="val">'+Math.max(0,Math.min(5,Number(t.level)||0))+'</span></div>').join("");
++ '</div>'+skillBarHtml(t.level, name+"（"+(t.name||"専門分野")+"）")+'</div>').join("");
 }).join("") + '</div>').join("");
 }
 function contractsDetailHtml(kind,c){
@@ -7094,7 +7212,14 @@ basicRows = nameRows.concat([
 ["分類", esc(classification)],
 ["危険度", (()=>{ const a = dangerAssessmentOf(c);
 return esc(tsukimonoDanger(c))
-+ (a? "（憑物個体評価の総合 "+a.score+"／25で自動判定）": "（個体評価が測定不能のため判定保留）");
++ (a? "（"+a.score+"／100・個体自体の強さで自動判定"
++ (a.dangerFactors.length? "。"+dangerFactorsText(a.dangerFactors): "")+"）"
+: "（個体評価が測定不能のため判定保留）");
+})()],
+["現在の管理リスク", (()=>{ const a = dangerAssessmentOf(c);
+return esc(tsukimonoRisk(c))
++ (a? "（"+a.riskScore+"／100。内訳："+dangerFactorsText(a.factors)+"）"
+: "（個体評価が測定不能のため判定保留）");
 })()],
 ["場所・事案サイト", esc(((c.site||"")+(c.area? "（"+c.area+"）": "")) || "―")],
 ["担当部署", esc(c.dept || "―")], ["最終確認", esc(fmtDate(c.lastSeen))],
@@ -7137,8 +7262,9 @@ return '<div class="sheet-form-head"><div class="pp-actions" style="margin:0 0 1
 + sheetSectionHtml("03", staff? "祀事特殊事案適性": "憑物個体評価",
 '<div class="sheet-notice">各項目は S / A / B / C / D / 測定不能または測定限界以下 の6段階で評価します。'
 + (staff? ''
-: '危険度はこの5項目の総合で自動判定します（S=5・A=4・B=3・C=2・D=1、制御可能性のみ逆転。'
-+ '総合20以上＝特、16〜19＝高、12〜15＝中、11以下＝低。測定不能または測定限界以下の項目は除いて換算します）。')
+: '危険度は認識度・境界干渉力・怪異耐性・異能出力から個体自体の強さを、'
++ '現在の管理リスクは危険度に制御可能性・契約・侵食・生活圏との接触を加味して自動判定します'
++ '（どちらも100点満点で、85以上＝特、62〜84＝高、38〜61＝中、37以下＝低）。')
 + '</div>'
 + ratingGridHtml(aptitudeItems))
 + sheetSectionHtml("04","技能", skillsDetailHtml(c))
@@ -7215,6 +7341,7 @@ return '<article class="staff-card sheet-card'+(mine?" is-self":"")+'">'
 function tsukimonoCard(r, own){
 const mine = isMine(r);
 const danger = tsukimonoDanger(r);
+const risk = tsukimonoRisk(r);
 return '<article class="tsukimono-card sheet-card danger-' + esc(danger) + '">'
 + sheetCardImageHtml(r)
 + '<div class="sheet-card-body">'
@@ -7226,6 +7353,7 @@ return '<article class="tsukimono-card sheet-card danger-' + esc(danger) + '">'
 + realNameLineHtml(r, false)
 + '<div class="tsukimono-badges" style="margin-top:10px">'
 + '<span class="danger-badge d-' + esc(danger) + '">危険度 ' + esc(danger) + '</span>'
++ '<span class="risk-badge d-' + esc(risk) + '">管理リスク ' + esc(risk) + '</span>'
 + '<span class="type-badge">' + esc(r.type) + (r.sub ? '（' + esc(r.sub) + '）' : '') + '</span>'
 + '</div>'
 + '<div class="sheet-card-info">'
@@ -7251,10 +7379,15 @@ const kw = tsukimonoSearch.keyword.trim();
 const list = allTsukimono().filter(r => isPublished(r) &&
 (tsukimonoSearch.type === "すべて" || r.type === tsukimonoSearch.type) &&
 (tsukimonoSearch.danger === "すべて" || tsukimonoDanger(r) === tsukimonoSearch.danger) &&
+(tsukimonoSearch.risk === "すべて" || tsukimonoRisk(r) === tsukimonoSearch.risk) &&
 (tsukimonoSearch.owner === "すべて" || normalizeId(r.ownerId||"")===normalizeId(tsukimonoSearch.owner)) &&
 (!kw || (r.id + r.name+(r.realName||"")+(r.realNameYomi||"") + (r.yomi || "") + r.type + (r.sub || "") + r.site + r.area + r.dept + r.summary + creatorName(r)).includes(kw)));
 if(tsukimonoSearch.sort === "recent") list.sort((a,b) => b.lastSeen.localeCompare(a.lastSeen));
 else if(tsukimonoSearch.sort === "id") list.sort((a,b) => a.id.localeCompare(b.id));
+else if(tsukimonoSearch.sort === "risk") list.sort((a,b) =>
+dangerRank(tsukimonoRisk(a)) - dangerRank(tsukimonoRisk(b))
+|| tsukimonoRiskScore(b) - tsukimonoRiskScore(a)
+|| b.lastSeen.localeCompare(a.lastSeen));
 else list.sort((a,b) => dangerRank(tsukimonoDanger(a)) - dangerRank(tsukimonoDanger(b)) || b.lastSeen.localeCompare(a.lastSeen));
 return list;
 }
@@ -7434,13 +7567,15 @@ hint:"役職が「なし」の場合は区分だけが表示されます（例�
 + ppField("specialty","専門・担当",v.specialty,{wide:true});
 } else {
 const comps = Array.isArray(v.classificationComponents)? v.classificationComponents: [];
-/* 危険度の初期表示は、03の各項目の初期値（未設定はD）から自動判定する */
+/* 危険度・管理リスクの初期表示は、03の各項目の初期値（未設定はD）と
+   契約・場所・分類から自動判定する */
 const initialEvaluations = {};
 TSUKIMONO_EVALUATIONS.forEach(([name,desc,legacy])=>{
 initialEvaluations[name] = (v.evaluations && v.evaluations[name])
 || gradeFromNumber(v[legacy]) || "D";
 });
-const initialDanger = dangerAssessmentFromEvaluations(initialEvaluations);
+const initialDanger = dangerAssessmentFromEvaluations(initialEvaluations,
+{contracts:contractsOf("tsukimono",v), site:v.site, area:v.area, type:v.type});
 basicFields += ppField("registeredYear","登録年",v.registeredYear,{placeholder:"例：2208年、平成期、推定100年以上前"})
 + ppField("manifestation","顕現形態",v.manifestation)
 + ppField("type","分類",v.type||"妖性",{options:TSUKIMONO_TYPES.map(t=>t.name)})
@@ -7453,10 +7588,12 @@ hint:"副次的な性質がある場合に選びます。複合性の場合は�
 '<label><input type="checkbox" name="classificationComponents" value="'+esc(t.name)+'"'
 + (comps.includes(t.name)? ' checked':'')+'>'+esc(t.name)+'</label>').join("")
 + '</div></div>'
-+ '<div class="pp-field"><label>危険度（自動判定）</label>'
++ '<div class="pp-field wide"><label>危険度・現在の管理リスク（自動判定）</label>'
 + '<div class="danger-auto" data-danger-auto aria-live="polite">'
 + dangerAutoHtml(initialDanger) + '</div>'
-+ '<p class="hint">「03 憑物個体評価」の5項目の総合で自動的に決まります。ここでは設定できません。</p></div>'
++ '<p class="hint">危険度は個体自体の強さ、現在の管理リスクは制御可能性・契約・侵食・'
++ '人の生活圏との接触で上下します。「03 憑物個体評価」や契約・場所を変えると自動で再判定されます。'
++ 'ここでは設定できません。</p></div>'
 + ppField("site","場所・事案サイト",v.site,{wide:true,placeholder:"例：鬼手山（山岳サイト）"})
 + ppField("area","地域",v.area)
 + ppField("dept","担当部署",v.dept,{placeholder:"例：憑物管理部 管理課"});
@@ -7507,10 +7644,15 @@ return gradeSelectHtml("eval_"+name,name,desc,cur,false);
 }).join("") + '</div>'
 + '<p class="hint" style="color:var(--sheet-muted);font-size:.75rem;margin-top:12px">'
 + '各項目は S / A / B / C / D / 測定不能または測定限界以下 の6段階で評価します。'
-+ '危険度はこの5項目の総合で自動判定します（S=5・A=4・B=3・C=2・D=1、制御可能性のみ逆転。'
-+ '総合20以上＝特、16〜19＝高、12〜15＝中、11以下＝低。測定不能または測定限界以下の項目は除いて換算します）。</p>'
++ '危険度は認識度・境界干渉力・怪異耐性・異能出力の加重で個体自体の強さを示します'
++ '（境界干渉力と異能出力を重くし、Sの突出や両項目の相乗を加算）。現在の管理リスクは、危険度に'
++ '制御可能性の係数（S=×0.45〜D=×1.02、測定不能は軽減なし）を掛け、契約強度で引き、'
++ '侵食度・未契約・全国／市街／電脳など生活圏との接触・情報性の拡散で足して出します。'
++ 'どちらも100点満点で、85以上＝特、62〜84＝高、38〜61＝中、37以下＝低。'
++ '測定不能または測定限界以下の項目は除いて換算し、測定できていない項目は不確実性として管理リスクに加算します。</p>'
 + '<div class="danger-auto danger-auto-result" data-danger-auto aria-live="polite">'
-+ dangerAutoHtml(dangerAssessmentFromEvaluations(formEvaluations)) + '</div>';
++ dangerAutoHtml(dangerAssessmentFromEvaluations(formEvaluations,
+{contracts:contractsOf("tsukimono",v), site:v.site, area:v.area, type:v.type})) + '</div>';
 }
 /* 05 契約 */
 const contracts = contractsOf(kind,v);
@@ -7601,9 +7743,12 @@ body = '<form class="staff-search-bar" id="tsukimonoSearchForm">'
 + TSUKIMONO_TYPES.map(t=>'<option'+(tsukimonoSearch.type===t.name?' selected':'')+'>'+esc(t.name)+'</option>').join("")+'</select></div>'
 + '<div><label for="tDanger">危険度</label><select id="tDanger"><option>すべて</option>'
 + TSUKIMONO_DANGERS.map(d=>'<option'+(tsukimonoSearch.danger===d?' selected':'')+'>'+d+'</option>').join("")+'</select></div>'
++ '<div><label for="tRisk">現在の管理リスク</label><select id="tRisk"><option>すべて</option>'
++ TSUKIMONO_DANGERS.map(d=>'<option'+(tsukimonoSearch.risk===d?' selected':'')+'>'+d+'</option>').join("")+'</select></div>'
 + '<div><label for="tOwner">登録職員</label><select id="tOwner">'+ownerOptionsHtml(tsukimonoSearch.owner)+'</select></div>'
 + '<div><label for="tSort">並び順</label><select id="tSort">'
 + '<option value="danger"'+(tsukimonoSearch.sort==="danger"?' selected':'')+'>危険度の高い順</option>'
++ '<option value="risk"'+(tsukimonoSearch.sort==="risk"?' selected':'')+'>管理リスクの高い順</option>'
 + '<option value="recent"'+(tsukimonoSearch.sort==="recent"?' selected':'')+'>最終確認の新しい順</option>'
 + '<option value="id"'+(tsukimonoSearch.sort==="id"?' selected':'')+'>登録番号順</option>'
 + '</select></div></form>'
@@ -9247,7 +9392,8 @@ if(kind === "staff"){
     + (c.type === "複合性" && comps.length? "（"+comps.join("・")+"）"
       : (c.sub? "（"+c.sub+"）": ""));
   rows = [["区分", "協力憑物（"+c.id+"）"], ["分類", classification],
-    ["危険度", tsukimonoDanger(c)], ["顕現形態", c.manifestation],
+    ["危険度", tsukimonoDanger(c)], ["現在の管理リスク", tsukimonoRisk(c)],
+    ["顕現形態", c.manifestation],
     ["場所・事案サイト", ((c.site || "")+(c.area? "（"+c.area+"）": ""))],
     ["担当部署", c.dept], ["概要", c.summary]];
 }
@@ -11401,19 +11547,20 @@ const updateTsukimono = ()=>{
 tsukimonoSearch.keyword = document.getElementById("tKw").value;
 tsukimonoSearch.type = document.getElementById("tType").value;
 tsukimonoSearch.danger = document.getElementById("tDanger").value;
+tsukimonoSearch.risk = document.getElementById("tRisk").value;
 tsukimonoSearch.owner = document.getElementById("tOwner").value;
 tsukimonoSearch.sort = document.getElementById("tSort").value;
 document.getElementById("tsukimonoResults").innerHTML = tsukimonoResultsHtml(filteredTsukimono());
 bindCardToggles(); bindSheetButtons();
 };
 tsukimonoForm.addEventListener("submit",e=>{ e.preventDefault(); updateTsukimono();});
-["tKw","tType","tDanger","tOwner","tSort"].forEach(id=>{
+["tKw","tType","tDanger","tRisk","tOwner","tSort"].forEach(id=>{
 document.getElementById(id).addEventListener("input",updateTsukimono);
 document.getElementById(id).addEventListener("change",updateTsukimono);
 });
 const tsukimonoClear = document.querySelector("[data-tsukimono-clear]");
 if(tsukimonoClear) tsukimonoClear.addEventListener("click",()=>{
-tsukimonoSearch = { keyword:"", type:"すべて", danger:"すべて", sort:"danger", owner:"すべて"};
+tsukimonoSearch = { keyword:"", type:"すべて", danger:"すべて", risk:"すべて", sort:"danger", owner:"すべて"};
 route();
 });
 }
@@ -11597,6 +11744,8 @@ ownerId:participantUser.id, creator:participantUser.name });
 const list = staff? STAFF_MEMBERS: TSUKIMONO_RECORDS;
 const editing = editingChar && editingChar.kind===kind
 ? list.find(c=>c.id===editingChar.id): null;
+const assessment = staff? null: dangerAssessmentFromEvaluations(evaluations,
+{contracts, site:get("site"), area:get("area"), type:get("type")});
 let char;
 if(staff){
 char = Object.assign({}, common, {
@@ -11616,9 +11765,13 @@ registeredYear:get("registeredYear"), manifestation:get("manifestation"),
 type:get("type"), sub:get("sub"),
 classificationComponents: getAll("classificationComponents").filter(Boolean),
 uniqueAbilities,
-/* 危険度は憑物個体評価の総合で自動判定して保存する（判定保留時は従来値を維持） */
-danger:(()=>{ const a = dangerAssessmentFromEvaluations(evaluations);
-return a? a.danger: (editing && editing.danger) || "中"; })(),
+/* 危険度・現在の管理リスクは自動判定して保存する（判定保留時は従来値を維持） */
+danger:assessment? assessment.danger: (editing && editing.danger) || "中",
+managementRisk:assessment? assessment.risk
+: (editing && editing.managementRisk) || (editing && editing.danger) || "中",
+dangerScore:assessment? assessment.score: (editing? editing.dangerScore: null),
+managementRiskScore:assessment? assessment.riskScore
+: (editing? editing.managementRiskScore: null),
 site:get("site"), area:get("area"),
 dept:get("dept"), lastSeen: editing? editing.lastSeen: "2226-12-22",
 contractor: contracts.length? contracts[0].partner: "",
@@ -12083,6 +12236,26 @@ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); toggle(); }
 }
 /* 登録票フォームの動的な部品（技能レベル・専門分野・契約・固有能力・画像・秘密） */
 function bindSheetForm(form){
+/* 憑物個体評価・契約・場所・分類を変えると、危険度と現在の管理リスクの
+   自動判定表示（01と03）をその場で更新する */
+const refreshDangerAuto = ()=>{
+const evalSelects = form.querySelectorAll('select[name^="eval_"]');
+if(!evalSelects.length) return;
+const evaluations = {};
+evalSelects.forEach(sel=>{ evaluations[sel.name.slice(5)] = sel.value; });
+const contracts = [...form.querySelectorAll("[data-contract-card]")].map(card=>({
+partner:card.querySelector('[name="contractPartner"]').value.trim(),
+name:card.querySelector('[name="contractName"]').value.trim(),
+condition:card.querySelector('[name="contractCondition"]').value.trim(),
+strength:Number(card.querySelector('[name="contractStrength"]').value)||0,
+erosion:Number(card.querySelector('[name="contractErosion"]').value)||0
+})).filter(ct=>ct.partner || ct.name || ct.condition);
+const field = name => { const el = form.querySelector('[name="'+name+'"]');
+return el? el.value: ""; };
+const html = dangerAutoHtml(dangerAssessmentFromEvaluations(evaluations,
+{contracts, site:field("site"), area:field("area"), type:field("type")}));
+form.querySelectorAll("[data-danger-auto]").forEach(el=>{ el.innerHTML = html; });
+};
 form.addEventListener("click",e=>{
 const levelBtn = e.target.closest("[data-level-btn]");
 if(levelBtn){
@@ -12105,6 +12278,7 @@ b.classList.toggle("selected", Number(b.dataset.numBtn) === value);
 b.setAttribute("aria-pressed", String(Number(b.dataset.numBtn) === value));
 });
 group.querySelector('input[type="hidden"]').value = value;
+refreshDangerAuto();
 return;
 }
 const addSpec = e.target.closest("[data-add-spec]");
@@ -12122,12 +12296,14 @@ if(removeSpec){ removeSpec.closest("[data-spec-item]").remove(); return; }
 if(e.target.closest("[data-add-contract]")){
 const box = form.querySelector("#contractsContainer");
 box.insertAdjacentHTML("beforeend", contractCardHtml(null));
+refreshDangerAuto();
 const input = box.lastElementChild.querySelector('input[name="contractPartner"]');
 if(input) input.focus();
 return;
 }
 const removeContract = e.target.closest("[data-remove-contract]");
-if(removeContract){ removeContract.closest("[data-contract-card]").remove(); return; }
+if(removeContract){ removeContract.closest("[data-contract-card]").remove();
+refreshDangerAuto(); return; }
 if(e.target.closest("[data-add-unique]")){
 const list = form.querySelector("#uniqueAbilityList");
 if(list){
@@ -12194,17 +12370,16 @@ if(subSelect) setSelectOptions(subSelect, tsukimonoSubOptions(typeSelect.value),
 subSelect.value === typeSelect.value? "": subSelect.value);
 });
 }
-/* 憑物個体評価を変えると、危険度の自動判定表示（01と03）をその場で更新する */
-const evalSelects = form.querySelectorAll('select[name^="eval_"]');
-if(evalSelects.length){
-const refreshDangerAuto = ()=>{
-const evaluations = {};
-evalSelects.forEach(sel=>{ evaluations[sel.name.slice(5)] = sel.value; });
-const html = dangerAutoHtml(dangerAssessmentFromEvaluations(evaluations));
-form.querySelectorAll("[data-danger-auto]").forEach(el=>{ el.innerHTML = html; });
-};
-evalSelects.forEach(sel=>sel.addEventListener("change", refreshDangerAuto));
-}
+form.querySelectorAll('select[name^="eval_"], [name="site"], [name="area"], [name="type"],'
++ ' [name="contractPartner"], [name="contractName"], [name="contractCondition"]')
+.forEach(el=>{
+el.addEventListener("change", refreshDangerAuto);
+el.addEventListener("input", refreshDangerAuto);
+});
+/* 契約カードは後から追加されるため、入力はフォーム全体で拾う */
+form.addEventListener("input", e=>{
+if(e.target.name && e.target.name.startsWith("contract")) refreshDangerAuto();
+});
 const imageInput = form.querySelector("#sheetImageInput");
 if(imageInput){
 imageInput.addEventListener("change",()=>{
