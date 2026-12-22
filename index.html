@@ -2975,57 +2975,80 @@ font-size:.8rem;white-space:normal;text-align:center;box-shadow:none}
 }
 @media(prefers-reduced-motion:reduce){.mayo-room{transition:none}}
 
-/* 登録キャラクターのアイコン・登録画像の大きさ（小／中／大）。
-   大が今までの大きさで、小・中はそこから縮める。
-   一覧カード・登録票の画像は大きく、まよちゃんねるのアイコンは
-   押せる大きさを保つため控えめに縮める */
-body{--char-img-scale:1;--char-icon-scale:1}
-body.char-icon-m{--char-img-scale:.76;--char-icon-scale:.88}
-body.char-icon-s{--char-img-scale:.54;--char-icon-scale:.76}
-.sheet-card-image{height:calc(190px*var(--char-img-scale))}
-.sheet-detail-image{height:calc(330px*var(--char-img-scale))}
-@media(min-width:621px){
-.sheet-detail-head{grid-template-columns:calc(250px*var(--char-img-scale)) minmax(0,1fr)}
+/* 一覧に並ぶ登録票の四角（カード）自体の大きさ（小／中／大）。
+   大が今までの大きさ。小・中は画像欄だけでなく、カードの幅・高さ・
+   中の文字や余白までまとめて縮め、1行に並ぶ数も増える。
+   登録票の詳細ページの画像や、まよちゃんねるのアイコンは変えない */
+body{--reg-card-scale:1;--reg-card-text:1}
+body.reg-card-m{--reg-card-scale:.78;--reg-card-text:.9}
+body.reg-card-s{--reg-card-scale:.6;--reg-card-text:.8}
+/* カードの幅（列の細さ） */
+body.reg-card-m .reg-card-grid{grid-template-columns:repeat(auto-fill,minmax(min(228px,100%),1fr));gap:12px}
+body.reg-card-s .reg-card-grid{grid-template-columns:repeat(auto-fill,minmax(min(168px,100%),1fr));gap:10px}
+@media(min-width:560px) and (max-width:720px){
+body.reg-card-m .reg-card-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+body.reg-card-s .reg-card-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
-@media(max-width:620px){.sheet-detail-image{height:calc(320px*var(--char-img-scale))}}
-@media(max-width:480px){.sheet-detail-image{height:calc(260px*var(--char-img-scale))}}
-.mayo-avatar{width:calc(52px*var(--char-icon-scale));height:calc(52px*var(--char-icon-scale));
-font-size:calc(1.5rem*var(--char-icon-scale))}
-.mayo-avatar.small{width:calc(36px*var(--char-icon-scale));height:calc(36px*var(--char-icon-scale));
-font-size:calc(1.05rem*var(--char-icon-scale))}
-.mayo-panel-notice .mayo-avatar.small{width:calc(40px*var(--char-icon-scale));
-height:calc(40px*var(--char-icon-scale))}
-.mayo-avatar.mini{width:calc(34px*var(--char-icon-scale));height:calc(34px*var(--char-icon-scale));
-font-size:calc(.95rem*var(--char-icon-scale))}
-.mayo-avatar.sender{width:calc(44px*var(--char-icon-scale));height:calc(44px*var(--char-icon-scale));
-font-size:calc(1.05rem*var(--char-icon-scale))}
-.mayo-avatar.profile{width:calc(72px*var(--char-icon-scale));height:calc(72px*var(--char-icon-scale));
-font-size:calc(1.9rem*var(--char-icon-scale))}
-.mayo-greet .mayo-avatar{width:calc(56px*var(--char-icon-scale));height:calc(56px*var(--char-icon-scale));
-font-size:calc(1.6rem*var(--char-icon-scale))}
-.mayo-gate .mayo-avatar{width:calc(80px*var(--char-icon-scale));height:calc(80px*var(--char-icon-scale));
-font-size:calc(2.1rem*var(--char-icon-scale))}
-@media(max-width:560px){
-.mayo-greet .mayo-avatar{width:calc(50px*var(--char-icon-scale));height:calc(50px*var(--char-icon-scale));
-font-size:calc(1.4rem*var(--char-icon-scale))}
+@media(max-width:559px){
+body.reg-card-m .reg-card-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+body.reg-card-s .reg-card-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+}
+/* カードの中身も同じ割合で縮める（文字は読みやすさのため控えめに） */
+.reg-card-grid .sheet-card-image{height:calc(190px*var(--reg-card-scale))}
+.reg-card-grid .sheet-no-image{font-size:calc(1.05rem*var(--reg-card-text))}
+.reg-card-grid .sheet-card-body{padding:calc(16px*var(--reg-card-scale)) calc(18px*var(--reg-card-scale)) calc(18px*var(--reg-card-scale))}
+.reg-card-grid .sheet-card-type{font-size:calc(.66rem*var(--reg-card-text));
+letter-spacing:calc(.2em*var(--reg-card-scale));overflow-wrap:anywhere}
+.reg-card-grid .sheet-card-name{font-size:calc(1.375rem*var(--reg-card-text));overflow-wrap:anywhere}
+.reg-card-grid .sheet-card-yomi{font-size:calc(.72rem*var(--reg-card-text))}
+.reg-card-grid .sheet-card-realname{font-size:calc(.78rem*var(--reg-card-text))}
+.reg-card-grid .self-badge{font-size:calc(.68rem*var(--reg-card-text));
+padding:1px calc(9px*var(--reg-card-scale));margin-left:calc(8px*var(--reg-card-scale))}
+.reg-card-grid .tsukimono-badges{gap:calc(8px*var(--reg-card-scale));
+margin-bottom:calc(12px*var(--reg-card-scale))}
+.reg-card-grid .danger-badge,.reg-card-grid .type-badge{
+font-size:calc(.75rem*var(--reg-card-text));padding:2px calc(10px*var(--reg-card-scale))}
+.reg-card-grid .tsukimono-status{font-size:calc(.8125rem*var(--reg-card-text))}
+.reg-card-grid .status-dot{width:calc(9px*var(--reg-card-scale));height:calc(9px*var(--reg-card-scale));
+margin-right:calc(6px*var(--reg-card-scale))}
+.reg-card-grid .sheet-card-info{margin-top:calc(11px*var(--reg-card-scale));
+padding-top:calc(11px*var(--reg-card-scale));gap:calc(4px*var(--reg-card-scale));
+font-size:calc(.8rem*var(--reg-card-text))}
+.reg-card-grid .sheet-card-info .info-row{gap:calc(12px*var(--reg-card-scale))}
+.reg-card-grid .sheet-card-info .info-row span:first-child{flex-shrink:0}
+.reg-card-grid .sheet-card-info .info-row span:last-child{min-width:0;overflow-wrap:anywhere}
+.reg-card-grid .sheet-card-foot{padding-top:calc(14px*var(--reg-card-scale));
+gap:calc(8px*var(--reg-card-scale))}
+.reg-card-grid .sheet-pub{font-size:calc(.72rem*var(--reg-card-text))}
+.reg-card-grid .sheet-btn,.reg-card-grid .pp-btn{
+font-size:calc(.8rem*var(--reg-card-text));
+padding:calc(8px*var(--reg-card-scale)) calc(16px*var(--reg-card-scale));
+min-height:calc(44px*var(--reg-card-scale))}
+.reg-card-grid .pp-btn.small{font-size:calc(.78rem*var(--reg-card-text));
+padding:calc(6px*var(--reg-card-scale)) calc(12px*var(--reg-card-scale));
+min-height:calc(40px*var(--reg-card-scale))}
+.reg-card-grid .pp-card-actions{gap:calc(8px*var(--reg-card-scale));
+margin-top:calc(12px*var(--reg-card-scale));padding-top:calc(12px*var(--reg-card-scale))}
+/* 大（倍率1）は今までの見た目のままにするための合わせ */
+@media(min-width:721px){
+.reg-card-grid .sheet-btn,.reg-card-grid .pp-btn{min-height:calc(38px*var(--reg-card-scale))}
+.reg-card-grid .pp-btn.small{min-height:calc(36px*var(--reg-card-scale))}
+}
+@media(max-width:720px){
+.reg-card-grid .sheet-card-body{padding:calc(14px*var(--reg-card-scale))}
 }
 /* 大きさの切替（小・中・大） */
-.char-icon-size{display:inline-flex;align-items:center;gap:8px;font-size:.8rem}
-.char-icon-size .cis-label{font-weight:700;white-space:nowrap}
-.char-icon-size .cis-btns{display:inline-flex;border:1px solid var(--pp-line,#cbd5e1);
+.reg-card-size{display:inline-flex;align-items:center;gap:8px;font-size:.8rem}
+.reg-card-size .cis-label{font-weight:700;white-space:nowrap}
+.reg-card-size .cis-btns{display:inline-flex;border:1px solid var(--pp-line,#cbd5e1);
 border-radius:999px;overflow:hidden;background:var(--pp-panel,#fff)}
-.char-icon-size button{border:0;background:transparent;color:inherit;cursor:pointer;
+.reg-card-size button{border:0;background:transparent;color:inherit;cursor:pointer;
 font:inherit;min-width:40px;min-height:36px;padding:5px 11px;line-height:1.2}
-.char-icon-size button+button{border-left:1px solid var(--pp-line,#cbd5e1)}
-.char-icon-size button[aria-pressed="true"]{background:var(--pp-accent,#40566b);
+.reg-card-size button+button{border-left:1px solid var(--pp-line,#cbd5e1)}
+.reg-card-size button[aria-pressed="true"]{background:var(--pp-accent,#40566b);
 color:#fff;font-weight:700}
-.char-icon-size button:focus-visible{outline:2px solid var(--pp-accent2,#0077a8);outline-offset:2px}
-.char-icon-size-row{display:flex;justify-content:flex-end;margin:0 0 12px}
-.mayo-page .char-icon-size{color:var(--mayo-ink)}
-.mayo-page .char-icon-size .cis-btns{border-color:var(--mayo-line)}
-.mayo-page .char-icon-size button+button{border-left-color:var(--mayo-line)}
-.mayo-page .char-icon-size button[aria-pressed="true"]{background:var(--mayo-ai)}
-.mayo-page .char-icon-size button:focus-visible{outline-color:var(--mayo-ai)}
+.reg-card-size button:focus-visible{outline:2px solid var(--pp-accent2,#0077a8);outline-offset:2px}
+.reg-card-size-row{display:flex;justify-content:flex-end;margin:0 0 12px}
 </style>
 </head>
 <body>
@@ -5075,7 +5098,7 @@ let loginBusy = false;
 let portalTab = "home"; /* home / mine / others / targets / sites / archive / hyakki / chat（登録者相談所） / notices / operator。まよちゃんねるは別ページ（#/mayochan） */
 let portalTheme = "light"; /* light / dark（この画面を開いている間だけ保持） */
 let portalSideFolded = { menu:false, other:false }; /* 左メニューバー「メニュー」「その他」の折りたたみ（この画面を開いている間だけ保持） */
-let charIconSize = "large"; /* 登録キャラクターのアイコン・登録画像の大きさ small / medium / large（large が今までの大きさ。この画面を開いている間だけ保持） */
+let regCardSize = "large"; /* 一覧に並ぶ登録票の四角（カード）自体の大きさ small / medium / large（large が今までの大きさ。この画面を開いている間だけ保持） */
 let mineKind = "staff"; /* staff / tsukimono */
 let othersKind = "staff";
 let noticeCat = "すべて";
@@ -5892,14 +5915,14 @@ return '<header class="intra-top"><div class="intra-top-inner">'
 : '<a class="intra-public-link" href="#/home">公開サイトへ戻る</a>')
 + '</div></div></header>';
 }
-/* 登録キャラクターのアイコン・登録画像の大きさ切替（小／中／大。大が今までの大きさ） */
-function charIconSizeHtml(showLabel){
-return '<span class="char-icon-size" role="group" aria-label="登録キャラクターのアイコンの大きさ">'
-+ (showLabel===false? '': '<span class="cis-label">登録アイコン</span>')
+/* 一覧に並ぶ登録票の四角（カード）自体の大きさ切替（小／中／大。大が今までの大きさ） */
+function regCardSizeHtml(showLabel){
+return '<span class="reg-card-size" role="group" aria-label="一覧の登録票の大きさ">'
++ (showLabel===false? '': '<span class="cis-label">登録票</span>')
 + '<span class="cis-btns">'
 + [["small","小"],["medium","中"],["large","大"]].map(([v,label])=>
-'<button type="button" data-char-icon-size="'+v+'" aria-pressed="'
-+ String(charIconSize===v)+'" title="'+label+'">'+label+'</button>').join("")
+'<button type="button" data-reg-card-size="'+v+'" aria-pressed="'
++ String(regCardSize===v)+'" title="'+label+'">'+label+'</button>').join("")
 + '</span></span>';
 }
 function loginStepsHtml(current){
@@ -6460,7 +6483,6 @@ const noteValue = staff? c.note: (c.note || c.taboo);
 return '<div class="sheet-form-head"><div class="pp-actions" style="margin:0 0 14px">'
 + '<button type="button" class="sheet-btn secondary" data-sheet-back>一覧へ戻る</button>'
 + (isMine(c)? '<button type="button" class="sheet-btn" data-char-edit="'+kind+':'+esc(c.id)+'">この登録票を編集</button>': '')
-+ '<span style="margin-left:auto">'+charIconSizeHtml()+'</span>'
 + '</div></div>'
 + '<div class="sheet-detail-head">'
 + '<div class="sheet-detail-image">'+(img? '<img src="'+esc(img)+'" alt="'+esc(c.name)+'の画像">'
@@ -6926,9 +6948,9 @@ return '<div class="intra-page-head"><h1>自分の担当登録</h1>'
 + '憑物は、人間に協力する協力憑物として登録され、登録名（呼び名）で表示されます。本名（真名）は登録票に分けて記録されます。</p></div>'
 + portalMsgHtml()
 + subtabsHtml(mineKind, mineS.length, mineT.length, "mine-kind")
-+ '<div class="char-icon-size-row">'+charIconSizeHtml()+'</div>'
++ '<div class="reg-card-size-row">'+regCardSizeHtml()+'</div>'
 + (list.length
-? '<div class="staff-grid" style="margin-bottom:16px">'
+? '<div class="staff-grid reg-card-grid" style="margin-bottom:16px">'
 + list.map(c=> mineKind==="staff"? staffCard(c,true): tsukimonoCard(c,true)).join("")+'</div>'
 : '<div class="news-empty" style="margin-bottom:16px">'
 + (mineKind==="staff"? "職員": "憑物")+'の登録はまだありません。下のフォームから登録できます。</div>')
@@ -6977,17 +6999,17 @@ return '<div class="intra-page-head"><h1>職員・協力憑物名簿</h1>'
 + (othersKind==="tsukimono"
 ? '<div class="chip-row"><button type="button" class="chip" data-portal-tab="targets">処置すべき憑物は「処置対象憑物一覧」へ</button></div>'
 : '')
-+ '<div class="char-icon-size-row">'+charIconSizeHtml()+'</div>'
++ '<div class="reg-card-size-row">'+regCardSizeHtml()+'</div>'
 + body;
 }
 function staffResultsHtml(list){
 return '<p class="result-count">'+list.length+'名の登録職員が該当します（全'+allStaff().filter(isPublished).length+'名）</p>'
-+ (list.length? '<div class="staff-grid">'+list.map(s=>staffCard(s,false)).join("")+'</div>'
++ (list.length? '<div class="staff-grid reg-card-grid">'+list.map(s=>staffCard(s,false)).join("")+'</div>'
 : '<div class="news-empty">該当する登録はありません。条件を変更してお試しください。</div>');
 }
 function tsukimonoResultsHtml(list){
 return '<p class="result-count">'+list.length+'件の協力憑物が該当します（全'+allTsukimono().filter(isPublished).length+'件）</p>'
-+ (list.length? '<div class="staff-grid">'+list.map(r=>tsukimonoCard(r,false)).join("")+'</div>'
++ (list.length? '<div class="staff-grid reg-card-grid">'+list.map(r=>tsukimonoCard(r,false)).join("")+'</div>'
 : '<div class="news-empty">該当する登録はありません。条件を変更してお試しください。</div>');
 }
 
@@ -8754,7 +8776,6 @@ return '<header class="mayo-head">'
     + '<button type="button" class="mayo-pill" data-participant-logout>ログアウト</button>'
   : '<a class="mayo-pill" href="#/home">公開サイトへ戻る</a>')
 + '</nav>'
-+ (loggedIn? charIconSizeHtml(): '')
 + '</header>';
 }
 function viewMayochan(){
@@ -9277,7 +9298,7 @@ return '<div class="intra participant-portal theme-'+portalTheme+(hyakkiNoiseOn(
 + '<div class="side-panel"><h3>表示</h3><dl class="side-info">'
 + '<dt>テーマ</dt><dd>'+(portalTheme==="dark"? "ダークモード": "ライトモード")
 + '　<button type="button" class="pp-btn small" data-theme-toggle>切り替える</button></dd>'
-+ '<dt>登録アイコン</dt><dd>'+charIconSizeHtml(false)+'</dd>'
++ '<dt>一覧の登録票</dt><dd>'+regCardSizeHtml(false)+'</dd>'
 + '<dt>百鬼夜行</dt><dd><span id="hyakkiNoiseStatus">'+esc(hyakkiNoiseUi().status)+'</span></dd>'
 + '<dt>登録者</dt><dd>'+esc(u.name)+(isOperator()? '（運営者）': '')+'</dd>'
 + '<dt>登録番号</dt><dd>'+esc(u.id)+'</dd>'
@@ -10421,8 +10442,8 @@ document.body.classList.toggle("portal-dark", page==="staff-portal" && !!partici
 document.body.classList.toggle("portal-light", page==="staff-portal" && !!participantUser && portalTheme!=="dark");
 document.body.classList.toggle("archive-mode", page==="staff-portal" && !!participantUser && portalTab==="archive");
 document.body.classList.toggle("mayochan-mode", page==="mayochan");
-document.body.classList.toggle("char-icon-s", charIconSize==="small");
-document.body.classList.toggle("char-icon-m", charIconSize==="medium");
+document.body.classList.toggle("reg-card-s", regCardSize==="small");
+document.body.classList.toggle("reg-card-m", regCardSize==="medium");
 document.body.classList.toggle("hyakki-noise", page==="staff-portal" && !!participantUser && hyakkiNoiseOn());
 document.body.classList.toggle("editor-page", page==="edit");
 document.body.classList.toggle("emergency-page", page==="emergency");
@@ -10628,15 +10649,15 @@ portalTheme = portalTheme==="dark"? "light": "dark";
 rerenderPortal(true);
 });
 });
-/* 登録キャラクターのアイコン・登録画像の大きさ（小／中／大。大が今までの大きさ）。
+/* 一覧に並ぶ登録票の四角（カード）自体の大きさ（小／中／大。大が今までの大きさ）。
    描き直さずその場で変えるので、スクロール位置や下書きはそのまま */
-document.querySelectorAll("[data-char-icon-size]").forEach(btn=>{
+document.querySelectorAll("[data-reg-card-size]").forEach(btn=>{
 btn.addEventListener("click",()=>{
-charIconSize = btn.dataset.charIconSize;
-document.body.classList.toggle("char-icon-s", charIconSize==="small");
-document.body.classList.toggle("char-icon-m", charIconSize==="medium");
-document.querySelectorAll("[data-char-icon-size]").forEach(b=>
-b.setAttribute("aria-pressed", String(b.dataset.charIconSize===charIconSize)));
+regCardSize = btn.dataset.regCardSize;
+document.body.classList.toggle("reg-card-s", regCardSize==="small");
+document.body.classList.toggle("reg-card-m", regCardSize==="medium");
+document.querySelectorAll("[data-reg-card-size]").forEach(b=>
+b.setAttribute("aria-pressed", String(b.dataset.regCardSize===regCardSize)));
 });
 });
 /* 左メニューバー「メニュー」「その他」の折りたたみ。
