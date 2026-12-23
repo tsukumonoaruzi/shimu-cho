@@ -4429,11 +4429,6 @@ if(phase==="ended") return "警戒時間は終了しました。警戒解除の�
 if(phase==="period") return "年末年始の警戒週間中です。夜間は警戒をお願いします";
 return "年末年始の夜間は警戒をお願いします";
 }
-function hyakkiSideBadge(){
-const h = hyakkiUpcoming()[0];
-return h.state==="ended"? "次回未定": "今年 "+h.month+"/"+h.day;
-}
-
 /* 警戒時間中のノイズ表示：警戒時間に入ると自動で入る。
 事前の表示確認は行わず、警戒時間中は止める操作もできない。
 警戒時間が終わるまで、表示の乱れは続く。 */
@@ -10618,8 +10613,7 @@ return '<div class="intra participant-portal theme-'+portalTheme+(hyakkiNoiseOn(
 + '<ul class="side-nav" id="portalSideMenu"'+(portalSideFolded.menu? ' hidden': '')+'>'
 + PORTAL_TABS.filter(([k])=>k!=="operator" || isOperator()).map(([k,label])=>'<li><button type="button" data-portal-tab="'+k+'"'
 + (portalTab===k? ' aria-current="page"': '')+'>'+label+(k==="archive"? ' <span aria-hidden="true">↗</span>': '')
-  + (k==="hyakki"? '<span class="cnt">'+hyakkiSideBadge()+'</span>'
-  : k==="notices" && (unreadNotices || urgentCount)? '<span class="cnt">'
+  + (k==="notices" && (unreadNotices || urgentCount)? '<span class="cnt">'
     + (unreadNotices? '未読 '+unreadNotices: '')
     + (unreadNotices && urgentCount? '・': '')
     + (urgentCount? '緊急 '+urgentCount: '')+'</span>'
