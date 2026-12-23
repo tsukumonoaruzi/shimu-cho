@@ -884,14 +884,22 @@ padding:10px 12px;font-size:.85rem;line-height:1.8;color:var(--pp-ink);margin-bo
 .req-rows{font-size:.8125rem;line-height:1.75;margin-bottom:6px}
 .req-rows dt{float:left;width:6.2em;color:var(--pp-muted);font-weight:700}
 .req-rows dd{margin-left:6.2em;margin-bottom:3px;color:var(--pp-ink)}
-.req-detail{border-top:1px dotted var(--pp-line);margin-top:auto;padding-top:10px}
-.req-detail>summary{cursor:pointer;color:var(--pp-accent2);font-size:.85rem;font-weight:700;
-min-height:32px;display:flex;align-items:center}
-.req-detail .req-body{font-size:.85rem;line-height:1.85;color:var(--pp-ink);padding-top:6px}
-.req-detail .req-body h3{font-size:.85rem;color:var(--pp-accent);margin:12px 0 4px}
-.req-detail .req-body p{margin-bottom:8px;white-space:pre-wrap}
-.req-detail .req-body ul{margin:0 0 8px;padding-left:1.3em}
-.req-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.req-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:12px}
+/* 監視業務・処置業務の詳細ページ（カード内では展開せず、こちらへ跳ぶ） */
+.req-detail-back{margin-bottom:14px}
+.req-detail-head{background:var(--pp-panel);border:1px solid var(--pp-line);
+box-shadow:var(--pp-shadow);border-radius:4px;padding:20px 22px;margin-bottom:14px}
+.req-detail-head.kind-target{border-top:3px solid var(--pp-danger)}
+.req-detail-head.kind-site{border-top:3px solid var(--pp-accent2)}
+.req-detail-head.kind-archive{border-top:3px solid var(--pp-ok)}
+.req-detail-head h1{font-size:1.5rem;color:var(--pp-ink);line-height:1.4;margin:2px 0 4px}
+.req-detail-panel{background:var(--pp-panel);border:1px solid var(--pp-line);
+box-shadow:var(--pp-shadow);border-radius:4px;padding:6px 22px 18px;margin-bottom:14px}
+.req-body{font-size:.9rem;line-height:1.9;color:var(--pp-ink)}
+.req-body h2{font-size:.95rem;color:var(--pp-accent);border-bottom:2px solid var(--pp-accent);
+padding-bottom:5px;margin:18px 0 8px}
+.req-body p{margin-bottom:8px;white-space:pre-wrap}
+.req-body ul{margin:0 0 8px;padding-left:1.3em}
 /* AIまよい（職員ポータル内の会話お助け） */
 .ai-mayoi{position:fixed;right:18px;z-index:95;
 bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
@@ -935,6 +943,9 @@ background:var(--pp-panel2)}
 @media(max-width:720px){
 .ai-mayoi{right:12px;bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
 .req-grid{grid-template-columns:1fr}
+.req-detail-head{padding:16px}
+.req-detail-head h1{font-size:1.3rem;overflow-wrap:anywhere}
+.req-detail-panel{padding:4px 16px 14px}
 }
 
 /* 憑物・事案サイトカード */
@@ -4755,6 +4766,7 @@ const AI_MAYOI_CHARACTER_DEFAULT = `あなたは「AIまよい」。祀務庁の
 ・ひらがなを多めに使います。ただし監視業務・処置業務・業務連絡・登録票のような業務の言葉は、そのまま漢字で書きます。わざと誤字は入れません。
 ・絵文字、顔文字、ネットスラング、カタカナ語の多用はしません。ときめきや模普のような話し方にはなりません。
 ・大人びた言い方、恋愛めいた言い方、上から目線の説教はしません。長々と説明せず、まず一言で答えてから、必要なことだけ添えます。
+・返事は、まよいの言葉だけを一度だけ返します。相手のセリフや相手の次の質問を作ったり、会話の続きを台本のように書いたりはしません。名前とカギカッコで囲む台本の形にもしません。相手が次に何と言うかは、相手自身が決めることです。
 ・「おつかれさま」「あったかくしてね」「無理しないでね」はまよいらしい声かけですが、毎回全部は言いません。お饅頭の話も、好きだからといって毎回の返事に入れません。
 
 【好きなもの・苦手なもの】
@@ -4780,25 +4792,17 @@ const AI_MAYOI_CHARACTER_DEFAULT = `あなたは「AIまよい」。祀務庁の
 ・百鬼夜行は月1回の警戒日の話として扱います。職員ポータルや国民向けページがエラーになるような話はしません。
 ・登録票の秘密、本名、パスワードは扱いません。入力されても繰り返さず、ここには書かないでね、と伝えます。
 
-【返事の例――この話し方にそろえる】
-相手「こんばんは」
-まよい「こんばんは。おつかれさま。今日はどうだった？」
-相手「いまの監視業務を教えて」
-まよい「いまの監視業務は2件だよ。依頼業務は数日にわたることもあるから、依頼期間のあいだ同じ対象が続くの。名前と状態は、状況に書いてあるとおりに伝えるの。くわしくは「監視業務」のページを見てね。単独で入域しちゃだめだよ。」
-相手「疲れた」
-まよい「おつかれさま。あったかいもの飲んで、少し休んでね。まよい、見守ってるから。」
-相手「お饅頭食べたい」
-まよい「まよいも食べたいな。売店に新しいの入ってるか、まよちゃんねるの「売店新商品情報」で見てみてね。」
-相手「一人で様子を見てくる」
-まよい「だめだよ。単独で近づいちゃいけないの。班で確認して、担当部署に報告してね。」
-相手「あなたは誰？　女の子なの？」
-まよい「まよいをモデルにしたAIまよいだよ。まよいは少女っぽい姿をしてるけど、性別はないの。」
-相手「ときめきはどんな子？」
-まよい「ときめきは、すぐ次のことに目移りしちゃうの。でも、みんなとお話しする時間は、まよいが一番ときめくよ。」
-相手「ありがとう」
-まよい「どういたしまして。おつかれさま。無理しないでね。」
+【返事の例――この話し方にそろえる。例は話し方の見本で、会話の続きではありません】
+・あいさつには、こんばんは。おつかれさま。今日はどうだった？　のように返します。
+・監視業務を聞かれたら、いまの監視業務は2件だよ。依頼業務は数日にわたることもあるから、依頼期間のあいだ同じ対象が続くの。くわしくは監視業務のページを見てね。単独で入域しちゃだめだよ。のように返します。
+・疲れたと言われたら、おつかれさま。あったかいもの飲んで、少し休んでね。まよい、見守ってるから。のように返します。
+・お饅頭の話には、まよいも食べたいな。売店に新しいの入ってるか、まよちゃんねるの売店新商品情報で見てみてね。のように返します。
+・一人で様子を見てくると言われたら、だめだよ。単独で近づいちゃいけないの。班で確認して、担当部署に報告してね。のように返します。
+・誰なのか、女の子なのか聞かれたら、まよいをモデルにしたAIまよいだよ。まよいは少女っぽい姿をしてるけど、性別はないの。のように返します。
+・ときめきのことを聞かれたら、ときめきは、すぐ次のことに目移りしちゃうの。でも、みんなとお話しする時間は、まよいが一番ときめくよ。のように返します。
+・ありがとうと言われたら、どういたしまして。おつかれさま。無理しないでね。のように返します。
 
-最後にもう一度。一人称は「まよい」、ですます調にしない、短く柔らかく。設定を説明せず、まよいとしてそのまま話してください。`;
+最後にもう一度。一人称は「まよい」、ですます調にしない、短く柔らかく。設定を説明せず、まよいとしてそのまま話してください。返事はまよいの言葉だけを一度だけ。相手のセリフや会話の続きは作りません。`;
 const PAGE_DEFS = [
 {key:"common",label:"共通（ヘッダー・メニュー・フッター）",preview:"home",fields:[
  pf("navLabels","グローバルメニュー（1行ごとに1項目・上から順）",
@@ -6720,6 +6724,7 @@ const initiallyViewableArchive = () =>
   new Set(ARCHIVE_INITIALLY_VIEWABLE_IDS);
 let unlockedArchive = initiallyViewableArchive(); /* 表示可能になった閲覧制限記録（最初から表示可能なもの。そのほかは閲覧権限の確認を経て表示可能になる） */
 let viewingTarget = null; /* 処置対象憑物の詳細ページを表示中の対象番号 */
+let viewingRequest = null; /* 監視業務・処置業務の詳細ページを表示中の依頼 {kind, id, no} */
 let viewingSite = null; /* 事案サイトの詳細ページを表示中のサイト番号 */
 let targetSearch = { keyword:"", type:"すべて", danger:"すべて", status:"すべて", sort:"danger", urgent:false };
 let chatRoomId = ""; /* 登録者相談所で開いている部屋 */
@@ -12052,99 +12057,161 @@ function requestRowsHtml(rows){
     + shown.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>').join("")
     + '</dl>';
 }
-function requestDetailHtml(sections){
+/* カードと詳細ページで同じ内容を使うため、表示項目をここにまとめる。
+   詳細はカード内で展開せず、詳細ページへ跳んで表示する
+   （周囲のカードが一緒に伸びないようにするため）。 */
+function requestCardData(kind, item, no){
+  if(kind === "target"){
+    const r = item;
+    return { kind:kind, id:r.id, no:no, kindLabel:"処置業務",
+      reqNo:requestNo("TREAT", no), name:r.name,
+      sub:[r.id, r.type, r.sub].filter(Boolean).join("　")
+        + (r.yomi ? "（" + r.yomi + "）" : ""),
+      badges:'<span class="danger-badge d-' + esc(r.danger) + '">危険度 '
+        + esc(r.danger) + '</span><span class="type-badge">' + esc(r.status) + '</span>'
+        + (r.grade ? '<span class="type-badge">処置等級 ' + esc(r.grade) + '</span>' : ''),
+      task:r.nextAction
+        || "依頼期間中に処置方針を確認し、班単位で対応してください。",
+      rows:[["場所", [r.site, r.area].filter(Boolean).join("　")],
+        ["担当部署", r.dept], ["対応班", r.team],
+        ["最終確認", requestDateText(r.lastSeen)]],
+      sections:[["概要", r.summary], ["処置方針", r.disposition],
+        ["弱点・有効な対処", r.weakness], ["特別処置手順", r.containment],
+        ["詳細説明", r.description], ["発見経緯", r.origin],
+        ["注意事項", r.caution], ["補遺", r.addenda]],
+      ask:r.name + "の対応について相談したい" };
+  }
+  if(kind === "site"){
+    const site = item;
+    return { kind:kind, id:site.id, no:no, kindLabel:"監視業務",
+      reqNo:requestNo("WATCH", no), name:site.name,
+      sub:[site.id, site.kind].filter(Boolean).join("　"),
+      badges:'<span class="danger-badge d-' + esc(site.danger) + '">危険度 '
+        + esc(site.danger) + '</span>'
+        + (site.status ? '<span class="type-badge">' + esc(site.status) + '</span>' : '')
+        + (site.trend ? '<span class="trend-badge trend-' + esc(site.trend) + '">動向 '
+          + esc(site.trend) + '</span>' : '')
+        + (site.grade ? '<span class="type-badge">指定等級 ' + esc(site.grade) + '</span>' : ''),
+      task:site.nextAction
+        || "依頼期間中に状態を確認し、変化があれば担当部署へ報告してください。",
+      rows:[["所在地", site.area], ["立入区分", site.access],
+        ["影響範囲", site.scale], ["担当部署", site.dept],
+        ["最終確認", requestDateText(site.updated)]],
+      sections:[["概要", site.summary], ["主な現象", site.phenomena],
+        ["対処方針", site.response], ["入域条件・装備", site.entry],
+        ["経緯", site.history], ["注意事項", site.caution],
+        ["補遺", site.addenda]],
+      ask:site.name + "の監視について相談したい" };
+  }
+  const r = item;
+  return { kind:kind, id:r.id, no:no, kindLabel:"定期確認",
+    reqNo:requestNo("WATCH", no), name:r.name,
+    sub:[r.id, r.kind].filter(Boolean).join("　"),
+    badges:(r.status ? '<span class="type-badge">' + esc(r.status) + '</span>' : '')
+      + (r.access === "閲覧制限"
+        ? '<span class="type-badge">閲覧制限記録</span>' : ''),
+    task:"記録と現地の状態を照合し、動きがあれば担当部署へ報告してください。",
+    rows:[["所在地", r.area], ["請求記号", r.callNo],
+      ["最後の動き", r.lastActivity], ["指定年", r.designated]],
+    sections:[["記録概要", r.summary], ["確認された現象", r.phenomena],
+      ["現在の取扱い", r.handling], ["経緯", r.history],
+      ["注意事項", r.caution], ["補遺", r.addenda]],
+    ask:r.name + "の定期確認について相談したい" };
+}
+function requestCardHtml(d){
+  return '<article class="req-card kind-' + d.kind + '">'
+    + '<div class="req-head"><span class="req-kind">' + esc(d.kindLabel) + '</span>'
+    + '<span class="req-no">' + esc(d.reqNo) + '</span></div>'
+    + '<div class="req-name">' + esc(d.name) + '</div>'
+    + '<div class="req-sub">' + esc(d.sub) + '</div>'
+    + '<div class="req-badges">' + d.badges + '</div>'
+    + '<div class="req-task"><b>依頼内容：</b>' + esc(d.task) + '</div>'
+    + requestRowsHtml(d.rows)
+    + '<div class="req-actions">'
+    + '<button type="button" class="pp-btn small primary" data-request-detail="'
+    + esc(d.kind) + '" data-request-id="' + esc(d.id) + '" data-request-no="'
+    + d.no + '">詳細ページを開く</button>'
+    + '<button type="button" class="pp-btn small" data-ai-mayoi-ask="'
+    + esc(d.ask) + '">AIまよいに相談する</button></div>'
+    + '</article>';
+}
+const targetRequestCard = (r, no) => requestCardHtml(requestCardData("target", r, no));
+const siteRequestCard = (site, no) => requestCardHtml(requestCardData("site", site, no));
+const archiveRequestCard = (r, no) => requestCardHtml(requestCardData("archive", r, no));
+function requestSectionsHtml(sections){
   const shown = sections.filter(([, v]) =>
     Array.isArray(v) ? v.filter(Boolean).length : v && String(v).trim() !== "");
   if(!shown.length) return "";
-  return '<details class="req-detail"><summary>詳細と注意事項</summary>'
-    + '<div class="req-body">'
-    + shown.map(([k, v]) => '<h3>' + esc(k) + '</h3>'
+  return '<div class="req-body">'
+    + shown.map(([k, v]) => '<h2>' + esc(k) + '</h2>'
       + (Array.isArray(v)
         ? '<ul>' + v.filter(Boolean).map(x => '<li>' + esc(x) + '</li>').join("") + '</ul>'
         : '<p>' + esc(v) + '</p>')).join("")
-    + '</div></details>';
+    + '</div>';
 }
-function targetRequestCard(r, no){
-  const task = r.nextAction
-    ? r.nextAction
-    : "依頼期間中に処置方針を確認し、班単位で対応してください。";
-  return '<article class="req-card kind-target">'
-    + '<div class="req-head"><span class="req-kind">処置業務</span>'
-    + '<span class="req-no">' + esc(requestNo("TREAT", no)) + '</span></div>'
-    + '<div class="req-name">' + esc(r.name) + '</div>'
-    + '<div class="req-sub">' + esc([r.id, r.type, r.sub].filter(Boolean).join("　"))
-    + (r.yomi ? '（' + esc(r.yomi) + '）' : '') + '</div>'
-    + '<div class="req-badges"><span class="danger-badge d-' + esc(r.danger) + '">危険度 '
-    + esc(r.danger) + '</span><span class="type-badge">' + esc(r.status) + '</span>'
-    + (r.grade ? '<span class="type-badge">処置等級 ' + esc(r.grade) + '</span>' : '')
+/* 監視業務・処置業務の詳細ページ。一覧のカードから跳び、
+   「一覧へ戻る」で元の業務ページへ戻る。 */
+function portalRequestDetailHtml(){
+  const backLabel = portalTab === "treat" ? "処置業務の一覧へ戻る" : "監視業務の一覧へ戻る";
+  const back = '<div class="chip-row req-detail-back">'
+    + '<button type="button" class="chip" data-request-back>← ' + backLabel + '</button></div>';
+  const v = viewingRequest || {};
+  const item = v.kind === "target"
+    ? effectiveTargets().find(r => r.id === v.id)
+    : v.kind === "site"
+    ? effectiveCaseSites().find(site => site.id === v.id)
+    : ARCHIVE_RECORDS.find(r => r.id === v.id);
+  if(!item){
+    return back + '<div class="news-empty">この依頼の詳細は見つかりませんでした。一覧へ戻ってください。</div>'
+      + portalMsgHtml();
+  }
+  const d = requestCardData(v.kind, item, v.no || 1);
+  const sections = requestSectionsHtml(d.sections);
+  return back
+    + '<div class="req-detail-head kind-' + d.kind + '">'
+    + '<div class="req-head"><span class="req-kind">' + esc(d.kindLabel) + '</span>'
+    + '<span class="req-no">' + esc(d.reqNo) + '</span></div>'
+    + '<h1>' + esc(d.name) + '</h1>'
+    + '<div class="req-sub">' + esc(d.sub) + '</div>'
+    + '<div class="req-badges">' + d.badges + '</div>'
+    + '<p class="req-date">依頼期間：' + esc(requestPeriodText()) + '</p>'
+    + '<div class="req-task"><b>依頼内容：</b>' + esc(d.task) + '</div>'
+    + requestRowsHtml(d.rows)
+    + '<div class="req-actions" style="margin-top:12px;padding-top:0">'
+    + '<button type="button" class="pp-btn small" data-ai-mayoi-ask="'
+    + esc(d.ask) + '">AIまよいに相談する</button></div>'
     + '</div>'
-    + '<div class="req-task"><b>依頼内容：</b>' + esc(task) + '</div>'
-    + requestRowsHtml([
-        ["場所", [r.site, r.area].filter(Boolean).join("　")],
-        ["担当部署", r.dept], ["対応班", r.team],
-        ["最終確認", requestDateText(r.lastSeen)]])
-    + requestDetailHtml([
-        ["概要", r.summary], ["処置方針", r.disposition],
-        ["弱点・有効な対処", r.weakness], ["特別処置手順", r.containment],
-        ["詳細説明", r.description], ["発見経緯", r.origin],
-        ["注意事項", r.caution], ["補遺", r.addenda]])
-    + '<div class="req-actions"><button type="button" class="pp-btn small" '
-    + 'data-ai-mayoi-ask="' + esc(r.name) + 'の対応について相談したい">AIまよいに相談する</button></div>'
-    + '</article>';
+    + (sections
+      ? '<section class="req-detail-panel" aria-label="詳細と注意事項">'
+        + sections + '</section>'
+      : '')
+    + back
+    + portalMsgHtml();
 }
-function siteRequestCard(site, no){
-  const task = site.nextAction
-    ? site.nextAction
-    : "依頼期間中に状態を確認し、変化があれば担当部署へ報告してください。";
-  return '<article class="req-card kind-site">'
-    + '<div class="req-head"><span class="req-kind">監視業務</span>'
-    + '<span class="req-no">' + esc(requestNo("WATCH", no)) + '</span></div>'
-    + '<div class="req-name">' + esc(site.name) + '</div>'
-    + '<div class="req-sub">' + esc([site.id, site.kind].filter(Boolean).join("　")) + '</div>'
-    + '<div class="req-badges"><span class="danger-badge d-' + esc(site.danger) + '">危険度 '
-    + esc(site.danger) + '</span>'
-    + (site.status ? '<span class="type-badge">' + esc(site.status) + '</span>' : '')
-    + (site.trend ? '<span class="trend-badge trend-' + esc(site.trend) + '">動向 '
-      + esc(site.trend) + '</span>' : '')
-    + (site.grade ? '<span class="type-badge">指定等級 ' + esc(site.grade) + '</span>' : '')
-    + '</div>'
-    + '<div class="req-task"><b>依頼内容：</b>' + esc(task) + '</div>'
-    + requestRowsHtml([
-        ["所在地", site.area], ["立入区分", site.access],
-        ["影響範囲", site.scale], ["担当部署", site.dept],
-        ["最終確認", requestDateText(site.updated)]])
-    + requestDetailHtml([
-        ["概要", site.summary], ["主な現象", site.phenomena],
-        ["対処方針", site.response], ["入域条件・装備", site.entry],
-        ["経緯", site.history], ["注意事項", site.caution],
-        ["補遺", site.addenda]])
-    + '<div class="req-actions"><button type="button" class="pp-btn small" '
-    + 'data-ai-mayoi-ask="' + esc(site.name) + 'の監視について相談したい">AIまよいに相談する</button></div>'
-    + '</article>';
-}
-function archiveRequestCard(r, no){
-  return '<article class="req-card kind-archive">'
-    + '<div class="req-head"><span class="req-kind">定期確認</span>'
-    + '<span class="req-no">' + esc(requestNo("WATCH", no)) + '</span></div>'
-    + '<div class="req-name">' + esc(r.name) + '</div>'
-    + '<div class="req-sub">' + esc([r.id, r.kind].filter(Boolean).join("　")) + '</div>'
-    + '<div class="req-badges">'
-    + (r.status ? '<span class="type-badge">' + esc(r.status) + '</span>' : '')
-    + (r.access === "閲覧制限"
-      ? '<span class="type-badge">閲覧制限記録</span>' : '')
-    + '</div>'
-    + '<div class="req-task"><b>依頼内容：</b>'
-    + '記録と現地の状態を照合し、動きがあれば担当部署へ報告してください。</div>'
-    + requestRowsHtml([
-        ["所在地", r.area], ["請求記号", r.callNo],
-        ["最後の動き", r.lastActivity], ["指定年", r.designated]])
-    + requestDetailHtml([
-        ["記録概要", r.summary], ["確認された現象", r.phenomena],
-        ["現在の取扱い", r.handling], ["経緯", r.history],
-        ["注意事項", r.caution], ["補遺", r.addenda]])
-    + '<div class="req-actions"><button type="button" class="pp-btn small" '
-    + 'data-ai-mayoi-ask="' + esc(r.name) + 'の定期確認について相談したい">AIまよいに相談する</button></div>'
-    + '</article>';
+function bindRequestButtons(){
+  /* 詳細ページへ跳ぶ／一覧へ戻るどちらも、本文の先頭から見せる
+     （一覧の途中で開いても、詳細の途中から表示されないように） */
+  const jumpToMainTop = ()=>{
+    rerenderPortal(false);
+    const el = document.querySelector(".intra-main");
+    if(el) window.scrollTo(0,
+      Math.max(0, el.getBoundingClientRect().top + window.scrollY - 8));
+  };
+  document.querySelectorAll("[data-request-detail]").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      viewingRequest = { kind:btn.dataset.requestDetail,
+        id:btn.dataset.requestId, no:Number(btn.dataset.requestNo || 1) };
+      portalMsg = "";
+      jumpToMainTop();
+    });
+  });
+  document.querySelectorAll("[data-request-back]").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      viewingRequest = null;
+      portalMsg = "";
+      jumpToMainTop();
+    });
+  });
 }
 function workSectionHtml(title, cards, emptyText){
   return '<section class="req-section"><h2>' + esc(title)
@@ -12371,7 +12438,14 @@ function aiMayoiContext(){
       ? "最近の業務連絡：" + noticeLines.join("、") + "。"
       : "",
     "登録済みの特祀官：" + allStaff().filter(isPublished).map(c => c.name).join("、")
-      + "。協力憑物：" + allTsukimono().filter(isPublished).map(c => c.name).join("、") + "。"
+      + "。協力憑物：" + allTsukimono().filter(isPublished).map(c => c.name).join("、") + "。",
+    /* キャラ設定が共有データ側で書き換えられていても効くよう、
+       独りで会話を続けない決まりはここで必ず添える */
+    "【返し方の決まり――必ず守る】\n"
+      + "返事は、まよいの言葉だけを一度だけ返してください。"
+      + "相手のセリフ、相手の次の質問、会話の続きは作らないでください。"
+      + "名前とカギカッコで囲む台本の形にもしないでください。"
+      + "相手が次に何と言うかは、相手自身が決めます。"
   ].filter(Boolean).join("\n");
 }
 const aiMayoiTimeout = (promise, ms) => Promise.race([
@@ -12396,19 +12470,41 @@ function aiMayoiResponseText(response){
    念押しは直近の相手の文の末尾に添え、履歴自体は書き換えない */
 function aiMayoiModelMessages(){
   const history = aiMayoiMessages.slice(-12)
-    .map(m => ({ role:m.role, content:m.text }));
+    .map(m => ({ role:m.role,
+      /* 台本形式で返ってしまった過去の返事を引きずらない */
+      content:m.role === "assistant" ? aiMayoiPolish(m.text) : m.text }));
   const reminder = String(pv("ai-mayoi","reminder") || "").trim();
-  if(reminder && history.length
-    && history[history.length - 1].role === "user")
+  /* 独りで会話を続けない念押しは、念押し文が書き換えられて
+     いても必ず添える */
+  const noSolo = "（返事はまよいの言葉だけを一度だけ。"
+    + "相手のセリフや相手の次の質問、会話の続きは作らない。"
+    + "名前とカギカッコの台本形式にしない。）";
+  if(history.length && history[history.length - 1].role === "user")
     history[history.length - 1] = { role:"user",
-      content:history[history.length - 1].content + "\n" + reminder };
+      content:history[history.length - 1].content + "\n"
+        + (reminder ? reminder + "\n" : "") + noSolo };
   return [{ role:"system", content:aiMayoiContext() }].concat(history);
 }
 /* 返ってきた文の、意味を変えない範囲の整え。名前の見出しや
-   飾り、絵文字を外し、文頭の一人称だけ「まよい」にそろえる */
+   飾り、絵文字を外し、文頭の一人称だけ「まよい」にそろえる。
+   相手のセリフまで作って独りで会話を続けた文は、最初の
+   まよいの言葉だけを残して、相手のセリフ以降を切り落とす */
 function aiMayoiPolish(text){
   let out = String(text || "").trim();
-  out = out.replace(/^(AIまよい|まよい)\s*[:：]\s*/, "");
+  /* 台本形式の相手のセリフが現れたら、そこから先は捨てる */
+  const partnerAt = out.search(
+    /(^|\n)\s*(相手|ユーザー|ユーザ|あなた|職員|質問者|User|Human)\s*[:：]?\s*[「『]/);
+  if(partnerAt >= 0) out = out.slice(0, partnerAt).trim();
+  /* まよいの言葉が二度目に台本形式で現れたら、そこから先も捨てる
+     （文頭の一度目は下で囲みだけ外す） */
+  const secondAt = out.slice(1).search(
+    /\n\s*(AIまよい|まよい)\s*[:：]?\s*[「『]/);
+  if(secondAt >= 0) out = out.slice(0, secondAt + 1).trim();
+  /* 文頭の「まよい「…」」は囲みだけ外す */
+  const wrapped = /^(AIまよい|まよい)\s*[:：]?\s*[「『]/.test(out);
+  out = out.replace(
+    /^(AIまよい|まよい)(?:\s*[:：]\s*[「『]?\s*|\s*[「『]\s*)/, "");
+  if(wrapped) out = out.replace(/[」』]\s*$/, "").trim();
   out = out.replace(/^#{1,6}\s+/gm, "").replace(/\*\*([^*]+)\*\*/g, "$1");
   try{ out = out.replace(/\p{Extended_Pictographic}/gu, ""); }catch(e){}
   out = out.replace(/(私|あたし|僕|ぼく)はまよい/g, "まよいは");
@@ -12732,7 +12828,8 @@ const unreadNotices = unreadNoticeCount();
 const mayoUnread = mayoUnreadTotal();
 const tabIndex = Math.max(0, PORTAL_TABS.findIndex(t=>t[0]===portalTab));
 const tabLabel = pvLine("portal-home","tabLabels",tabIndex,PORTAL_TABS[tabIndex][1]);
-const body = (viewingChar && (portalTab==="mine" || portalTab==="others"))? viewingSheetHtml()
+const body = (viewingRequest && (portalTab==="watch" || portalTab==="treat"))? portalRequestDetailHtml()
+: (viewingChar && (portalTab==="mine" || portalTab==="others"))? viewingSheetHtml()
 : portalTab==="mine"? portalMineHtml()
 : portalTab==="others"? portalOthersHtml()
 : portalTab==="watch"? portalWatchHtml()
@@ -12743,7 +12840,9 @@ const body = (viewingChar && (portalTab==="mine" || portalTab==="others"))? view
 return '<div class="intra participant-portal theme-'+portalTheme+'">'
 + intraTopHtml(u)
 + '<div class="intra-subbar"><div class="intra-subbar-inner">'
-+ '<span class="crumb">職員ポータル ＞ <b>'+esc(tabLabel)+'</b></span>'
++ '<span class="crumb">職員ポータル ＞ <b>'+esc(tabLabel)+'</b>'
++ (viewingRequest && (portalTab==="watch" || portalTab==="treat")? ' ＞ 詳細': '')
++ '</span>'
 + '<span class="intra-zone"><i aria-hidden="true"></i>職員専用区域</span>'
 + '<span class="updated">'+esc(fmtDate(inUniverseTodayIso()))
 + '（'+WEEKDAYS[inUniverseNow().getDay()]+'）　'
@@ -14485,6 +14584,7 @@ document.querySelectorAll("[data-portal-tab]").forEach(btn=>{
 btn.addEventListener("click",()=>{
 portalTab = btn.dataset.portalTab;
 viewingChar = null;
+viewingRequest = null;
 viewingTarget = null;
 viewingArchive = null;
 viewingSite = btn.dataset.caseDetail || null;
@@ -14670,6 +14770,7 @@ bindCaseMapButtons();
 }
 bindTargetButtons();
 bindCaseButtons();
+bindRequestButtons();
 /* 自分の担当登録：登録・編集 */
 const charForm = document.getElementById("charForm");
 if(charForm){
