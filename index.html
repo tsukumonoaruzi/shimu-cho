@@ -914,12 +914,16 @@ font-weight:700;cursor:pointer;box-shadow:0 4px 16px rgba(10,25,45,.35);min-heig
 max-height:min(560px,calc(100dvh - 120px));display:flex;flex-direction:column;
 background:var(--pp-panel);border:1px solid var(--pp-line);border-radius:10px;
 box-shadow:0 10px 34px rgba(10,25,45,.35);overflow:hidden;color:var(--pp-ink)}
-.ai-mayoi-head{display:flex;align-items:center;gap:10px;background:var(--pp-top);
+.ai-mayoi-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--pp-top);
 color:var(--pp-top-ink);padding:12px 16px}
+.ai-mayoi-head>div:first-child{min-width:0}
 .ai-mayoi-head .ai-name{font-weight:700;font-size:.95rem}
 .ai-mayoi-head .ai-sub{font-size:.72rem;color:var(--pp-top-sub)}
 .ai-mayoi-close{margin-left:auto;background:transparent;border:1px solid rgba(255,255,255,.45);
 color:var(--pp-top-ink);border-radius:4px;cursor:pointer;padding:5px 12px;font-size:.8rem;min-height:34px}
+.ai-mayoi-edit{margin-left:auto;background:transparent;border:1px solid rgba(255,255,255,.45);
+color:var(--pp-top-ink);border-radius:4px;cursor:pointer;padding:5px 12px;font-size:.8rem;min-height:34px;white-space:nowrap}
+.ai-mayoi-edit+.ai-mayoi-close{margin-left:0}
 .ai-mayoi-log{flex:1;overflow-y:auto;padding:14px 14px 6px;display:flex;flex-direction:column;gap:10px;
 background:var(--pp-panel2)}
 .ai-msg{max-width:88%;padding:9px 13px;border-radius:12px;font-size:.875rem;line-height:1.75;
@@ -12506,6 +12510,7 @@ return '<div class="intra-page-head"><h1>'+esc(pv("portal-operator","title"))+'<
 + '<section class="widget"><h2>追加・編集</h2><div class="link-grid">'
 + '<button type="button" data-operator-edit="participants">登録者<small>追加・編集（現在'+PARTICIPANTS.length+'名）</small></button>'
 + '<button type="button" data-operator-mayoi>まよいとして発信<small>まよちゃんねるで発信（現在'+((mayoi && mayoi.announcements) ? mayoi.announcements.length : 0)+'件）</small></button>'
++ '<button type="button" data-operator-edit="aiMayoi">AIまよい（キャラ設定）<small>設定文・最初のあいさつ・念押しの編集</small></button>'
 + '<button type="button" data-operator-edit="press">報道発表<small>記事の追加・編集（現在'+PRESS_RELEASES.length+'件）</small></button>'
 + '<button type="button" data-operator-edit="caseSites">事案サイト<small>監視業務の元データの追加・編集（現在'+CASE_SITES.length+'件）</small></button>'
 + '<button type="button" data-operator-edit="designated">指定区域の例<small>公開ページの区域例（現在'+DESIGNATED_SITES.length+'件）</small></button>'
@@ -12932,6 +12937,9 @@ function aiMayoiHtml(){
       ? '<section class="ai-mayoi-panel" aria-label="AIまよいとのチャット">'
         + '<div class="ai-mayoi-head"><div><div class="ai-name">AIまよい</div>'
         + '<div class="ai-sub">まよいをモデルにした会話お助け</div></div>'
+        + (isOperator()
+          ? '<button type="button" class="ai-mayoi-edit" data-operator-edit="aiMayoi">キャラ設定を編集</button>'
+          : '')
         + '<button type="button" class="ai-mayoi-close" data-ai-mayoi-close>閉じる</button></div>'
         + '<div class="ai-mayoi-log" id="aiMayoiLog">' + log
         + (aiMayoiBusy
@@ -13564,6 +13572,9 @@ const EDITOR_SETS = [
     ]},
   { key:"pages", label:"ページ本文（全ページ）", kind:"pages", preview:"home",
     desc:"すべてのページの題名・見出し・本文などの固定文です。ページを選んで書き換えると、そのまま表示に反映されます。空欄に戻すと初期文に戻ります。報道発表・業務連絡・事案サイトなどの登録内容は、それぞれの編集対象で直します。" },
+  { key:"aiMayoi", label:"AIまよい（キャラ設定）", kind:"pages", pageKey:"ai-mayoi",
+    preview:"staff-portal",
+    desc:"職員ポータルのAIまよいの設定文・最初のあいさつ・返事のたびに添える念押しです。書き換えると、そのままAIまよいの返事に反映されます。空欄に戻すと初期文に戻ります。" },
   { key:"press", label:"報道発表", preview:"press",
     desc:"報道発表・注意喚起・お知らせ・長官談話です。トップページの新着情報と一覧、詳細ページに反映されます。",
     data:() => PRESS_RELEASES,
@@ -14034,7 +14045,11 @@ function editorRecruitJsonHtml(){
 }
 /* ページ本文の編集。公開ページは SITE.pageTexts、職員向けページは
    非公開レコードに上書きを保存する。初期文と同じ・空欄なら上書きを消す */
-function editorPagesHtml(){
+function editorPagesHtml(set){
+  /* AIまよい（キャラ設定）のように対象が決まっている編集対象は、
+     ページ選択を挟まず、その設定を直接開く */
+  const fixed = !!(set && set.pageKey);
+  if(fixed) editorPageKey = set.pageKey;
   const def = pageDef(editorPageKey);
   const options = PAGE_DEFS.map(d =>
     '<option value="' + d.key + '"' + (d.key === editorPageKey ? " selected" : "") + ">"
@@ -14055,15 +14070,24 @@ function editorPagesHtml(){
       + (field.hint ? '<p class="hint">' + esc(field.hint) + "</p>" : "")
       + "</div>";
   }).join("");
-  return '<section class="editor-panel"><h2>ページ本文（全ページ）</h2>'
-    + '<div class="editor-toolbar"><select id="editorPageSelect" aria-label="編集するページ">'
-    + options + "</select>"
-    + '<a class="ed-btn" href="#/' + def.preview + '">このページを見る</a>'
-    + '<button type="button" class="ed-btn danger" data-page-reset>このページを初期文に戻す</button></div>'
-    + '<p style="line-height:1.85;margin-bottom:14px">「' + esc(def.label) + "」の固定文です。"
-    + (def.private
-      ? "職員向けページのため、変更は非公開の共有データに保存されます。"
-      : "変更は公開サイトにそのまま反映されます。")
+  return '<section class="editor-panel"><h2>'
+    + (fixed ? esc(set.label) : "ページ本文（全ページ）") + "</h2>"
+    + '<div class="editor-toolbar">'
+    + (fixed ? ""
+      : '<select id="editorPageSelect" aria-label="編集するページ">'
+        + options + "</select>")
+    + '<a class="ed-btn" href="#/' + def.preview + '">'
+    + (fixed ? "職員ポータルで確認する" : "このページを見る") + "</a>"
+    + '<button type="button" class="ed-btn danger" data-page-reset>'
+    + (fixed ? "初期文に戻す" : "このページを初期文に戻す") + "</button></div>"
+    + '<p style="line-height:1.85;margin-bottom:14px">'
+    + (fixed
+      ? "「" + esc(def.label) + "」の設定です。変更は非公開の共有データに保存され、"
+        + "AIまよいの返事にそのまま反映されます。"
+      : "「" + esc(def.label) + "」の固定文です。"
+        + (def.private
+          ? "職員向けページのため、変更は非公開の共有データに保存されます。"
+          : "変更は公開サイトにそのまま反映されます。"))
     + "空欄にすると、その項目は初期文に戻ります。</p>"
     + '<div class="ed-form">' + fields + "</div></section>";
 }
@@ -14171,6 +14195,7 @@ function viewEditor(){
   }
   editorVisited = true;
   const set = editorSet();
+  if(set.pageKey) editorPageKey = set.pageKey;
   const item = editorItem(set);
   const nav = EDITOR_SETS.map(s => {
     const cnt = s.data && !s.kind ? s.data().length + "件" : "";
@@ -14182,7 +14207,7 @@ function viewEditor(){
   if(set.kind === "export"){
     body = editorExportHtml();
   } else if(set.kind === "pages"){
-    body = editorPagesHtml();
+    body = editorPagesHtml(set);
   } else if(set.kind === "exam"){
     body = editorExamHtml();
   } else if(set.kind === "sheetList"){
