@@ -607,7 +607,7 @@ border:1px solid #e0a49d;color:#7c2118;padding:13px 18px;margin-bottom:16px;font
 .intra-alert button{margin-left:auto;background:var(--red);color:#fff;border:none;cursor:pointer;
 font-weight:700;padding:9px 18px;min-height:40px}
 .intra-alert button:hover{background:var(--red-dark)}
-.portal-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.portal-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:16px}
 .portal-stat{background:#fff;border:1px solid #cbd5e1;padding:14px 16px}
 .portal-stat .n{font-size:1.375rem;font-weight:700;color:var(--navy-dark);line-height:1.3}
 .portal-stat .n.red{color:var(--red)}
@@ -858,7 +858,7 @@ box-shadow:inset 0 0 0 1px var(--pp-accent2),var(--pp-shadow)}
 .participant-portal .intra-foot{background:var(--pp-panel);border-top:1px solid var(--pp-line);
 color:var(--pp-muted)}
 
-/* 依頼業務（日替わり） */
+/* 監視業務・処置業務（日替わり） */
 .req-date{font-size:.85rem;color:var(--pp-muted);margin-bottom:14px}
 .req-section{margin-bottom:22px}
 .req-section>h2{font-size:1.0625rem;color:var(--pp-ink);border-bottom:2px solid var(--pp-accent);
@@ -2537,7 +2537,7 @@ table{max-width:100%}
 .intra-grid>*,.link-grid>*,.portal-stats>*,.pp-form>*,.pp-chat>*,
 .case-map-body>*,.target-detail-grid>*,.sheet-detail-head>*,
 .sheet-image-editor>*,.ed-form>*,.footer-top>*,.press-nav>*{min-width:0}
-.portal-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.portal-stats{grid-template-columns:repeat(5,minmax(0,1fr))}
 .intra-grid,.link-grid,.pp-form,.ed-form,.sheet-contract-stats,
 .site-overview .so-cols,.press-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
 .site-overview .so-stats,.archive-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -3798,6 +3798,20 @@ body:[
 "珍しい動物、人影、異常な現象を見かけても、近づく・触れる・呼びかける・追いかけることはしないでください。",
 "異常現象の撮影・録音・投稿・拡散は行わないでください。位置情報を含む投稿は、サイトへの人為的な接続を招くおそれがあります。"]},
 {h:"3．注意喚起の確認について", p:["祀務庁の注意喚起を確認し、夜間に「いつもと違う」と感じた場合は、近づかず、戻ってください。異常を確認した場合は、安全な場所へ退避したうえで、直通緊急ダイヤル「09X」へご連絡ください。"]}
+]
+},
+{
+date:"2226-12-20", cat:"注意喚起", dept:"公安部 特殊事案対策室",
+title:"年末年始の警戒週間について",
+summary:"祀務庁では、年末年始を警戒週間として夜間に警戒態勢を敷いています。外出自粛をお願いする夜は、前日に注意喚起としてお知らせします。",
+body:[
+{h:"1．年末年始の警戒週間について", p:["祀務庁では、年末年始を警戒週間として、夜間に警戒態勢を敷いています。期間中は、夜間の外出時に普段と異なる道や建物、駅などを確認する場合があります。年末年始の夜間は、警戒をお願いします。","外出自粛をお願いする夜については、前日に注意喚起としてお知らせします。月に一度の夜間の警戒日とは別に、年末年始は期間を通して警戒を行います。"]},
+{h:"2．国民の皆様へのお願い", p:["警戒週間の期間中は、次の点にご協力ください。"], list:[
+"注意喚起のあった夜は、夜間の不要不急の外出を控えてください。特に、祀務庁が指定する警戒区域の周辺では外出をお控えください。",
+"見覚えのない道、存在しないはずの建物、いつもと異なる駅や施設、急に現れた鳥居・門・階段などを見かけても、絶対に立ち入らないでください。",
+"珍しい動物、人影、異常な現象を見かけても、近づく・触れる・呼びかける・追いかけることはしないでください。",
+"異常現象の撮影・録音・投稿・拡散は行わないでください。"]},
+{h:"3．相談窓口について", p:["年末年始の間も、相談窓口は当番制で受け付けます。異常を確認した場合は、安全な場所へ退避したうえで、直通緊急ダイヤル「09X」へご連絡ください。"]}
 ]
 },
 {
@@ -5113,9 +5127,10 @@ const PAGE_DEFS = [
 {key:"portal-home",label:"職員ポータル ホーム",preview:"staff-portal",private:true,fields:[
  pf("menuTitle","メニューの見出し","メニュー"),
  pf("tabLabels","ポータルのメニュー名（1行ごとに1項目・上から順）",
-  ["ホーム","自分の担当登録","職員・協力憑物名簿","依頼業務","百鬼夜行","業務連絡","運営"]),
+  ["ホーム","自分の担当登録","職員・協力憑物名簿","監視業務","処置業務","百鬼夜行","業務連絡","運営"]),
  pf("emptyMine","担当登録がないときの文","まだ登録がありません。"),
- pf("emptyRequests","本日の依頼業務がないときの文","本日の依頼業務はありません。")
+ pf("emptyWatch","本日の監視業務がないときの文","本日の監視業務はありません。"),
+ pf("emptyTreat","本日の処置業務がないときの文","本日の処置業務はありません。")
 ]},
 {key:"portal-mine",label:"自分の担当登録",preview:"staff-portal",private:true,fields:[
  pf("title","見出し","自分の担当登録"),
@@ -5126,9 +5141,16 @@ const PAGE_DEFS = [
  pf("title","見出し","職員・協力憑物名簿"),
  pf("intro","導入文","職員が登録した職員・協力憑物の一覧です。職員と憑物はタブで切り替えます。登録職員でも絞り込めます。憑物は、人間に協力する協力憑物として登録され、登録名（呼び名）で表示されます。真名・呼び名・表記ゆれは各登録票に分けて記録されます。")
 ]},
-{key:"portal-requests",label:"依頼業務",preview:"staff-portal",private:true,fields:[
- pf("title","見出し","依頼業務"),
- pf("intro","導入文","本日処置すべき憑物と、監視すべきサイトの状態です。依頼は日替わりで提示されます。対応の前に、危険度・処置方針・注意事項と、特祀官の等級（一級・二級）による参加制限を確認してください。単独で接触せず、班単位で対応してください。")
+{key:"portal-watch",label:"監視業務",preview:"staff-portal",private:true,fields:[
+ pf("title","見出し","監視業務"),
+ pf("intro","導入文","本日監視すべきサイトの状態と、定期確認の対象です。対象は日替わりで提示されます。変化があれば担当部署へ報告してください。単独で入域せず、特祀官の等級（一級・二級）による参加制限を確認してください。"),
+ pf("sitesTitle","監視すべきサイトの見出し","監視すべきサイト"),
+ pf("archiveTitle","定期確認の見出し","定期確認")
+]},
+{key:"portal-treat",label:"処置業務",preview:"staff-portal",private:true,fields:[
+ pf("title","見出し","処置業務"),
+ pf("intro","導入文","本日処置すべき憑物です。対象は日替わりで提示されます。対応の前に、危険度・処置方針・注意事項と、特祀官の等級（一級・二級）による参加制限を確認してください。単独で接触せず、班単位で対応してください。"),
+ pf("targetsTitle","処置すべき憑物の見出し","処置すべき憑物")
 ]},
 {key:"portal-hyakki",label:"百鬼夜行（職員向け要領）",preview:"staff-portal",private:true,fields:[
  pf("title","見出し","百鬼夜行警戒日における特祀官活動要領"),
@@ -6599,7 +6621,7 @@ let loginIdValue = "";
 let loginError = "";
 let recogRunning = false;
 let loginBusy = false;
-let portalTab = "home"; /* home / mine / others / requests（依頼業務） / hyakki / notices / operator。まよちゃんねるは別ページ（#/mayochan） */
+let portalTab = "home"; /* home / mine / others / watch（監視業務） / treat（処置業務） / hyakki / notices / operator。まよちゃんねるは別ページ（#/mayochan） */
 let portalTheme = "light"; /* light / dark（この画面を開いている間だけ保持） */
 let portalSideFolded = { menu:false, other:false }; /* 左メニューバー「メニュー」「その他」の折りたたみ（この画面を開いている間だけ保持） */
 let regCardSize = "large"; /* 一覧に並ぶ登録票の四角（カード）自体の大きさ small / medium / large（large が今までの大きさ。この画面を開いている間だけ保持） */
@@ -6685,7 +6707,7 @@ select.innerHTML = pairs.map(([v,label])=>
 select.value = value || "";
 }
 const PORTAL_TABS = [["home","ホーム"],["mine","自分の担当登録"],["others","職員・協力憑物名簿"],
-["requests","依頼業務"],["hyakki","百鬼夜行"],["notices","業務連絡"],["operator","運営"]];
+["watch","監視業務"],["treat","処置業務"],["hyakki","百鬼夜行"],["notices","業務連絡"],["operator","運営"]];
 
 /* 登録番号の表記ゆれを吸収する（全角・小文字・ハイフンなし・数字のみ） */
 function normalizeId(raw){
@@ -6746,7 +6768,7 @@ function normalizeLegacyFields(){
    共有データへ保存し直して旧データ自体を消す。まよいからの
    お知らせ（mayoi）と職員向け固定文（__page_texts）、まよちゃんねるの
    談話室の発言はそのまま残す。処置対象憑物・事案サイト・書庫記録の
-   一覧ページも廃止したが、詳細データ自体は依頼業務の元データとして
+   一覧ページも廃止したが、詳細データ自体は監視業務・処置業務の元データとして
    共有データに残す。 */
 let removedConsultation = false;
 const consultationRoomIds = CHAT_ROOMS
@@ -6766,18 +6788,32 @@ const pageTextHolder = staffPageHolder(false);
 if(pageTextHolder && pageTextHolder.staffPages
   && typeof pageTextHolder.staffPages === "object"){
   const sp = pageTextHolder.staffPages;
-  ["portal-targets","portal-sites","portal-archive","portal-chat"].forEach(k => {
+  ["portal-targets","portal-sites","portal-archive","portal-chat",
+   "portal-requests"].forEach(k => {
     if(k in sp){ delete sp[k]; removedConsultation = true; }
   });
   const homeTexts = sp["portal-home"];
+  if(homeTexts && homeTexts.emptyRequests != null){
+    delete homeTexts.emptyRequests;
+    removedConsultation = true;
+  }
   if(homeTexts && homeTexts.tabLabels != null){
     const labels = Array.isArray(homeTexts.tabLabels)
       ? homeTexts.tabLabels
       : String(homeTexts.tabLabels).split("\n");
-    if(labels.some(l => ["処置対象憑物一覧","事案サイト一覧","憑物管理部書庫","登録者相談所"]
-        .includes(String(l).trim()))){
-      homeTexts.tabLabels = [labels[0], labels[1], labels[2], "依頼業務",
+    const trimmed = labels.map(l => String(l).trim());
+    if(trimmed.some(l => ["処置対象憑物一覧","事案サイト一覧","憑物管理部書庫","登録者相談所"]
+        .includes(l))){
+      /* 旧10項目（処置対象・事案サイト・書庫・相談所を含む）から移行 */
+      homeTexts.tabLabels = [labels[0], labels[1], labels[2],
+        "監視業務", "処置業務",
         labels[6], labels[8], labels[9]].filter(l => l != null && l !== "");
+      removedConsultation = true;
+    }else if(trimmed.includes("依頼業務")){
+      /* 依頼業務1ページだった旧7項目から、監視業務・処置業務へ分割 */
+      const i = trimmed.indexOf("依頼業務");
+      homeTexts.tabLabels = labels.slice(0, i)
+        .concat(["監視業務", "処置業務"], labels.slice(i + 1));
       removedConsultation = true;
     }
   }
@@ -6876,6 +6912,29 @@ PRESS_RELEASES.forEach(p => {
     removedOldHyakkiTexts = true;
   }
 });
+/* 年末年始の警戒週間の報道は、月に一度の夜間の警戒日とは別に
+   戻す。共有データ側では夜間の警戒日の記事へ書き換えられて
+   消えているため、2226年12月の警戒週間の記事がなければ補う。
+   運営者がログインしているときは共有データへ保存し直す。 */
+if(!PRESS_RELEASES.some(p => String(p.date || "").startsWith("2226-12")
+    && String(p.title || "").includes("年末年始の警戒週間"))
+  && !PRESS_RELEASES.some(p => p.date === "2226-12-20")){
+  PRESS_RELEASES.push({
+    date:"2226-12-20", cat:"注意喚起", dept:"公安部 特殊事案対策室",
+    title:"年末年始の警戒週間について",
+    summary:"祀務庁では、年末年始を警戒週間として夜間に警戒態勢を敷いています。外出自粛をお願いする夜は、前日に注意喚起としてお知らせします。",
+    body:[
+      {h:"1．年末年始の警戒週間について", p:["祀務庁では、年末年始を警戒週間として、夜間に警戒態勢を敷いています。期間中は、夜間の外出時に普段と異なる道や建物、駅などを確認する場合があります。年末年始の夜間は、警戒をお願いします。","外出自粛をお願いする夜については、前日に注意喚起としてお知らせします。月に一度の夜間の警戒日とは別に、年末年始は期間を通して警戒を行います。"]},
+      {h:"2．国民の皆様へのお願い", p:["警戒週間の期間中は、次の点にご協力ください。"], list:[
+        "注意喚起のあった夜は、夜間の不要不急の外出を控えてください。特に、祀務庁が指定する警戒区域の周辺では外出をお控えください。",
+        "見覚えのない道、存在しないはずの建物、いつもと異なる駅や施設、急に現れた鳥居・門・階段などを見かけても、絶対に立ち入らないでください。",
+        "珍しい動物、人影、異常な現象を見かけても、近づく・触れる・呼びかける・追いかけることはしないでください。",
+        "異常現象の撮影・録音・投稿・拡散は行わないでください。"]},
+      {h:"3．相談窓口について", p:["年末年始の間も、相談窓口は当番制で受け付けます。異常を確認した場合は、安全な場所へ退避したうえで、直通緊急ダイヤル「09X」へご連絡ください。"]}
+    ]
+  });
+  removedOldHyakkiTexts = true;
+}
 if(removedOldHyakkiTexts && participantUser && isOperator()
   && typeof scheduleSync === "function")
   scheduleSync(0);
@@ -9776,7 +9835,7 @@ return '<div class="intra-page-head"><h1>'+esc(pv("portal-others","title"))+'</h
 + '<p>'+esc(pv("portal-others","intro"))+'</p></div>'
 + subtabsHtml(othersKind, allStaff().filter(isPublished).length, allTsukimono().filter(isPublished).length, "others-kind")
 + (othersKind==="tsukimono"
-? '<div class="chip-row"><button type="button" class="chip" data-portal-tab="requests">本日処置すべき憑物は「依頼業務」へ</button></div>'
+? '<div class="chip-row"><button type="button" class="chip" data-portal-tab="treat">本日処置すべき憑物は「処置業務」へ</button></div>'
 : '')
 + '<div class="reg-card-size-row">'+regCardSizeHtml()+'</div>'
 + body;
@@ -11624,7 +11683,7 @@ return '<div class="intra-page-head"><h1>'+esc(pv("portal-operator","title"))+'<
 + '<button type="button" data-operator-edit="participants">登録者<small>追加・編集（現在'+PARTICIPANTS.length+'名）</small></button>'
 + '<button type="button" data-operator-mayoi>まよいとして発信<small>まよちゃんねるで発信（現在'+((mayoi && mayoi.announcements) ? mayoi.announcements.length : 0)+'件）</small></button>'
 + '<button type="button" data-operator-edit="press">報道発表<small>記事の追加・編集（現在'+PRESS_RELEASES.length+'件）</small></button>'
-+ '<button type="button" data-operator-edit="caseSites">事案サイト<small>依頼業務の元データの追加・編集（現在'+CASE_SITES.length+'件）</small></button>'
++ '<button type="button" data-operator-edit="caseSites">事案サイト<small>監視業務の元データの追加・編集（現在'+CASE_SITES.length+'件）</small></button>'
 + '<button type="button" data-operator-edit="designated">指定区域の例<small>公開ページの区域例（現在'+DESIGNATED_SITES.length+'件）</small></button>'
 + '<button type="button" data-operator-edit="notices">業務連絡<small>追加・編集（現在'+STAFF_NOTICES.length+'件）</small></button>'
 + '<button type="button" data-operator-edit="chatRooms">まよいのお知らせ<small>お知らせ本文の編集・削除</small></button>'
@@ -11648,12 +11707,14 @@ return '<div class="intra-page-head"><h1>'+esc(pv("portal-operator","title"))+'<
 }
 
 /* ============================================================
-   依頼業務：処置対象憑物一覧・事案サイト一覧・憑物管理部書庫の
-   一覧ページは廃止し、本日処置すべき憑物と監視すべきサイトを
-   日替わりで数件ずつ提示する。詳細データ自体は共有データに
-   残し、運営者は依頼業務ページからテキストで書き出せる。
-   選定は作中の日付と番号から決定的に行い、同じ日は全員に
-   同じ依頼が提示される。危険度が高いものほど選ばれやすい。
+   監視業務・処置業務：処置対象憑物一覧・事案サイト一覧・
+   憑物管理部書庫の一覧ページは廃止し、本日監視すべきサイトと
+   定期確認（監視業務）、本日処置すべき憑物（処置業務）を
+   それぞれ別ページで日替わりに数件ずつ提示する。詳細データ
+   自体は共有データに残し、運営者は各ページからテキストで
+   書き出せる。選定は作中の日付と番号から決定的に行い、
+   同じ日は全員に同じ対象が提示される。危険度が高いものほど
+   選ばれやすい。
    ============================================================ */
 function dailyRequestScore(text){
   let h = 2166136261;
@@ -11684,14 +11745,15 @@ function todaysRequests(){
       "archive", 1)
   };
 }
-const requestCount = () => {
+const watchCount = () => {
   const r = todaysRequests();
-  return r.targets.length + r.sites.length + r.archive.length;
+  return r.sites.length + r.archive.length;
 };
+const treatCount = () => todaysRequests().targets.length;
 const requestDateText = d =>
   /^\d{4}-\d{2}-\d{2}$/.test(String(d || "")) ? fmtDate(d) : (d || "");
-const requestNo = n =>
-  "REQ-" + inUniverseTodayIso().replace(/-/g, "") + "-"
+const requestNo = (prefix, n) =>
+  prefix + "-" + inUniverseTodayIso().replace(/-/g, "") + "-"
   + String(n).padStart(2, "0");
 function requestRowsHtml(rows){
   const shown = rows.filter(([, v]) => v != null && String(v).trim() !== "");
@@ -11717,8 +11779,8 @@ function targetRequestCard(r, no){
     ? r.nextAction
     : "本日中に処置方針を確認し、班単位で対応してください。";
   return '<article class="req-card kind-target">'
-    + '<div class="req-head"><span class="req-kind">処置依頼</span>'
-    + '<span class="req-no">' + esc(requestNo(no)) + '</span></div>'
+    + '<div class="req-head"><span class="req-kind">処置業務</span>'
+    + '<span class="req-no">' + esc(requestNo("TREAT", no)) + '</span></div>'
     + '<div class="req-name">' + esc(r.name) + '</div>'
     + '<div class="req-sub">' + esc([r.id, r.type, r.sub].filter(Boolean).join("　"))
     + (r.yomi ? '（' + esc(r.yomi) + '）' : '') + '</div>'
@@ -11726,7 +11788,7 @@ function targetRequestCard(r, no){
     + esc(r.danger) + '</span><span class="type-badge">' + esc(r.status) + '</span>'
     + (r.grade ? '<span class="type-badge">処置等級 ' + esc(r.grade) + '</span>' : '')
     + '</div>'
-    + '<div class="req-task"><b>本日の依頼：</b>' + esc(task) + '</div>'
+    + '<div class="req-task"><b>本日の対応：</b>' + esc(task) + '</div>'
     + requestRowsHtml([
         ["場所", [r.site, r.area].filter(Boolean).join("　")],
         ["担当部署", r.dept], ["対応班", r.team],
@@ -11745,8 +11807,8 @@ function siteRequestCard(site, no){
     ? site.nextAction
     : "本日中に状態を確認し、変化があれば担当部署へ報告してください。";
   return '<article class="req-card kind-site">'
-    + '<div class="req-head"><span class="req-kind">監視依頼</span>'
-    + '<span class="req-no">' + esc(requestNo(no)) + '</span></div>'
+    + '<div class="req-head"><span class="req-kind">監視業務</span>'
+    + '<span class="req-no">' + esc(requestNo("WATCH", no)) + '</span></div>'
     + '<div class="req-name">' + esc(site.name) + '</div>'
     + '<div class="req-sub">' + esc([site.id, site.kind].filter(Boolean).join("　")) + '</div>'
     + '<div class="req-badges"><span class="danger-badge d-' + esc(site.danger) + '">危険度 '
@@ -11756,7 +11818,7 @@ function siteRequestCard(site, no){
       + esc(site.trend) + '</span>' : '')
     + (site.grade ? '<span class="type-badge">指定等級 ' + esc(site.grade) + '</span>' : '')
     + '</div>'
-    + '<div class="req-task"><b>本日の依頼：</b>' + esc(task) + '</div>'
+    + '<div class="req-task"><b>本日の確認：</b>' + esc(task) + '</div>'
     + requestRowsHtml([
         ["所在地", site.area], ["立入区分", site.access],
         ["影響範囲", site.scale], ["担当部署", site.dept],
@@ -11772,8 +11834,8 @@ function siteRequestCard(site, no){
 }
 function archiveRequestCard(r, no){
   return '<article class="req-card kind-archive">'
-    + '<div class="req-head"><span class="req-kind">定期確認依頼</span>'
-    + '<span class="req-no">' + esc(requestNo(no)) + '</span></div>'
+    + '<div class="req-head"><span class="req-kind">定期確認</span>'
+    + '<span class="req-no">' + esc(requestNo("WATCH", no)) + '</span></div>'
     + '<div class="req-name">' + esc(r.name) + '</div>'
     + '<div class="req-sub">' + esc([r.id, r.kind].filter(Boolean).join("　")) + '</div>'
     + '<div class="req-badges">'
@@ -11781,7 +11843,7 @@ function archiveRequestCard(r, no){
     + (r.access === "閲覧制限"
       ? '<span class="type-badge">閲覧制限記録</span>' : '')
     + '</div>'
-    + '<div class="req-task"><b>本日の依頼：</b>'
+    + '<div class="req-task"><b>本日の確認：</b>'
     + '記録と現地の状態を照合し、動きがあれば担当部署へ報告してください。</div>'
     + requestRowsHtml([
         ["所在地", r.area], ["請求記号", r.callNo],
@@ -11794,29 +11856,47 @@ function archiveRequestCard(r, no){
     + 'data-ai-mayoi-ask="' + esc(r.name) + 'の定期確認について相談したい">AIまよいに相談する</button></div>'
     + '</article>';
 }
-function portalRequestsHtml(){
-  const req = todaysRequests();
-  let no = 0;
-  const section = (title, cards) =>
-    '<section class="req-section"><h2>' + esc(title)
+function workSectionHtml(title, cards, emptyText){
+  return '<section class="req-section"><h2>' + esc(title)
     + '<span class="req-count">' + cards.length + '件</span></h2>'
     + (cards.length
       ? '<div class="req-grid">' + cards.join("") + '</div>'
-      : '<div class="news-empty">' + esc(pv("portal-home", "emptyRequests")) + '</div>')
+      : '<div class="news-empty">' + esc(emptyText) + '</div>')
     + '</section>';
-  return '<div class="intra-page-head"><h1>' + esc(pv("portal-requests", "title")) + '</h1>'
-    + '<p>' + esc(pv("portal-requests", "intro")) + '</p></div>'
+}
+function workPageHeadHtml(pageKey, countLabel, count, bannerKind){
+  return '<div class="intra-page-head"><h1>' + esc(pv(pageKey, "title")) + '</h1>'
+    + '<p>' + esc(pv(pageKey, "intro")) + '</p></div>'
     + '<p class="req-date">提示日：' + esc(fmtDate(inUniverseTodayIso()))
-    + '（' + WEEKDAYS[inUniverseNow().getDay()] + '）　本日の依頼 '
-    + (req.targets.length + req.sites.length + req.archive.length) + '件</p>'
-    + hyakkiSurgeBannerHtml("requests")
+    + '（' + WEEKDAYS[inUniverseNow().getDay()] + '）　' + esc(countLabel)
+    + ' ' + count + '件</p>'
+    + hyakkiSurgeBannerHtml(bannerKind)
     + (isOperator()
       ? '<div class="operator-actions"><button type="button" class="pp-btn" '
         + 'data-requests-export>詳細データ一覧をテキストで書き出す（運営者）</button></div>'
-      : '')
-    + section("処置すべき憑物", req.targets.map(r => targetRequestCard(r, ++no)))
-    + section("監視すべきサイト", req.sites.map(site => siteRequestCard(site, ++no)))
-    + section("定期確認", req.archive.map(r => archiveRequestCard(r, ++no)))
+      : '');
+}
+function portalWatchHtml(){
+  const req = todaysRequests();
+  let no = 0;
+  return workPageHeadHtml("portal-watch", "本日の監視業務",
+      req.sites.length + req.archive.length, "sites")
+    + workSectionHtml(pv("portal-watch", "sitesTitle"),
+        req.sites.map(site => siteRequestCard(site, ++no)),
+        pv("portal-home", "emptyWatch"))
+    + workSectionHtml(pv("portal-watch", "archiveTitle"),
+        req.archive.map(r => archiveRequestCard(r, ++no)),
+        pv("portal-home", "emptyWatch"))
+    + portalMsgHtml();
+}
+function portalTreatHtml(){
+  const req = todaysRequests();
+  let no = 0;
+  return workPageHeadHtml("portal-treat", "本日の処置業務",
+      req.targets.length, "targets")
+    + workSectionHtml(pv("portal-treat", "targetsTitle"),
+        req.targets.map(r => targetRequestCard(r, ++no)),
+        pv("portal-home", "emptyTreat"))
     + portalMsgHtml();
 }
 /* 廃止した一覧ページの詳細データを、運営者の控えとして
@@ -11917,8 +11997,13 @@ function downloadRequestsDataText(){
    AIまよい：まよいをモデルにした生成AI型の会話お助け。
    職員ポータルの各ページから使える（公開サイトと
    まよちゃんねるには付けない）。秘密キーを持たないため、
-   回答生成は鍵不要の生成AI接続（Puter.js）を遅延読み込みして
-   行う。送る文脈は本日の依頼業務の名称・状態、業務連絡の
+   回答生成は鍵不要の生成AI接続で行う。Puter.jsは初回に
+   サインイン用の窓を開くため、パネルを開いた時点で先読みし、
+   送信時は一時ユーザー作成（登録不要）で接続する。窓が
+   開けない環境でも話せるよう、別の生成AI接続と同時に試して
+   先に返った答えを使い、それでもつながらなければ庁内の
+   記録をもとにまよいが答える。長く待たせない。
+   送る文脈は本日の監視業務・処置業務の名称・状態、業務連絡の
    件名、名簿の登録名までに限り、登録票の秘密・本名は送らない。
    ============================================================ */
 let aiMayoiOpen = false;
@@ -11933,7 +12018,7 @@ function aiMayoiHtml(){
         + (m.role === "user" ? "" : '<span class="ai-who">AIまよい</span>')
         + esc(m.text) + '</div>').join("")
     : '<div class="ai-msg mayoi"><span class="ai-who">AIまよい</span>'
-      + 'まよいだよ。今日の依頼業務のことでも、登録票の書き方でも、'
+      + 'まよいだよ。今日の監視業務や処置業務のことでも、登録票の書き方でも、'
       + 'なんでも聞いてね。おつかれさま。</div>';
   return '<div class="ai-mayoi">'
     + (aiMayoiOpen
@@ -11947,7 +12032,8 @@ function aiMayoiHtml(){
           : '')
         + '</div>'
         + '<div class="ai-mayoi-chips">'
-        + '<button type="button" data-ai-mayoi-ask="今日の依頼業務を教えて">今日の依頼業務</button>'
+        + '<button type="button" data-ai-mayoi-ask="今日の監視業務を教えて">今日の監視業務</button>'
+        + '<button type="button" data-ai-mayoi-ask="今日の処置業務を教えて">今日の処置業務</button>'
         + '<button type="button" data-ai-mayoi-ask="業務連絡はどこで見ればいい？">業務連絡の見方</button>'
         + '<button type="button" data-ai-mayoi-ask="登録票の書き方で迷ってる">登録票の相談</button>'
         + '</div>'
@@ -11957,6 +12043,7 @@ function aiMayoiHtml(){
         + '<button type="submit" class="ai-mayoi-send"'
         + (aiMayoiBusy ? " disabled" : "") + '>送る</button></form>'
         + '<p class="ai-mayoi-note">入力内容は回答生成のため外部の生成AIへ送られます。'
+        + 'つながらないときは、庁内の記録をもとにまよいが答えます。'
         + '登録票の秘密・本名・パスワードは入力しないでください。</p>'
         + '</section>'
       : '')
@@ -11986,12 +12073,12 @@ function loadPuterAi(){
 function aiMayoiContext(){
   const req = todaysRequests();
   const reqLines = []
-    .concat(req.targets.map(r => "処置依頼：" + r.name + "（危険度" + r.danger
+    .concat(req.targets.map(r => "処置業務：" + r.name + "（危険度" + r.danger
       + "・" + r.status + (r.nextAction ? "・" + r.nextAction : "") + "）"))
-    .concat(req.sites.map(site => "監視依頼：" + site.name + "（危険度"
+    .concat(req.sites.map(site => "監視業務：" + site.name + "（危険度"
       + site.danger + "・" + site.status + "・動向" + site.trend
       + (site.nextAction ? "・" + site.nextAction : "") + "）"))
-    .concat(req.archive.map(r => "定期確認依頼：" + r.name + "（" + r.status + "）"));
+    .concat(req.archive.map(r => "定期確認（監視業務）：" + r.name + "（" + r.status + "）"));
   const noticeLines = sortedNotices().slice(0, 5)
     .map(n => n.cat + "「" + n.title + "」");
   const tabLabel = (PORTAL_TABS.find(t => t[0] === portalTab) || [])[1] || "";
@@ -12002,9 +12089,9 @@ function aiMayoiContext(){
       + (participantUser ? participantUser.name : "") + "」さんです。作中は"
       + fmtDate(inUniverseTodayIso()) + "（実時間+200年）で、いま開いているページは「"
       + tabLabel + "」です。",
-    "職員ポータルのメニューは、ホーム／自分の担当登録／職員・協力憑物名簿／依頼業務／百鬼夜行／業務連絡／運営（運営者のみ）です。まよちゃんねるは別ページです。",
-    "依頼業務は日替わりで、本日処置すべき憑物と監視すべきサイトが提示されます。本日の依頼は次のとおりです。",
-    reqLines.length ? reqLines.join("\n") : "本日の依頼はありません。",
+    "職員ポータルのメニューは、ホーム／自分の担当登録／職員・協力憑物名簿／監視業務／処置業務／百鬼夜行／業務連絡／運営（運営者のみ）です。まよちゃんねるは別ページです。",
+    "監視業務と処置業務はそれぞれ別ページで、日替わりで提示されます。監視業務には本日監視すべきサイトと定期確認、処置業務には本日処置すべき憑物が出ます。本日の対象は次のとおりです。",
+    reqLines.length ? reqLines.join("\n") : "本日の監視業務・処置業務はありません。",
     noticeLines.length
       ? "最近の業務連絡：" + noticeLines.join("、") + "。"
       : "",
@@ -12013,16 +12100,12 @@ function aiMayoiContext(){
     "答え方は短めに、まよいの話し方で。知らないことは知らないと言ってください。登録票の秘密や本名は扱いません。危険な対応については、等級による参加制限の確認と、担当部署への報告を促してください。単独接触や夜行への参加を勧めてはいけません。"
   ].filter(Boolean).join("\n");
 }
-async function aiMayoiGenerate(){
-  const puter = await loadPuterAi();
-  const messages = [{ role:"system", content:aiMayoiContext() }]
-    .concat(aiMayoiMessages.slice(-12)
-      .map(m => ({ role:m.role, content:m.text })));
-  const response = await Promise.race([
-    puter.ai.chat(messages, { model:"gpt-4o-mini" }),
-    new Promise((resolve, reject) =>
-      setTimeout(() => reject(new Error("timeout")), 90000))
-  ]);
+const aiMayoiTimeout = (promise, ms) => Promise.race([
+  promise,
+  new Promise((resolve, reject) =>
+    setTimeout(() => reject(new Error("timeout")), ms))
+]);
+function aiMayoiResponseText(response){
   const content = response && response.message
     ? response.message.content : response;
   if(typeof content === "string" && content.trim()) return content.trim();
@@ -12033,7 +12116,154 @@ async function aiMayoiGenerate(){
   }
   if(response && typeof response.text === "string" && response.text.trim())
     return response.text.trim();
-  throw new Error("empty-response");
+  return "";
+}
+async function aiMayoiGeneratePuter(messages){
+  const puter = await aiMayoiTimeout(loadPuterAi(), 8000);
+  /* 初回はサインイン用の窓が開く。一時ユーザー作成なら
+     アカウント登録なしでそのまま使える。窓が開けない環境では
+     返事が来ないままになるため、短めに打ち切って別の接続と
+     庁内の記録の答えへ回す（長く待たせない）。 */
+  if(puter.auth && puter.auth.isSignedIn && !puter.auth.isSignedIn())
+    await aiMayoiTimeout(
+      puter.auth.signIn({ attempt_temp_user_creation:true }), 15000);
+  try{
+    const text = aiMayoiResponseText(await aiMayoiTimeout(
+      puter.ai.chat(messages, { model:"gpt-4o-mini" }), 25000));
+    if(text) return text;
+    throw new Error("empty-response");
+  }catch(e){
+    /* モデル名が使えない場合は既定モデルで一度だけ試す */
+    const text = aiMayoiResponseText(await aiMayoiTimeout(
+      puter.ai.chat(messages), 25000));
+    if(text) return text;
+    throw e;
+  }
+}
+/* 鍵不要の別の生成AI接続。会話内容をURLに載せないよう、
+   まよいの設定と本日の業務、直近の会話をPOSTの本文で送る。
+   送るのは本日の監視業務・処置業務の名称と状態までに絞る
+   （登録票の秘密・本名は送らない）。 */
+function aiMayoiShortSystem(){
+  const req = todaysRequests();
+  const lines = []
+    .concat(req.sites.map(site => "監視：" + site.name + "（危険度"
+      + site.danger + "・" + site.status + "）"))
+    .concat(req.archive.map(r => "定期確認：" + r.name))
+    .concat(req.targets.map(r => "処置：" + r.name + "（危険度"
+      + r.danger + "・" + r.status + "）"));
+  return "あなたは祀務庁の協力憑物まよいをモデルにしたAIまよい。"
+    + "少女の姿の憑物で無邪気で幼い話し方、自称はまよい、語尾はだよ・なの。"
+    + "ですます調にしない。短めに答える。知らないことは知らないと言う。"
+    + "単独接触や夜行への参加は勧めない。"
+    + (lines.length ? "本日の業務：" + lines.join("、") + "。" : "");
+}
+async function aiMayoiGeneratePollinations(){
+  const messages = [{ role:"system", content:aiMayoiShortSystem() }]
+    .concat(aiMayoiMessages.slice(-8)
+      .map(m => ({ role:m.role, content:m.text })));
+  const res = await aiMayoiTimeout(fetch("https://text.pollinations.ai/", {
+    method:"POST",
+    headers:{ "Content-Type":"application/json" },
+    body:JSON.stringify({ messages:messages, model:"openai" })
+  }), 20000);
+  if(!res.ok) throw new Error("pollinations-" + res.status);
+  const text = (await res.text()).trim();
+  if(!text || /Free limit reached|enter\.pollinations\.ai/i.test(text))
+    throw new Error("pollinations-limit");
+  return text;
+}
+async function aiMayoiGenerate(){
+  const messages = [{ role:"system", content:aiMayoiContext() }]
+    .concat(aiMayoiMessages.slice(-12)
+      .map(m => ({ role:m.role, content:m.text })));
+  /* 二つの生成AI接続を同時に試し、先に返った答えを使う。
+     片方が窓待ちや混雑で止まっても、もう片方で話せる。
+     どちらもだめなら庁内の記録の答えへ回す。全体で長く
+     待たせないよう上限を付ける。 */
+  const attempts = [
+    aiMayoiGeneratePuter(messages),
+    aiMayoiGeneratePollinations()
+  ];
+  attempts.forEach(promise => promise.catch(() => {}));
+  return aiMayoiTimeout(new Promise((resolve, reject) => {
+    let failed = 0;
+    attempts.forEach(promise => promise.then(resolve, () => {
+      failed += 1;
+      if(failed >= attempts.length) reject(new Error("ai-unavailable"));
+    }));
+  }), 35000);
+}
+/* 生成AIへつながらないときの答え。庁内の記録（本日の
+   監視業務・処置業務、業務連絡、百鬼夜行、名簿）をもとに、
+   まよいの話し方で答える */
+function aiMayoiLocalReply(text){
+  const q = String(text || "");
+  const req = todaysRequests();
+  const head = "通信がちょっと不安定みたいだから、庁内の記録で答えるね。\n";
+  if(/監視|サイト|定期確認/.test(q)){
+    const lines = req.sites.map(site => "・" + site.name + "（危険度"
+      + site.danger + "・" + site.status + "・動向" + site.trend + "）"
+      + (site.nextAction ? "\n　" + site.nextAction : ""))
+      .concat(req.archive.map(r => "・定期確認：" + r.name
+        + "（" + r.status + "）"));
+    return head + (lines.length
+      ? "今日の監視業務は" + lines.length + "件だよ。\n" + lines.join("\n")
+        + "\nくわしくは「監視業務」のページを見てね。単独で入域しちゃだめだよ。"
+      : "今日の監視業務はないよ。ゆっくりしてね。");
+  }
+  if(/処置|討伐|封印|憑物.*(倒|処置)|対象/.test(q)){
+    const lines = req.targets.map(r => "・" + r.name + "（危険度"
+      + r.danger + "・" + r.status + "）"
+      + (r.nextAction ? "\n　" + r.nextAction : ""));
+    return head + (lines.length
+      ? "今日の処置業務は" + lines.length + "件だよ。\n" + lines.join("\n")
+        + "\nくわしくは「処置業務」のページを見てね。単独で接触しちゃだめ、"
+        + "班で対応してね。"
+      : "今日の処置業務はないよ。ゆっくりしてね。");
+  }
+  if(/業務連絡|お知らせ|連絡/.test(q)){
+    const notices = sortedNotices().slice(0, 5);
+    return head + "業務連絡はメニューの「業務連絡」で見られるよ。"
+      + (notices.length
+        ? "\n最近のは、" + notices.map(n => n.cat + "「" + n.title + "」").join("、")
+          + "だよ。"
+        : "");
+  }
+  if(/百鬼夜行|警戒日|夜行/.test(q)){
+    const h = hyakkiUpcoming()[0];
+    return head + "次の百鬼夜行の警戒日は" + hyakkiFmt(h) + "（" + h.zodiac
+      + "日）で、" + hyakkiWhenText(h) + "だよ。"
+      + "\nくわしくは「百鬼夜行」のページの要領を見てね。列に加わっちゃだめだよ。";
+  }
+  if(/登録票|登録|書き方|担当/.test(q)){
+    return head + "自分の担当登録はメニューの「自分の担当登録」からだよ。"
+      + "職員と憑物はタブで切り替えて、登録名や真名・呼び名、能力値、"
+      + "技能、契約憑物との関係なんかを書いていくの。"
+      + "\nほかの子の登録票は「職員・協力憑物名簿」で見られるよ。"
+      + "秘密や本名は、ここには書かないでね。";
+  }
+  if(/名簿|特祀官|協力憑物|誰|だれ/.test(q)){
+    return head + "登録済みの特祀官は"
+      + allStaff().filter(isPublished).map(c => c.name).join("、")
+      + "。協力憑物は"
+      + allTsukimono().filter(isPublished).map(c => c.name).join("、")
+      + "だよ。くわしくは「職員・協力憑物名簿」を見てね。";
+  }
+  if(/まよちゃんねる|談話/.test(q))
+    return head + "まよちゃんねるは別ページだよ。メニューの「その他」から行けるの。"
+      + "まよいからのお知らせと、みんなの談話室があるよ。";
+  if(/ありがとう|助かった/.test(q))
+    return "どういたしまして。おつかれさま。お饅頭でも食べて、少し休んでね。";
+  if(/おはよう|こんにちは|こんばんは|やっほ|hello/i.test(q))
+    return "まよいだよ。今日の監視業務や処置業務のことでも、登録票の書き方でも、"
+      + "なんでも聞いてね。";
+  if(/お菓子|お饅頭|和菓子|おやつ/.test(q))
+    return "お饅頭、まよい大好き。売店の新商品はまよちゃんねるの"
+      + "「売店新商品情報」で話してるよ。";
+  return head + "そのことは、まよいにはまだ分からないの。ごめんね。"
+    + "\n今日の監視業務・処置業務、業務連絡、百鬼夜行、登録票の書き方なら、"
+    + "庁内の記録で答えられるよ。少し待ってから、もう一度送ってみてもいいよ。";
 }
 async function aiMayoiSend(text){
   const value = String(text || "").trim();
@@ -12047,8 +12277,7 @@ async function aiMayoiSend(text){
     const reply = await aiMayoiGenerate();
     aiMayoiMessages.push({ role:"assistant", text:reply });
   }catch(e){
-    aiMayoiMessages.push({ role:"assistant",
-      text:"ごめんね、いまお話しできなかったの。少し待って、もう一度送ってみてね。" });
+    aiMayoiMessages.push({ role:"assistant", text:aiMayoiLocalReply(value) });
   }
   aiMayoiBusy = false;
   rerenderPortal(true);
@@ -12059,6 +12288,7 @@ function bindAiMayoi(){
   document.querySelectorAll("[data-ai-mayoi-toggle]").forEach(btn => {
     btn.addEventListener("click", () => {
       aiMayoiOpen = !aiMayoiOpen;
+      if(aiMayoiOpen) loadPuterAi().catch(() => {});
       rerenderPortal(true);
       if(aiMayoiOpen){
         const input = document.getElementById("aiMayoiInput");
@@ -12108,7 +12338,8 @@ const notices = sortedNotices();
 const urgent = notices.filter(n=>n.priority==="緊急");
 const mineS = myStaff(), mineT = myTsukimono();
 const todaysReq = todaysRequests();
-const reqTotal = todaysReq.targets.length + todaysReq.sites.length + todaysReq.archive.length;
+const watchTotal = todaysReq.sites.length + todaysReq.archive.length;
+const treatTotal = todaysReq.targets.length;
 const unreadNotices = unreadNoticeCount();
 const mayoUnread = mayoUnreadTotal();
 return '<section class="pp-panel pp-idcard">'
@@ -12119,7 +12350,7 @@ return '<section class="pp-panel pp-idcard">'
 ? '<div class="pp-meta">'+(isOperator()? '運営者': '')
 + (u.note? (isOperator()? ' ／ ': '')+esc(u.note): '')+'</div>': '')+'</div>'
 + '<div class="pp-id-side">担当の登録職員 '+mineS.length+'名<br>担当の協力憑物 '+mineT.length+'件'
-+ '<br>本日の依頼業務 '+reqTotal+'件'
++ '<br>本日の監視業務 '+watchTotal+'件／処置業務 '+treatTotal+'件'
 +'</div>'
 + '</section>'
 + portalMsgHtml()
@@ -12133,28 +12364,35 @@ return '<section class="pp-panel pp-idcard">'
 + '<button type="button" class="portal-stat" data-portal-tab="mine" data-mine-kind-preset="staff"><span class="n">'+mineS.length+'名</span><span class="l">担当の登録職員</span></button>'
 + '<button type="button" class="portal-stat" data-portal-tab="mine" data-mine-kind-preset="tsukimono"><span class="n">'+mineT.length+'件</span><span class="l">担当の協力憑物</span></button>'
 + '<button type="button" class="portal-stat" data-portal-tab="others"><span class="n">'+(allStaff().filter(isPublished).length+allTsukimono().filter(isPublished).length)+'件</span><span class="l">職員・協力憑物名簿</span></button>'
-+ '<button type="button" class="portal-stat" data-portal-tab="requests"><span class="n red">'+reqTotal+'件</span><span class="l">本日の依頼業務</span></button>'
++ '<button type="button" class="portal-stat" data-portal-tab="watch"><span class="n">'+watchTotal+'件</span><span class="l">本日の監視業務</span></button>'
++ '<button type="button" class="portal-stat" data-portal-tab="treat"><span class="n red">'+treatTotal+'件</span><span class="l">本日の処置業務</span></button>'
 + '</div>'
 + '<div class="intra-grid"><div>'
 + '<section class="widget"><h2>業務連絡'+unreadBadgeHtml(unreadNotices)
 + '<button type="button" class="more text-link" data-portal-tab="notices" style="background:none;border:none;cursor:pointer">すべて見る</button></h2>'
 + '<div class="widget-body">'+notices.slice(0,4).map(miniNoticeHtml).join("")+'</div></section>'
-+ '<section class="widget"><h2>本日の依頼業務'
-+ '<button type="button" class="more text-link" data-portal-tab="requests" style="background:none;border:none;cursor:pointer">依頼業務へ</button></h2>'
++ '<section class="widget"><h2>本日の監視業務'
++ '<button type="button" class="more text-link" data-portal-tab="watch" style="background:none;border:none;cursor:pointer">監視業務へ</button></h2>'
 + '<div class="widget-body">'
-+ (reqTotal
-? todaysReq.targets.map(r=>'<button type="button" class="mini-notice" data-portal-tab="requests">'
-+ '<span class="danger-badge d-'+esc(r.danger)+'">危険度 '+esc(r.danger)+'</span>'
-+ '<span class="mini-title">処置依頼：'+esc(r.name)+'</span>'
-+ '<span>'+esc(r.status)+'</span></button>').join("")
-+ todaysReq.sites.map(site=>'<button type="button" class="mini-notice" data-portal-tab="requests">'
++ (watchTotal
+? todaysReq.sites.map(site=>'<button type="button" class="mini-notice" data-portal-tab="watch">'
 + '<span class="danger-badge d-'+esc(site.danger)+'">危険度 '+esc(site.danger)+'</span>'
-+ '<span class="mini-title">監視依頼：'+esc(site.name)+'</span>'
++ '<span class="mini-title">監視：'+esc(site.name)+'</span>'
 + '<span>'+esc(site.status)+'</span></button>').join("")
-+ todaysReq.archive.map(r=>'<button type="button" class="mini-notice" data-portal-tab="requests">'
-+ '<span class="mini-title">定期確認依頼：'+esc(r.name)+'</span>'
++ todaysReq.archive.map(r=>'<button type="button" class="mini-notice" data-portal-tab="watch">'
++ '<span class="mini-title">定期確認：'+esc(r.name)+'</span>'
 + '<span>'+esc(r.status)+'</span></button>').join("")
-: '<p style="padding:12px 0;color:var(--pp-muted)">'+esc(pv("portal-home","emptyRequests"))+'</p>')
+: '<p style="padding:12px 0;color:var(--pp-muted)">'+esc(pv("portal-home","emptyWatch"))+'</p>')
++ '</div></section>'
++ '<section class="widget"><h2>本日の処置業務'
++ '<button type="button" class="more text-link" data-portal-tab="treat" style="background:none;border:none;cursor:pointer">処置業務へ</button></h2>'
++ '<div class="widget-body">'
++ (treatTotal
+? todaysReq.targets.map(r=>'<button type="button" class="mini-notice" data-portal-tab="treat">'
++ '<span class="danger-badge d-'+esc(r.danger)+'">危険度 '+esc(r.danger)+'</span>'
++ '<span class="mini-title">処置：'+esc(r.name)+'</span>'
++ '<span>'+esc(r.status)+'</span></button>').join("")
+: '<p style="padding:12px 0;color:var(--pp-muted)">'+esc(pv("portal-home","emptyTreat"))+'</p>')
 + '</div></section>'
 + '</div><div>'
 + '<section class="widget"><h2>自分の担当登録</h2><div class="widget-body">'
@@ -12170,7 +12408,8 @@ return '<section class="pp-panel pp-idcard">'
 + '<button type="button" data-portal-tab="mine">自分の担当登録<small>'
 + (canAddCharacter()? '確認・登録票の登録': '確認') + '</small></button>'
 + '<button type="button" data-portal-tab="others">職員・協力憑物名簿<small>ほかの職員の登録票を見る</small></button>'
-+ '<button type="button" data-portal-tab="requests">依頼業務<small>本日処置すべき憑物・監視すべきサイト（日替わり）</small></button>'
++ '<button type="button" data-portal-tab="watch">監視業務<small>本日監視すべきサイト・定期確認（日替わり）</small></button>'
++ '<button type="button" data-portal-tab="treat">処置業務<small>本日処置すべき憑物（日替わり）</small></button>'
   + '<button type="button" data-portal-tab="hyakki">百鬼夜行<small>月1回の警戒日・特祀官活動要領</small></button>'
   + '<a href="#/mayochan">まよちゃんねる ↗'+unreadBadgeHtml(mayoUnread)+'<small>別ページ・まよいからのお知らせ・談話室</small></a>'
 + '<button type="button" data-portal-tab="notices">業務連絡'+unreadBadgeHtml(unreadNotices)+'<small>管理課からのお知らせ</small></button>'
@@ -12193,7 +12432,8 @@ const tabLabel = pvLine("portal-home","tabLabels",tabIndex,PORTAL_TABS[tabIndex]
 const body = (viewingChar && (portalTab==="mine" || portalTab==="others"))? viewingSheetHtml()
 : portalTab==="mine"? portalMineHtml()
 : portalTab==="others"? portalOthersHtml()
-: portalTab==="requests"? portalRequestsHtml()
+: portalTab==="watch"? portalWatchHtml()
+: portalTab==="treat"? portalTreatHtml()
 : portalTab==="hyakki"? portalHyakkiHtml()
 : portalTab==="notices"? portalNoticesHtml()
 : portalTab==="operator"? portalOperatorHtml(): portalHomeHtml();
@@ -12225,7 +12465,8 @@ return '<div class="intra participant-portal theme-'+portalTheme+'">'
 + '<ul class="side-nav" id="portalSideMenu"'+(portalSideFolded.menu? ' hidden': '')+'>'
 + PORTAL_TABS.filter(([k])=>k!=="operator" || isOperator()).map(([k,label])=>{ const tabLabel2 = pvLine("portal-home","tabLabels",PORTAL_TABS.findIndex(t=>t[0]===k),label); return '<li><button type="button" data-portal-tab="'+k+'"'
 + (portalTab===k? ' aria-current="page"': '')+'>'+esc(tabLabel2)
-  + (k==="requests"? '<span class="cnt cnt-reg">本日 '+requestCount()+'件</span>'
+  + (k==="watch"? '<span class="cnt cnt-reg">本日 '+watchCount()+'件</span>'
+  : k==="treat"? '<span class="cnt cnt-reg">本日 '+treatCount()+'件</span>'
   : k==="notices" && (unreadNotices || urgentCount)? '<span class="cnt">'
     + (unreadNotices? '未読 '+unreadNotices: '')
     + (unreadNotices && urgentCount? '・': '')
@@ -12399,8 +12640,8 @@ const EDITOR_SETS = [
       {key:"gradeLimit", label:"参加制限（等級）", wide:true, hint:"緊急討伐・監視業務（巡回・鎮護を含む）では必ず記入。冒頭は「一級必須」「一級班長必須」「二級主担当可」「等級制限なし」のいずれか。二級が一級の指揮下（傘下）に入る範囲や、一般職員・研究職が担える範囲も書きます。"},
       {key:"body", label:"本文", type:"lines", rows:6, wide:true, hint:"1行ごとに1つの段落になります。"}
     ]},
-  { key:"targets", label:"処置対象憑物（依頼業務の元データ）", preview:"staff",
-    desc:"依頼業務で日替わりに提示される、人間に協力的でない処置すべき憑物の元データです。一覧ページは廃止しました。協力憑物とは別枠で、登録職員・所有者はいません。",
+  { key:"targets", label:"処置対象憑物（処置業務の元データ）", preview:"staff",
+    desc:"処置業務で日替わりに提示される、人間に協力的でない処置すべき憑物の元データです。一覧ページは廃止しました。協力憑物とは別枠で、登録職員・所有者はいません。",
     data:() => TARGET_TSUKIMONO,
     title:r => (r.id || "") + "　" + (r.name || "（無名）"),
     newItem:() => ({ id:"EX-00000", name:"新しい処置対象", yomi:"", type:"妖性", sub:"",
@@ -12438,8 +12679,8 @@ const EDITOR_SETS = [
         hint:"「補遺1（2226-12-22）｜本文」の形式で、1行ごとに1件になります。"},
       {key:"caution", label:"注意事項", type:"textarea", rows:3, wide:true}
     ]},
-  { key:"caseSites", label:"事案サイト（依頼業務の元データ）", preview:"staff",
-    desc:"依頼業務で日替わりに提示される、現在動きのある処置サイトの元データです。一覧ページは廃止しました。動きのない区域は書庫記録へ移してください。",
+  { key:"caseSites", label:"事案サイト（監視業務の元データ）", preview:"staff",
+    desc:"監視業務で日替わりに提示される、現在動きのある事案サイトの元データです。一覧ページは廃止しました。動きのない区域は書庫記録へ移してください。",
     data:() => CASE_SITES,
     title:s => (s.id || "") + "　" + (s.name || "（無名）"),
     newItem:() => ({ id:"SITE-000", name:"新しい事案サイト", kind:"建築サイト", region:"関東", area:"",
@@ -12472,8 +12713,8 @@ const EDITOR_SETS = [
       {key:"addenda", label:"補遺", type:"lines", rows:4, wide:true,
         hint:"「補遺1（2226-12-22）｜本文」の形式で、1行ごとに1件になります。"}
     ]},
-  { key:"archiveRecords", label:"書庫記録（依頼業務の元データ）", preview:"staff",
-    desc:"動きのない指定区域・指定解除済み区域の詳細記録です。書庫ページは廃止し、定期確認・封印維持の記録が依頼業務で日替わりに提示されます。閲覧区分を「閲覧制限」にすると、作中では閲覧権限のある職員にのみ表示可能な記録として扱われます（参加者は職員ではないため、誰でも開けます）。",
+  { key:"archiveRecords", label:"書庫記録（監視業務の元データ）", preview:"staff",
+    desc:"動きのない指定区域・指定解除済み区域の詳細記録です。書庫ページは廃止し、定期確認・封印維持の記録が監視業務で日替わりに提示されます。閲覧区分を「閲覧制限」にすると、作中では閲覧権限のある職員にのみ表示可能な記録として扱われます（参加者は職員ではないため、誰でも開けます）。",
     data:() => ARCHIVE_RECORDS,
     title:r => (r.id || "") + "　" + (r.name || "（無名）"),
     newItem:() => ({ id:"ARC-0000", callNo:"管-建-0000", name:"新しい書庫記録", kind:"建築サイト",
@@ -13647,10 +13888,11 @@ document.getElementById("footerTop").innerHTML = `
 function operatorEditTarget(page, param){
   if(page === "staff-portal"){
     /* 「このページを編集」は各ページの見出し・導入文などの固定文へ。
-       依頼業務の元データ・業務連絡そのものは、運営ページから
+       監視業務・処置業務の元データ・業務連絡そのものは、運営ページから
        追加・編集できる */
     const byTab = { home:["pages","portal-home"], mine:["pages","portal-mine"],
-      others:["pages","portal-others"], requests:["pages","portal-requests"],
+      others:["pages","portal-others"], watch:["pages","portal-watch"],
+      treat:["pages","portal-treat"],
       hyakki:["pages","portal-hyakki"],
       notices:["pages","portal-notices"], operator:["pages","portal-operator"] };
     return byTab[portalTab] || ["pages","portal-home"];
