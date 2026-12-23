@@ -5415,6 +5415,38 @@ ARCHIVE_RECORDS.forEach(r => { if("related" in r){ delete r.related; removedRela
 if(removedRelatedField && participantUser && isOperator()
   && typeof scheduleSync === "function")
   scheduleSync(0);
+/* 事案サイト「八岐蛇落地惡谷」は元ネタに寄りすぎていたため、
+   雰囲気はそのままに「蛇首墜落瘴魔谷」へ改名した。共有データに
+   残る旧名・旧住所表記も読み込み時にそろえ、運営者がログイン
+   しているときは共有データへ保存し直して旧名自体を消す。 */
+const renameSnakeValleyText = v => typeof v === "string"
+  ? v.split("八岐蛇落地惡谷（やちじゃらくちあくこく）")
+       .join("蛇首墜落瘴魔谷（じゃしゅついらくしょうまこく）")
+     .split("八岐蛇落地惡谷").join("蛇首墜落瘴魔谷")
+     .split("八木台市蛇落町").join("祥和台市蛇首町")
+     .split("八木台と改称").join("祥和台と改称")
+     .split("蛇の落ちる谷として").join("蛇の首が墜ちた谷として")
+  : Array.isArray(v) ? v.map(renameSnakeValleyText)
+  : v && typeof v === "object"
+    ? Object.fromEntries(Object.entries(v)
+        .map(([k, x]) => [k, renameSnakeValleyText(x)]))
+    : v;
+let renamedSnakeValley = false;
+[CASE_SITES, ARCHIVE_RECORDS, DESIGNATED_SITES,
+ PRESS_RELEASES, STAFF_NOTICES].forEach(list => {
+  list.forEach(record => {
+    Object.keys(record).forEach(k => {
+      const renamed = renameSnakeValleyText(record[k]);
+      if(JSON.stringify(renamed) !== JSON.stringify(record[k])){
+        record[k] = renamed;
+        renamedSnakeValley = true;
+      }
+    });
+  });
+});
+if(renamedSnakeValley && participantUser && isOperator()
+  && typeof scheduleSync === "function")
+  scheduleSync(0);
 PARTICIPANTS.forEach(p => { delete p.dept; delete p.division; delete p.role;
   delete p.password; });
 /* 運営登録の入れ替え（2226-12-23、一度だけ）。
@@ -5666,22 +5698,22 @@ if(participantUser && isOperator() && !SITE_REGISTRY.operatorRegistry2226){
   TSUKIMONO_RECORDS.splice(0, TSUKIMONO_RECORDS.length, ...nextTsukimono);
   nextStaff.forEach((c,i)=>{ if(typeof syncOrders !== "undefined") syncOrders.set(c, i*1000); });
   nextTsukimono.forEach((c,i)=>{ if(typeof syncOrders !== "undefined") syncOrders.set(c, i*1000); });
-  /* 八岐蛇落地惡谷：宅地開発で周辺は無難な名前に改称されたが、
+  /* 蛇首墜落瘴魔谷：宅地開発で周辺は無難な名前に改称されたが、
      谷底一帯だけ旧地名のまま残る事案サイト */
-  if(!CASE_SITES.some(s => s.name === "八岐蛇落地惡谷")){
+  if(!CASE_SITES.some(s => s.name === "蛇首墜落瘴魔谷")){
     let siteNo = 49;
     while(CASE_SITES.some(s => s.id === "SITE-" + String(siteNo).padStart(3,"0")))
       siteNo += 1;
-    const yagijaSite = {
+    const snakeValleySite = {
       id:"SITE-" + String(siteNo).padStart(3,"0"),
-      name:"八岐蛇落地惡谷", kind:"山岳サイト［条件：夜間］",
-      region:"関東", area:"深来県八木台市蛇落町（旧・八岐蛇落地惡谷）",
+      name:"蛇首墜落瘴魔谷", kind:"山岳サイト［条件：夜間］",
+      region:"関東", area:"深来県祥和台市蛇首町（旧・蛇首墜落瘴魔谷）",
       danger:"高", status:"見守り中", trend:"横ばい",
       access:"立入禁止", scale:"谷一帯（約40ha）",
       dept:"憑物管理部 調査課", updated:"2226-12-23",
-      summary:"八岐蛇落地惡谷（やちじゃらくちあくこく）は、宅地開発に伴って周辺が八木台と改称された後も、谷底一帯だけが旧地名のまま残る指定区域である。開発区域から外れた谷は人の出入りが途絶え、夜間を中心に方向感覚の喪失や、存在しない標識の目撃が続いている。",
+      summary:"蛇首墜落瘴魔谷（じゃしゅついらくしょうまこく）は、宅地開発に伴って周辺が祥和台と改称された後も、谷底一帯だけが旧地名のまま残る指定区域である。開発区域から外れた谷は人の出入りが途絶え、夜間を中心に方向感覚の喪失や、存在しない標識の目撃が続いている。",
       phenomena:"谷底で蛇の這うような音が響く。落石のないはずの斜面から小石が落ち続ける。旧地名の書かれた標識や境界杭が、設置記録のない場所に現れる。谷へ下りた者が、登り返すはずの斜面で何度も同じ地点へ戻る。",
-      history:"旧地名は八岐蛇落地惡谷。蛇の落ちる谷として近隣集落では近づくことを避けられてきた。宅地開発の際に周辺は八木台と改称され、谷底一帯は調整池と緑地として開発区域から外された。改称後も谷内での行方不明と転落が続き、祀事特殊処置サイトに指定された。",
+      history:"旧地名は蛇首墜落瘴魔谷。蛇の首が墜ちた谷として近隣集落では近づくことを避けられてきた。宅地開発の際に周辺は祥和台と改称され、谷底一帯は調整池と緑地として開発区域から外された。改称後も谷内での行方不明と転落が続き、祀事特殊処置サイトに指定された。",
       response:"谷底への立入は禁止し、外周の観測機器と定期巡回で監視する。旧地名の標識を確認した場合は、触れずに位置と時刻を記録して調査課へ報告すること。年末年始の警戒週間は外周観測を強化する。",
       entry:"入域は一級特祀官の指揮下で班単位のみ。単独入域は禁止。日没後の入域は原則として行わない。",
       caution:"旧地名を地図アプリ等で検索すると、存在しない経路が谷底へ誘導される場合がある。案内表示が旧地名を示した場合は従わず、その場で引き返すこと。",
@@ -5689,9 +5721,9 @@ if(participantUser && isOperator() && !SITE_REGISTRY.operatorRegistry2226){
       nextAction:"年末年始の警戒週間に合わせ、外周観測を強化する。",
       addenda:["補遺1（2226-12-23）｜周辺の宅地では、谷の旧地名を知らない住民が大半である。注意喚起は地名を伏せ、緑地への立入禁止として行うこと。"]
     };
-    CASE_SITES.unshift(yagijaSite);
+    CASE_SITES.unshift(snakeValleySite);
     if(typeof syncAssignNewOrder === "function")
-      syncAssignNewOrder(CASE_SITES, yagijaSite, 0);
+      syncAssignNewOrder(CASE_SITES, snakeValleySite, 0);
   }
   SITE_REGISTRY.operatorRegistry2226 = true;
   if(typeof scheduleSync === "function") scheduleSync(0);
