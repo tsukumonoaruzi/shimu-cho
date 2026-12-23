@@ -7143,6 +7143,20 @@ return '<div class="intra intra-login">'
 + '</div></div>';
 }
 
+/* 測定値の日替わりシード：同じ日は同じ値で、日付が変わると変わる */
+function recogDailySeed(base){
+const now = new Date();
+const key = String(base||"")+"|"+now.getFullYear()+"-"+(now.getMonth()+1)+"-"+now.getDate();
+let hash = 2166136261;
+for(let i=0;i<key.length;i++){ hash ^= key.charCodeAt(i); hash = Math.imul(hash,16777619); }
+return hash>>>0;
+}
+function recogMeasured(seed,min,max,salt){
+let x = (seed ^ Math.imul(salt+1,2654435761))>>>0;
+x ^= x>>>15; x = Math.imul(x,2246822519)>>>0; x = (x ^ (x>>>13))>>>0;
+return min + (x % (max-min+1));
+}
+
 /* 認識演出：一番最初の表示（見出し・説明・進捗バー・照合ログ） */
 function runRecognition(user, onDone){
 const overlay = document.getElementById("recogOverlay");
@@ -7152,9 +7166,8 @@ const bar = document.getElementById("recogBarFill");
 const log = document.getElementById("recogLog");
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const T = reduced? 0.22: 1;
-let seed = 0;
-String(user.id||"").split("").forEach(c=>{ seed = (seed*31 + c.charCodeAt(0)) % 9973; });
-const measured = (min,max,salt)=> min + ((seed*(salt+7) + salt*137) % (max-min+1));
+const seed = recogDailySeed(user.id);
+const measured = (min,max,salt)=> recogMeasured(seed,min,max,salt);
 const checks = [
 ["神霊感応力", measured(74,98,1)],
 ["霊的親和性", measured(69,96,2)],
@@ -7182,10 +7195,10 @@ bar.style.width = (18 + (i+1)*14) + "%";
 });
 setTimeout(()=>{
 overlay.className = "recog phase-scan";
-word.textContent = "瞳 孔 照 合 中";
-sub.textContent = "瞳孔を照合しています";
+word.textContent = "情 報 照 合 中";
+sub.textContent = "情報を照合しています";
 bar.style.width = "86%";
-addLog("&gt; 瞳孔照合 … 実行中");
+addLog("&gt; 情報照合 … 実行中");
 }, 3400*T);
 setTimeout(()=>{
 overlay.className = "recog done";
@@ -7212,10 +7225,8 @@ const bar = document.getElementById("recogBarFill");
 const log = document.getElementById("recogLog");
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const T = reduced? 0.22: 1;
-let seed = 0;
-String((participantUser && participantUser.id) || "").split("").forEach(c=>{ seed = (seed*31 + c.charCodeAt(0)) % 9973; });
-String(record.id || "").split("").forEach(c=>{ seed = (seed*17 + c.charCodeAt(0)) % 9973; });
-const measured = (min,max,salt)=> min + ((seed*(salt+7) + salt*137) % (max-min+1));
+const seed = recogDailySeed(((participantUser && participantUser.id) || "")+"|"+(record.id || ""));
+const measured = (min,max,salt)=> recogMeasured(seed,min,max,salt);
 const checks = [
 ["神霊感応力", measured(74,98,1)],
 ["境界耐性", measured(78,98,4)],
@@ -7244,10 +7255,10 @@ bar.style.width = (22 + (i+1)*18) + "%";
 });
 setTimeout(()=>{
 overlay.className = "recog phase-scan";
-word.textContent = "瞳 孔 照 合 中";
-sub.textContent = "瞳孔を照合しています";
+word.textContent = "情 報 照 合 中";
+sub.textContent = "情報を照合しています";
 bar.style.width = "88%";
-addLog("&gt; 瞳孔照合 … 実行中");
+addLog("&gt; 情報照合 … 実行中");
 }, 2700*T);
 setTimeout(()=>{
 overlay.className = "recog done";
