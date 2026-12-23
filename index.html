@@ -647,6 +647,7 @@ font-size:.8125rem;min-height:38px}
 .notice-cat{display:inline-block;font-weight:700;color:var(--navy);border:1px solid var(--navy);padding:0 10px;line-height:1.7;background:#fff}
 .notice-cat.c-緊急討伐{color:var(--red);border-color:var(--red)}
 .notice-cat.c-監視業務{color:#5b4a8a;border-color:#5b4a8a}
+.notice-cat.c-処置業務{color:#8a3324;border-color:#8a3324}
 .notice-cat.c-研究{color:#14665a;border-color:#14665a}
 .notice-cat.c-祭祀・鎮護{color:#9a5b13;border-color:#c98a2d}
 .prio{font-weight:700}
@@ -5263,7 +5264,7 @@ const PAGE_DEFS = [
 ]},
 {key:"portal-notices",label:"業務連絡（一覧の固定文）",preview:"staff-portal",private:true,fields:[
  pf("title","見出し","業務連絡"),
- pf("intro","導入文","各部署からの業務連絡です。種別とキーワードで絞り込めます。緊急討伐・監視業務などには、特祀官の等級（一級・二級）による参加制限を表示しています。")
+ pf("intro","導入文","各部署からの業務連絡です。種別とキーワードで絞り込めます。緊急討伐・監視業務・処置業務などには、特祀官の等級（一級・二級）による参加制限を表示しています。")
 ]},
 {key:"portal-operator",label:"運営ページ",preview:"staff-portal",private:true,fields:[
  pf("title","見出し","運営"),
@@ -6749,7 +6750,7 @@ let deletingChar = null; /* {kind, id} 削除確認中の自分の担当 */
 let portalMsg = "";
 let portalMsgErr = false;
 
-const NOTICE_CATS = ["すべて","緊急討伐","監視業務","研究","祭祀・鎮護","訓練","事務連絡"];
+const NOTICE_CATS = ["すべて","緊急討伐","監視業務","処置業務","研究","祭祀・鎮護","訓練","事務連絡"];
 const STAFF_DEPTS = ["総務部","祭祀部","憑物管理部","公安部"];
 /* 課・室は所属部ごとに決まっている（「祀務庁とは」の組織表と同じ） */
 const STAFF_DIVISIONS = {
@@ -7155,11 +7156,9 @@ PRESS_RELEASES.forEach(p => {
     p.body = shiftHyakkiText(p.body);
   }
 });
-STAFF_NOTICES.forEach(n => {
-  n.title = shiftHyakkiText(n.title);
-  n.deadline = shiftHyakkiText(n.deadline);
-  n.body = shiftHyakkiText(n.body);
-});
+/* 業務連絡については、12月28日夜を27日夜へ読み替える扱いは
+   行わない。27日夜も百鬼夜行警戒日ではないため、旧い日付の
+   警戒の文は下の業務連絡の点検で取り除く。 */
 /* 業務連絡の刷新（2226-12-23、一度だけ）。
    百鬼夜行が月1回の警戒日に変わり、職員ポータルも監視業務・
    処置業務・AIまよいへ改編されたため、共有データに残る旧い
@@ -7286,27 +7285,220 @@ if(participantUser && !SITE_REGISTRY.noticesRefresh22261223v5){
     scheduleSync(0);
 }
 STAFF_MEMBERS.forEach(m => { delete m.clearance; });
-/* 閲覧権限に級は設けていないため、業務連絡に残る
-   「第3級以上の閲覧権限」のような旧い表記は取り除く。 */
-let scrubbedClearanceGrade = false;
-const scrubClearanceGradeText = v => typeof v === "string" ? v
-  .replace(/参加には第[0-9０-９一二三四五六七八九十]+級以上の閲覧権限が必要です/g,
-    "参加は閲覧権限のある職員に限ります")
-  .replace(/第[0-9０-９一二三四五六七八九十]+級以上の閲覧権限/g, "閲覧権限")
-  .replace(/第[0-9０-９一二三四五六七八九十]+級閲覧権限/g, "閲覧権限")
-  .replace(/閲覧権限[（(]第[0-9０-９一二三四五六七八九十]+級以上[）)]/g, "閲覧権限")
-  .replace(/閲覧権限第[0-9０-９一二三四五六七八九十]+級以上/g, "閲覧権限")
-  : Array.isArray(v) ? v.map(scrubClearanceGradeText) : v;
-STAFF_NOTICES.forEach(n => {
-  ["title","deadline","place","target","gradeLimit","body"].forEach(k => {
-    const scrubbed = scrubClearanceGradeText(n[k]);
-    if(JSON.stringify(scrubbed) !== JSON.stringify(n[k])){
-      n[k] = scrubbed;
-      scrubbedClearanceGrade = true;
+/* 業務連絡に残る改変前の情報の点検（2226-12-23）。
+   上の刷新は一度だけの実施で、種別・発出部署の欄や、刷新の
+   後に入った連絡には当たらないため、ここでは読み込みのたびに
+   全項目を点検する。対象は、月1回の警戒日に変わる前の百鬼夜行
+   （12月27日・28日夜の警戒、年末の特別警戒、毎年年末という
+   規則、活発化・急増・表示の乱れのような裏事情の文）、
+   廃止した閲覧権限の級、廃止したページ（登録者相談所・
+   処置対象憑物一覧・事案サイト一覧・憑物管理部書庫）への案内、
+   依頼業務・本日の対象・日替わりといった旧い呼び方、関係憑物欄、
+   夜間サイトという旧分類、キャラクター等の作中外の言葉、
+   旧い登録番号・運営者名、一般職員・専門職の登録・契約、
+   まよいの性別に関する旧い書き方、認識演出・緊急対応ボタン・
+   AIまよいへの別途登録のような裏事情や廃止した案内である。
+   上の刷新で入れた新しい連絡は現在の文面そのものなので、
+   点検では書き換えない（年末年始の警戒週間と百鬼夜行警戒日が
+   別である旨など、正しい文を誤って消さないため）。件名自体が
+   旧い警戒の連絡は、2226-12-23以前の日付のものに限って
+   一度だけ取り除く（将来の日付で予定された連絡は消さない）。
+   運営者がログインしているときは、直した内容を共有データへ
+   保存し直す。 */
+let scrubbedNotices = false;
+const NOTICE_FRESH_TITLES = [
+  "百鬼夜行警戒日について（月1回の警戒体制）",
+  "年末年始の警戒週間について",
+  "新年の鎮護祭祀と初詣警戒について",
+  "年末年始の当番体制と相談窓口について"
+];
+if(participantUser && !SITE_REGISTRY.noticesRefresh22261223v7){
+  for(let i = STAFF_NOTICES.length - 1; i >= 0; i--){
+    const n = STAFF_NOTICES[i];
+    if(String(n.date || "") > "2226-12-23"
+      || NOTICE_FRESH_TITLES.includes(n.title)) continue;
+    const text = [n.title, n.deadline, n.place, n.target, n.gradeLimit,
+        n.dept, n.cat]
+      .concat(Array.isArray(n.body) ? n.body : [n.body]).join(" ");
+    const staleTitle = /職員ポータルの改編|特別警戒|百鬼夜行/.test(n.title || "")
+      || /12月2[78]日[^。]*(警戒|夜行|外出自粛)/.test(n.title || "");
+    const staleBody = /12月2[78]日|特別警戒|毎年年末|年末ごろに集中|年末に集中|年末の夜|エラー表示|表示の乱れ|文字化け|改編|改変/.test(text)
+      || (/活発化/.test(text) && /急増/.test(text));
+    if(staleTitle && staleBody){
+      STAFF_NOTICES.splice(i, 1);
+      scrubbedNotices = true;
     }
+  }
+  SITE_REGISTRY.noticesRefresh22261223v6 = true;
+  SITE_REGISTRY.noticesRefresh22261223v7 = true;
+}
+const NOTICE_STALE_SENTENCES = [
+  /職員ポータル[^。]*(改編|改変|エラー表示|黒地|表示[^。]*(乱れ|文字化け|揺れ))/,
+  /(国民向けページ|まよちゃんねる|書庫|画面|表示)[^。]*(エラー表示|表示の乱れ|文字化け|チカチカ)/,
+  /(職員ポータル|まよちゃんねる|画面)[^。]*(揺れ|ブレ)が(入|生じ|発生)/,
+  /表示の乱れが残るのはまよちゃんねるだけ/,
+  /まよちゃんねる[^。]*揺れ/,
+  /警戒時間中の業務連絡は職員ポータルで確認/,
+  /特別警戒日程|年末の特別警戒|特別警戒期間/,
+  /12月2[78]日[^。]*(百鬼夜行|警戒|夜行|外出自粛|日没|夜間|封鎖)/,
+  /(百鬼夜行|警戒|夜行|外出自粛)[^。]*12月2[78]日/,
+  /百鬼夜行[^。]*(毎年年末|年末ごろに集中|年末に集中|年末に起こ|年末に発生|年末の夜|年越しの夜)/,
+  /激しい活発化|活発化は見られず|急増は想定しません|危険度の上昇や[^。]*想定しません/,
+  /(百鬼夜行|警戒時間中|警戒日)[^。]*(危険度が一段上が|活発化|急増|書庫から活発化)/,
+  /書庫から活発化/,
+  /危険度が一段上が|全体の危険度[^。]*上が/,
+  /紋章の目[^。]*閉じ/,
+  /表示を試す|事前の表示確認|表示確認用/,
+  /認識演出|梵字・経文|経文が流れ/,
+  /緊急対応ボタン/,
+  /(AIまよい|まよいとの相談)[^。]*(別途登録|追加の登録|再ログイン|ログインし直)/,
+  /国民向け[^。]*百鬼夜行[^。]*(として公表|として案内します|として知らせます)/,
+  /危険度[^。]*手動で(設定|判定|入力)/,
+  /関係憑物欄/,
+  /(一般職員|専門職)[^。]*(登録|契約)[^。]*(できます|可能|受け付けます|対象です)/
+];
+const scrubNoticePhrases = s => s
+  .replace(/参加には第?[0-9０-９一二三四五六七八九十]+級以上の閲覧権限が必要です/g,
+    "参加は閲覧権限のある職員に限ります")
+  .replace(/第?[0-9０-９一二三四五六七八九十]+級以上でなければ閲覧できません/g,
+    "閲覧権限のある職員に限ります")
+  .replace(/閲覧権限[（(]第?[0-9０-９一二三四五六七八九十]+級以上[）)]/g, "閲覧権限")
+  .replace(/閲覧権限が第?[0-9０-９一二三四五六七八九十]+級以上/g, "閲覧権限がある")
+  .replace(/第?[0-9０-９一二三四五六七八九十]+級以上の閲覧権限/g, "閲覧権限")
+  .replace(/第?[0-9０-９一二三四五六七八九十]+級閲覧権限/g, "閲覧権限")
+  .replace(/閲覧権限第?[0-9０-９一二三四五六七八九十]+級以上/g, "閲覧権限")
+  .replace(/閲覧権限[（(][^）)]*級[^）)]*[）)]/g, "閲覧権限")
+  .replace(/第?[0-9０-９一二三四五六七八九十]+級(以上|以下)?の閲覧権限/g, "閲覧権限")
+  .replace(/閲覧権限が第?[0-9０-９一二三四五六七八九十]+級/g, "閲覧権限がある")
+  .replace(/閲覧権限第?[0-9０-９一二三四五六七八九十]+級/g, "閲覧権限")
+  .split("登録者相談所で相談").join("AIまよいに相談")
+  .split("登録者相談所への投稿").join("AIまよいへの相談")
+  .split("登録者相談所へ投稿").join("AIまよいへ相談")
+  .split("登録者相談所に投稿").join("AIまよいに相談")
+  .split("登録者相談所").join("AIまよい")
+  .split("相談所へ投稿").join("AIまよいへ相談")
+  .split("相談所で相談").join("AIまよいに相談")
+  .split("相談所に投稿").join("AIまよいに相談")
+  .split("相談所").join("AIまよい")
+  .split("処置対象憑物一覧").join("処置業務")
+  .split("事案サイト一覧").join("監視業務")
+  .split("憑物管理部書庫目録").join("監視業務・処置業務")
+  .split("憑物管理部書庫で確認").join("監視業務・処置業務で確認")
+  .split("憑物管理部書庫").join("監視業務・処置業務の記録")
+  .split("憑物管理部 書庫").join("憑物管理部 管理課")
+  .split("憑物管理部　書庫").join("憑物管理部 管理課")
+  .split("書庫目録").join("監視業務・処置業務")
+  .split("電子目録").join("監視業務・処置業務の記録")
+  .split("書庫で確認").join("監視業務・処置業務で確認")
+  .split("書庫で").join("監視業務・処置業務で")
+  .split("書庫の記録").join("監視業務・処置業務の記録")
+  .split("書庫を参照").join("監視業務・処置業務を参照")
+  .split("書庫へ").join("監視業務・処置業務へ")
+  .split("依頼業務ページ").join("監視業務・処置業務のページ")
+  .split("依頼業務").join("監視業務・処置業務")
+  .split("依頼期間").join("期間")
+  .split("詳細を展開して確認").join("詳細ページで確認")
+  .split("展開して確認").join("詳細ページで確認")
+  .replace(/(本日の|今日の)(?=監視対象|処置対象|対象)/g, "当期間の")
+  .split("本日限り").join("当期間中")
+  .split("今日限り").join("当期間中")
+  .split("夜間サイト").join("［条件：夜間］のサイト")
+  .split("キャラクターの登録").join("職員・協力憑物の登録")
+  .split("キャラクター登録").join("職員・協力憑物の登録")
+  .split("キャラクターシート").join("登録票")
+  .split("キャラシート").join("登録票")
+  .split("キャラクター").join("登録票")
+  .split("キャラの登録").join("職員・協力憑物の登録")
+  .split("キャラ登録").join("職員・協力憑物の登録")
+  .split("PR-1002").join("PR-0000")
+  .split("運営者茶屋").join("運営者運影")
+  .split("茶屋（運営者）").join("運影（運営者）")
+  .split("茶屋（PR-1001）").join("運影（PR-1001）")
+  .split("運営者：茶屋").join("運営者：運影")
+  .split("担当：茶屋").join("担当：運影")
+  .split("三級特祀官").join("二級特祀官")
+  .split("特祀官（三級）").join("特祀官（二級）")
+  .split("憑物の本名").join("憑物の真名")
+  .split("まよいは少女です").join("まよいは少女っぽい姿をしていますが、性別はありません")
+  .split("まよいは女の子です").join("まよいは少女っぽい姿をしていますが、性別はありません")
+  .split("まよいは少女の憑物です").join("まよいは少女っぽい姿の憑物で、性別はありません")
+  .split("まよいは少女の憑物").join("まよいは少女っぽい姿の憑物")
+  .split("まよいは少女の姿").join("まよいは少女っぽい姿")
+  .split("関係憑物").join("関係する憑物");
+const scrubNoticeParagraph = v => {
+  if(typeof v !== "string") return v;
+  const kept = v.split(/(?<=。)/)
+    .filter(sentence => !NOTICE_STALE_SENTENCES
+      .some(re => re.test(sentence)));
+  return scrubNoticePhrases(kept.join("")).trim();
+};
+const scrubNoticeField = v => typeof v === "string"
+  ? scrubNoticePhrases(v) : v;
+STAFF_NOTICES.forEach(n => {
+  /* 刷新で入れた新しい連絡は現在の文面そのものなので書き換えない */
+  if(NOTICE_FRESH_TITLES.includes(n.title)) return;
+  ["title","dept","place","target","gradeLimit"].forEach(k => {
+    const scrubbed = scrubNoticeField(n[k]);
+    if(scrubbed !== n[k]){ n[k] = scrubbed; scrubbedNotices = true; }
   });
+  if(typeof n.deadline === "string"
+    && /12月2[78]日[^。]*(百鬼夜行|警戒|夜行|外出自粛)/.test(n.deadline)){
+    n.deadline = "次回警戒日 2227年1月5日（子日）の日没まで";
+    scrubbedNotices = true;
+  }else{
+    const scrubbed = scrubNoticeField(n.deadline);
+    if(scrubbed !== n.deadline){ n.deadline = scrubbed; scrubbedNotices = true; }
+  }
+  if(Array.isArray(n.body)){
+    const scrubbed = n.body.map(scrubNoticeParagraph)
+      .filter(p => typeof p !== "string" || p !== "");
+    if(JSON.stringify(scrubbed) !== JSON.stringify(n.body)){
+      n.body = scrubbed;
+      scrubbedNotices = true;
+    }
+  }else if(typeof n.body === "string"){
+    const scrubbed = scrubNoticeParagraph(n.body);
+    if(scrubbed !== n.body){ n.body = scrubbed; scrubbedNotices = true; }
+  }
+  /* 種別は現在の区分だけにする。旧い区分の連絡は内容で振り分ける */
+  const validCats = ["緊急討伐","監視業務","処置業務","研究","祭祀・鎮護","訓練","事務連絡"];
+  if(!validCats.includes(n.cat)){
+    const text = [n.title].concat(Array.isArray(n.body) ? n.body : [n.body]).join(" ");
+    n.cat = /処置|討伐|封印|制圧/.test(text) ? "処置業務"
+      : /監視|巡回|観測|サイト/.test(text) ? "監視業務"
+      : /研究|報告会|調査結果/.test(text) ? "研究"
+      : /祭祀|鎮護|初詣/.test(text) ? "祭祀・鎮護"
+      : /訓練|演習/.test(text) ? "訓練" : "事務連絡";
+    scrubbedNotices = true;
+  }
+  /* 優先度は現在の区分だけにする */
+  if(!["緊急","重要","通常"].includes(n.priority)){
+    n.priority = n.priority === "高" ? "重要" : "通常";
+    scrubbedNotices = true;
+  }
+  /* 緊急討伐・監視業務・処置業務の連絡には、特祀官の等級による
+     参加制限を必ず表示する。旧い連絡で空欄のものは、対象の
+     等級・危険度に基づく制限の確認を促す文面で補う */
+  if(["緊急討伐","監視業務","処置業務"].includes(n.cat)
+    && !(typeof n.gradeLimit === "string" && n.gradeLimit.trim())){
+    n.gradeLimit = "一級班長必須｜対象の処置等級・指定等級と危険度に基づく参加制限を事前に確認し、一級特祀官の主導または指揮下（傘下）で対応してください。";
+    scrubbedNotices = true;
+  }
 });
-if(scrubbedClearanceGrade && participantUser && isOperator()
+/* 業務連絡一覧の導入文（共有データ側の上書き）も同じ点検にかけ、
+   現在の区分・呼び方にそろえる */
+const noticeIntroTexts = pageTextHolder && pageTextHolder.staffPages
+  ? pageTextHolder.staffPages["portal-notices"] : null;
+if(noticeIntroTexts && typeof noticeIntroTexts.intro === "string"){
+  const scrubbedIntro = scrubNoticeParagraph(noticeIntroTexts.intro
+    .split("緊急討伐・監視業務などには")
+    .join("緊急討伐・監視業務・処置業務などには"));
+  if(scrubbedIntro !== noticeIntroTexts.intro){
+    noticeIntroTexts.intro = scrubbedIntro;
+    scrubbedNotices = true;
+  }
+}
+if(scrubbedNotices && participantUser && isOperator()
   && typeof scheduleSync === "function")
   scheduleSync(0);
 /* 事案サイト・書庫記録の「関係憑物」欄は廃止した。登録していない憑物の
@@ -9196,7 +9388,7 @@ return '<details class="pp-panel grade-rule-panel grade-fold">'
 + '<span class="gr-brief">甲・特は一級必須／乙・高は一級班長必須／丙・丁は二級主担当可</span>'
 + '<span class="fold-hint" aria-hidden="true"></span></summary>'
 + '<div class="gr-body">'
-+ '<p>特祀官の等級（一級・二級）により、緊急討伐・監視業務・巡回・鎮護へ参加できる範囲と、班編成（指揮下＝傘下）が決まります。対象の処置等級・指定等級（甲・乙・丙・丁）と危険度（特・高・中・低）のうち、厳しい方の基準を適用します。各業務連絡・処置対象憑物・事案サイトには、この基準に基づく参加制限を表示しています。</p>'
++ '<p>特祀官の等級（一級・二級）により、緊急討伐・監視業務・処置業務・巡回・鎮護へ参加できる範囲と、班編成（指揮下＝傘下）が決まります。対象の処置等級・指定等級（甲・乙・丙・丁）と危険度（特・高・中・低）のうち、厳しい方の基準を適用します。各業務連絡と、監視業務・処置業務の各対象には、この基準に基づく参加制限を表示しています。</p>'
 + '<div class="grade-rule-rows">'
 + GRADE_PARTICIPATION_RULES.map(r =>
   '<div class="grade-rule-row"><div class="gr-level">' + esc(r.label) + '</div>'
@@ -9257,7 +9449,7 @@ markNoticesRead(); /* 開いたら未読は消える */
 return '<div class="intra-page-head"><h1>'+esc(pv("portal-notices","title"))+'</h1>'
 + '<p>'+esc(pv("portal-notices","intro"))+'</p></div>'
 + (isOperator()? '<div class="operator-actions"><button type="button" class="pp-btn primary" data-operator-edit="notices">業務連絡を追加・編集する（運営者）</button></div>': '')
-+ (["すべて","緊急討伐","監視業務"].includes(noticeCat)? gradeRulePanelHtml(): '')
++ (["すべて","緊急討伐","監視業務","処置業務"].includes(noticeCat)? gradeRulePanelHtml(): '')
 + '<form class="staff-search-bar" id="noticeSearchForm">'
 + '<div class="grow"><label for="nKw">キーワード（件名・場所・本文など）</label>'
 + '<input id="nKw" type="search" placeholder="例：鬼手山、巡回、初詣" value="'+esc(noticeKeyword)+'"></div>'
@@ -13104,7 +13296,7 @@ const EDITOR_SETS = [
       {key:"operator", label:"運営者にする（編集・まよい発信可）", type:"check", wide:true}
     ]},
   { key:"notices", label:"業務連絡", preview:"staff",
-    desc:"職員ポータルの業務連絡です。監視業務・研究・緊急討伐などの連絡を登録します。緊急討伐・監視業務（巡回・鎮護を含む）では、特祀官の等級（一級・二級）による参加制限を必ず記入してください。",
+    desc:"職員ポータルの業務連絡です。監視業務・処置業務・研究・緊急討伐などの連絡を登録します。緊急討伐・監視業務・処置業務（巡回・鎮護を含む）では、特祀官の等級（一級・二級）による参加制限を必ず記入してください。",
     data:() => STAFF_NOTICES,
     title:n => (n.date || "") + "　" + (n.title || "（無題）"),
     newItem:() => ({ date:"2226-12-22", cat:"事務連絡", priority:"通常", dept:"総務部",
@@ -13117,7 +13309,7 @@ const EDITOR_SETS = [
       {key:"title", label:"件名", wide:true},
       {key:"target", label:"対象"}, {key:"place", label:"場所"},
       {key:"deadline", label:"期限・日時", wide:true},
-      {key:"gradeLimit", label:"参加制限（等級）", wide:true, hint:"緊急討伐・監視業務（巡回・鎮護を含む）では必ず記入。冒頭は「一級必須」「一級班長必須」「二級主担当可」「等級制限なし」のいずれか。二級が一級の指揮下（傘下）に入る範囲や、一般職員・研究職が担える範囲も書きます。"},
+      {key:"gradeLimit", label:"参加制限（等級）", wide:true, hint:"緊急討伐・監視業務・処置業務（巡回・鎮護を含む）では必ず記入。冒頭は「一級必須」「一級班長必須」「二級主担当可」「等級制限なし」のいずれか。二級が一級の指揮下（傘下）に入る範囲や、一般職員・研究職が担える範囲も書きます。"},
       {key:"body", label:"本文", type:"lines", rows:6, wide:true, hint:"1行ごとに1つの段落になります。"}
     ]},
   { key:"targets", label:"処置対象憑物（処置業務の元データ）", preview:"staff",
