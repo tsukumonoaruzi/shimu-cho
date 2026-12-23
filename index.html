@@ -5364,11 +5364,40 @@ if(m) v = m[1]+"-"+m[2];
 return v;
 }
 const normalizeStaffId = normalizeId;
+/* 登録番号の変更（PR-1002 → PR-0000）。
+   共有データ側の登録番号は主キーで、既存の手続きでは変更できず、
+   パスワードも引き継げないため、画面・ログインでは PR-0000 として
+   扱い、共有データへ送るときだけ元の番号に戻す。パスワードは
+   従来のまま使える。PR-0000 では職員・協力憑物の新規登録と、
+   登録者相談所への投稿はできない（閲覧と、担当登録の編集はできる）。
+   共有データ側に実在の PR-0000 が登録された場合は、この読み替えは
+   自動で止まる。 */
+const RENUMBERED_FROM_ID = "PR-1002";
+const RENUMBERED_TO_ID = "PR-0000";
+let participantRenumberAliasActive = true;
+function displayParticipantId(raw){
+const id = normalizeId(raw);
+return participantRenumberAliasActive && id === RENUMBERED_FROM_ID
+? RENUMBERED_TO_ID: id;
+}
+function serverParticipantId(raw){
+const id = normalizeId(raw);
+return participantRenumberAliasActive && id === RENUMBERED_TO_ID
+? RENUMBERED_FROM_ID: id;
+}
+const sameParticipantId = (a, b) => {
+const x = displayParticipantId(a);
+return !!x && x === displayParticipantId(b);
+};
+const isRenumberedParticipant = () => !!participantUser
+&& displayParticipantId(participantUser.id) === RENUMBERED_TO_ID;
+const canAddCharacter = () => !!participantUser && !isRenumberedParticipant();
+const canPostConsultation = () => !!participantUser && !isRenumberedParticipant();
 function findParticipantById(raw){
 const id = normalizeId(raw);
-return PARTICIPANTS.find(p=>normalizeId(p.id)===id) || null;
+return PARTICIPANTS.find(p=>sameParticipantId(p.id, id)) || null;
 }
-const participantById = id => PARTICIPANTS.find(p=>normalizeId(p.id)===normalizeId(id)) || null;
+const participantById = id => PARTICIPANTS.find(p=>sameParticipantId(p.id, id)) || null;
 /* 運営者は登録者名簿で operator:true の人だけ。
    名簿を編集・読み込みした後も、現在の名簿で判定する。 */
 const currentParticipant = () => participantUser ? participantById(participantUser.id) : null;
@@ -5781,7 +5810,7 @@ const creatorName = c => {
 const owner = c && c.ownerId ? participantById(c.ownerId) : null;
 return owner ? owner.name : ((c && c.creator) || "―");
 };
-const isMine = c => !!(participantUser && c && normalizeId(c.ownerId||"")===normalizeId(participantUser.id));
+const isMine = c => !!(participantUser && c && sameParticipantId(c.ownerId || "", participantUser.id));
 const myStaff = () => STAFF_MEMBERS.filter(c=>isMine(c) && isOfficerStaff(c));
 const myTsukimono = () => TSUKIMONO_RECORDS.filter(isMine);
 const initialOf = name => (name||"？").replace(/[\s　「」]/g,"").charAt(0);
@@ -6003,9 +6032,9 @@ const SYNC_COLLECTIONS = [
   { kind:"press_release", list:() => PRESS_RELEASES, idOf:p => p.date, ownerOf:() => null },
   { kind:"designated_area", list:() => DESIGNATED_SITES, idOf:d => d.place, ownerOf:() => null },
   { kind:"staff_character", list:() => STAFF_MEMBERS, idOf:m => m.id,
-    ownerOf:m => m.ownerId ? normalizeId(m.ownerId) : null },
+    ownerOf:m => m.ownerId ? serverParticipantId(m.ownerId) : null },
   { kind:"cooperative_tsukimono", list:() => TSUKIMONO_RECORDS, idOf:r => r.id,
-    ownerOf:r => r.ownerId ? normalizeId(r.ownerId) : null },
+    ownerOf:r => r.ownerId ? serverParticipantId(r.ownerId) : null },
   { kind:"staff_notice", list:() => STAFF_NOTICES, stableId:true, ownerOf:() => null },
   { kind:"target_tsukimono", list:() => TARGET_TSUKIMONO, idOf:r => r.id, ownerOf:() => null },
   { kind:"case_site", list:() => CASE_SITES, idOf:s => s.id, ownerOf:() => null },
@@ -6068,7 +6097,7 @@ function chatMessageData(roomId, m){
 }
 function chatMessageRecord(roomId, m){
   return { kind:"chat_message", id:m.rid,
-    owner_registration:m.no ? normalizeId(m.no) : null,
+    owner_registration:m.no ? serverParticipantId(m.no) : null,
     data:chatMessageData(roomId, m) };
 }
 function buildLocalRecords(){
@@ -6092,7 +6121,9 @@ function buildLocalRecords(){
   });
   PARTICIPANTS.forEach(p => {
     const note = String(p.note || "").trim();
-    const id = normalizeId(p.id);
+    const meta = participantMeta.get(p);
+    const id = meta && meta.serverId
+      ? normalizeId(meta.serverId) : serverParticipantId(p.id);
     if(note && id)
       records.push({ kind:"participant_note", id:id, owner_registration:id,
         data:{ note:p.note } });
@@ -6151,10 +6182,14 @@ function stateSignature(bundle){
 }
 function applyParticipants(state){
   if(!state || !Array.isArray(state.participants)) return;
+  const serverIds = state.participants
+    .map(sp => normalizeId(sp.registration_number));
+  participantRenumberAliasActive = serverIds.includes(RENUMBERED_FROM_ID)
+    && !serverIds.includes(RENUMBERED_TO_ID);
   const notes = {};
   (state.records || []).forEach(r => {
     if(r.kind === "participant_note" && r.data)
-      notes[normalizeId(r.id)] = r.data.note || "";
+      notes[displayParticipantId(r.id)] = r.data.note || "";
   });
   const localByServerId = {};
   const localNew = [];
@@ -6164,22 +6199,23 @@ function applyParticipants(state){
     else if(meta && meta.dirty) localNew.push(p);
   });
   const merged = state.participants.slice()
-    .sort((a, b) => String(a.registration_number)
-      .localeCompare(String(b.registration_number)))
+    .sort((a, b) => displayParticipantId(a.registration_number)
+      .localeCompare(displayParticipantId(b.registration_number)))
     .map(sp => {
       const id = normalizeId(sp.registration_number);
       const local = localByServerId[id];
       const meta = local && participantMeta.get(local);
       if(local && meta && meta.dirty) return local; /* 編集中は上書きしない */
-      const item = { id:id, name:sp.display_name || "",
-        note:notes[id] || "", operator:sp.is_operator === true };
+      const item = { id:displayParticipantId(id), name:sp.display_name || "",
+        note:notes[displayParticipantId(id)] || "",
+        operator:sp.is_operator === true };
       participantMeta.set(item, { serverId:id, dirty:false, pendingPassword:"" });
       return item;
     });
   localNew.forEach(p => merged.push(p));
   PARTICIPANTS.splice(0, PARTICIPANTS.length, ...merged);
   if(state.participant && participantUser){
-    const id = normalizeId(state.participant.registration_number);
+    const id = displayParticipantId(state.participant.registration_number);
     participantUser = { id:id,
       name:state.participant.display_name || participantUser.name,
       operator:state.participant.is_operator === true,
@@ -6234,7 +6270,7 @@ function applySharedRecords(records, scope){
           editedAt:d.editedAt || 0,
           seedKey:d.seedKey || "", seedOriginal:d.seedOriginal || "",
           mine:!!(participantUser
-            && normalizeId(d.no || r.owner_registration || "") === normalizeId(participantUser.id)),
+            && sameParticipantId(d.no || r.owner_registration || "", participantUser.id)),
           rid:r.id });
       });
     chatMessages = msgs;
@@ -6494,11 +6530,21 @@ async function loginShared(id, password){
   }
   if(pendingSharedState && pendingSharedState.scope === "public")
     applySharedBundle(pendingSharedState);
-  const res = await supabaseRpc("shimu_login",
-    { p_registration_number:id, p_password:password });
+  let res;
+  try{
+    res = await supabaseRpc("shimu_login",
+      { p_registration_number:id, p_password:password });
+  }catch(e){
+    /* PR-0000 は、共有データ側の元の登録番号でも照合する */
+    if(id !== RENUMBERED_TO_ID
+      || !(e && (e.status === 400 || e.status === 401 || e.status === 403)))
+      throw e;
+    res = await supabaseRpc("shimu_login",
+      { p_registration_number:RENUMBERED_FROM_ID, p_password:password });
+  }
   authToken = res && res.token ? res.token : "";
   const p = (res && res.participant) || {};
-  participantUser = { id:normalizeId(p.registration_number || id),
+  participantUser = { id:displayParticipantId(p.registration_number || id),
     name:p.display_name || "", operator:p.is_operator === true, note:"" };
   try{
     /* 採用情報に写真・過去問題PDFの埋め込みコピーが入ったままだと
@@ -6641,15 +6687,19 @@ const isEditingChat = m => !!chatEditing && chatEditing.key === chatEditKey(m);
 const chatEditedHtml = m => (!m.seed && (m.editedAt || m.seedEdited))
   ? '<span class="chat-edited">（編集済み）</span>': "";
 function chatEditActionsHtml(m, variant){
-  if(!canEditChatMessage(m)) return "";
   const cls = variant === "mayo"? "mayo-chat-": "pp-chat-";
+  const deleteBtn = (!m.seed && m.rid && (m.mine || isOperator()))
+    ? '<button type="button" class="' + cls + 'del" data-chat-delete="'
+      + esc(m.rid) + '" aria-label="' + esc(m.from || "発言者")
+      + 'の発言を削除">削除</button>': "";
+  /* PR-0000 は登録者相談所へ投稿できないため、発言の編集もできない
+     （自分の発言の削除はできる） */
+  if(variant !== "mayo" && !canPostConsultation()) return deleteBtn;
+  if(!canEditChatMessage(m)) return "";
   return '<button type="button" class="' + cls + 'edit" data-chat-edit="'
     + esc(chatEditKey(m)) + '" data-chat-edit-variant="' + variant
     + '" aria-label="' + esc(m.from || "発言者") + 'の発言を編集">編集</button>'
-    + (!m.seed && m.rid && (m.mine || isOperator())
-      ? '<button type="button" class="' + cls + 'del" data-chat-delete="'
-        + esc(m.rid) + '" aria-label="' + esc(m.from || "発言者")
-        + 'の発言を削除">削除</button>': "");
+    + deleteBtn;
 }
 function chatEditBoxHtml(m, variant){
   const draft = chatEditing? chatEditing.draft: "";
@@ -6712,6 +6762,7 @@ function focusChatEditButton(key){
   if(btn) btn.focus({ preventScroll:true });
 }
 function startChatEdit(key, variant){
+  if(variant !== "mayo" && !canPostConsultation()) return;
   const seed = String(key).indexOf("seed:") === 0;
   const found = seed
     ? findSeedChatMessage(String(key).slice(5))
@@ -6741,6 +6792,11 @@ function removeSeedChatEdit(seed){
 }
 async function saveChatEdit(){
   if(!chatEditing || chatEditing.saving) return;
+  if(chatEditing.variant !== "mayo" && !canPostConsultation()){
+    chatEditing = null;
+    updateChatLogOnly();
+    return;
+  }
   const editing = chatEditing;
   const draft = String(editing.draft || "").trim();
   if(!draft){
@@ -6880,29 +6936,32 @@ async function operatorSaveParticipant(item){
   const id = normalizeId(item.id);
   const name = String(item.name || "").trim();
   if(!id || !name) return "登録番号と登録者名を入力してください。";
-  if(meta.serverId && id !== normalizeId(meta.serverId))
+  if(id === RENUMBERED_FROM_ID)
+    return "PR-1002はPR-0000に変更済みのため、その登録番号は使えません。";
+  if(meta.serverId && displayParticipantId(meta.serverId) !== id)
     return "登録済みの登録番号は変更できません。";
-  if(PARTICIPANTS.some(p => p !== item && normalizeId(p.id) === id
+  if(PARTICIPANTS.some(p => p !== item && sameParticipantId(p.id, id)
     && participantMeta.get(p) && participantMeta.get(p).serverId))
     return "その登録番号はすでに登録されています。";
   const password = meta.pendingPassword || "";
   if(!meta.serverId && !password)
     return "新しい登録者にはパスワードを設定してください。";
+  const serverId = meta.serverId ? normalizeId(meta.serverId) : id;
   await supabaseRpc("shimu_operator_upsert_participant", { p_token:authToken,
-    p_registration_number:id, p_display_name:name, p_password:password,
+    p_registration_number:serverId, p_display_name:name, p_password:password,
     p_is_operator:item.operator === true });
   item.id = id;
   item.name = name;
-  if(participantUser && normalizeId(participantUser.id) === id){
+  if(participantUser && sameParticipantId(participantUser.id, id)){
     participantUser.name = name;
     participantUser.operator = item.operator === true;
     participantUser.note = item.note || "";
   }
-  meta.serverId = id;
+  meta.serverId = serverId;
   meta.dirty = false;
   meta.pendingPassword = "";
   PARTICIPANTS.sort((a, b) =>
-    normalizeId(a.id).localeCompare(normalizeId(b.id)));
+    displayParticipantId(a.id).localeCompare(displayParticipantId(b.id)));
   scheduleSync(0); /* 備考を共有する */
   return "";
 }
@@ -6919,21 +6978,23 @@ async function operatorDeleteParticipant(item){
 async function syncImportedParticipants(passwords){
   let ok = 0, ng = 0;
   for(const item of PARTICIPANTS.slice()){
-    const id = normalizeId(item.id);
+    const id = displayParticipantId(item.id);
     if(!id){ ng += 1; continue; }
+    item.id = id;
     let meta = participantMeta.get(item);
     if(!meta){
       meta = { serverId:null, dirty:true, pendingPassword:"" };
       participantMeta.set(item, meta);
     }
+    const serverId = serverParticipantId(id);
     try{
       await supabaseRpc("shimu_operator_upsert_participant",
-        { p_token:authToken, p_registration_number:id,
+        { p_token:authToken, p_registration_number:serverId,
           p_display_name:String(item.name || "").trim() || id,
           p_password:passwords[id] || "",
           p_is_operator:item.operator === true });
       item.id = id;
-      meta.serverId = id;
+      meta.serverId = serverId;
       meta.dirty = false;
       meta.pendingPassword = "";
       ok += 1;
@@ -7820,7 +7881,7 @@ function filteredStaff(){
 const kw = staffSearch.keyword.trim();
 return allStaff().filter(s => isPublished(s) &&
 (staffSearch.dept==="すべて" || s.dept===staffSearch.dept) &&
-(staffSearch.owner==="すべて" || normalizeId(s.ownerId||"")===normalizeId(staffSearch.owner)) &&
+(staffSearch.owner==="すべて" || sameParticipantId(s.ownerId || "", staffSearch.owner)) &&
 (!kw || (s.id+s.name+(s.yomi||"")+(s.realName||"")+(s.realNameYomi||"")+s.dept+s.division+s.role+(s.specialty||"")+creatorName(s)).includes(kw)));
 }
 const TSUKIMONO_DANGERS = ["特","高","中","低"];
@@ -7832,7 +7893,7 @@ const list = allTsukimono().filter(r => isPublished(r) &&
 (tsukimonoSearch.type === "すべて" || r.type === tsukimonoSearch.type) &&
 (tsukimonoSearch.danger === "すべて" || tsukimonoDanger(r) === tsukimonoSearch.danger) &&
 (tsukimonoSearch.risk === "すべて" || tsukimonoRisk(r) === tsukimonoSearch.risk) &&
-(tsukimonoSearch.owner === "すべて" || normalizeId(r.ownerId||"")===normalizeId(tsukimonoSearch.owner)) &&
+(tsukimonoSearch.owner === "すべて" || sameParticipantId(r.ownerId || "", tsukimonoSearch.owner)) &&
 (!kw || (r.id + r.name+(r.realName||"")+(r.realNameYomi||"") + (r.yomi || "") + r.type + (r.sub || "") + r.site + r.area + r.dept + r.summary + creatorName(r)).includes(kw)));
 if(tsukimonoSearch.sort === "recent") list.sort((a,b) => b.lastSeen.localeCompare(a.lastSeen));
 else if(tsukimonoSearch.sort === "id") list.sort((a,b) => a.id.localeCompare(b.id));
@@ -7844,7 +7905,7 @@ else list.sort((a,b) => dangerRank(tsukimonoDanger(a)) - dangerRank(tsukimonoDan
 return list;
 }
 const ownerOptionsHtml = current => '<option value="すべて">すべて</option>'
-+ PARTICIPANTS.map(p=>'<option value="'+esc(p.id)+'"'+(normalizeId(current)===normalizeId(p.id)?' selected':'')+'>'
++ PARTICIPANTS.map(p=>'<option value="'+esc(p.id)+'"'+(sameParticipantId(current, p.id)?' selected':'')+'>'
 + esc(p.name)+'（'+esc(p.id)+'）</option>').join("");
 
 function subtabsHtml(kind, staffCount, tsukimonoCount, attr){
@@ -8161,6 +8222,8 @@ return '<section class="pp-panel sheet-form-head"><h2>'+esc(title)+'</h2>'
 function portalMineHtml(){
 const mineS = myStaff(), mineT = myTsukimono();
 const list = mineKind==="staff"? mineS: mineT;
+const editingHere = !!(editingChar && editingChar.kind===mineKind
+&& list.some(c=>c.id===editingChar.id));
 return '<div class="intra-page-head"><h1>自分の担当登録</h1>'
 + '<p>'+esc(participantUser.name)+'（'+esc(participantUser.id)+'）の担当登録です。職員と憑物はタブで切り替えます。'
 + '憑物は、人間に協力する協力憑物として登録され、登録名（呼び名）で表示されます。真名・呼び名・表記ゆれは登録票に分けて記録されます。</p></div>'
@@ -8171,8 +8234,16 @@ return '<div class="intra-page-head"><h1>自分の担当登録</h1>'
 ? '<div class="staff-grid reg-card-grid" style="margin-bottom:16px">'
 + list.map(c=> mineKind==="staff"? staffCard(c,true): tsukimonoCard(c,true)).join("")+'</div>'
 : '<div class="news-empty" style="margin-bottom:16px">'
-+ (mineKind==="staff"? "職員": "憑物")+'の登録はまだありません。下のフォームから登録できます。</div>')
-+ charFormHtml(mineKind);
++ (mineKind==="staff"? "職員": "憑物")+'の登録はまだありません。'
++ (canAddCharacter()? '下のフォームから登録できます。': '')+'</div>')
++ (canAddCharacter() || editingHere
+? charFormHtml(mineKind)
+: '<section class="pp-panel sheet-form-head"><h2>登録票の新規作成について</h2>'
++ '<p>この登録番号（PR-0000）では、職員・協力憑物の新規登録はできません。'
++ (mineS.length || mineT.length
+? '担当登録の閲覧と編集は行えます。'
+: '職員・協力憑物名簿の閲覧は行えます。')
++ '</p></section>');
 }
 function portalOthersHtml(){
 let body;
@@ -8265,7 +8336,7 @@ return '<article class="tsukimono-card target-card danger-' + esc(r.danger) + '"
 + '<p class="target-summary">' + esc(r.summary || "") + '</p>'
 + '<div class="pp-card-actions">'
 + '<button type="button" class="pp-btn small primary" data-target-detail="' + esc(r.id) + '">詳細ページを開く</button>'
-+ '<button type="button" class="pp-btn small" data-case-chat="' + esc(r.name) + '">相談所で相談する</button></div>'
++ (canPostConsultation()? '<button type="button" class="pp-btn small" data-case-chat="' + esc(r.name) + '">相談所で相談する</button>': '') + '</div>'
 + '</article>';
 }
 function targetDetailHtml(r){
@@ -8338,7 +8409,7 @@ return '<div class="chip-row"><button type="button" class="chip" data-target-bac
 + '<div class="pp-card-actions" style="margin-top:14px">'
 + (relatedSite
 ? '<button type="button" class="pp-btn small" data-target-site="' + esc(relatedSite.id) + '">関係する事案サイトを見る</button>': "")
-+ '<button type="button" class="pp-btn small" data-case-chat="' + esc(r.name) + '">相談所で相談する</button>'
++ (canPostConsultation()? '<button type="button" class="pp-btn small" data-case-chat="' + esc(r.name) + '">相談所で相談する</button>': '')
 + '</div></section>'
 + '</div></div>'
 + '<div class="detail-nav">'
@@ -8729,7 +8800,7 @@ return '<article class="tsukimono-card danger-'+esc(s.danger)+'">'
 + '<div class="pp-card-actions">'
 + '<button type="button" class="pp-btn small primary" data-case-detail="'+esc(s.id)+'">詳細ページを開く</button>'
 + '<button type="button" class="pp-btn small" data-case-map-region="'+esc(s.region||"")+'">地図でこの区域を見る</button>'
-+ '<button type="button" class="pp-btn small" data-case-chat="'+esc(s.name)+'">相談所で相談する</button></div>'
++ (canPostConsultation()? '<button type="button" class="pp-btn small" data-case-chat="'+esc(s.name)+'">相談所で相談する</button>': '') + '</div>'
 + '</article>';
 }
 /* 事案サイト詳細ページ（処置対象憑物と同様、特別管理手順・補遺まで） */
@@ -8814,7 +8885,7 @@ return '<div class="chip-row"><button type="button" class="chip" data-case-back>
 + '<button type="button" class="pp-btn small" data-portal-tab="archive">憑物管理部書庫で過去記録を見る（別ページ）↗</button>'
 + (relatedTarget
 ? '<button type="button" class="pp-btn small" data-site-target="' + esc(relatedTarget.id) + '">関係する処置対象憑物を見る</button>': "")
-+ '<button type="button" class="pp-btn small" data-case-chat="' + esc(s.name) + '">相談所で相談する</button>'
++ (canPostConsultation()? '<button type="button" class="pp-btn small" data-case-chat="' + esc(s.name) + '">相談所で相談する</button>': '')
 + '</div></section>'
 + '</div></div>'
 + '<div class="detail-nav">'
@@ -9164,7 +9235,7 @@ if(!msgs.length) return '<p class="pp-note">まだ発言はありません。最
 return msgs.filter(m=>!isChatMetaMessage(m))
 .map(m=>'<div class="pp-chat-msg'+(m.mine?" mine": m.system?" system":"")+'">'
 + '<div class="who"><b>'+esc(m.from)+'</b>'
-+ ((m.speakerNo || m.no)? '（'+esc(m.speakerNo || m.no)+'）': '') + (m.time? '　'+esc(m.time): '')
++ ((m.speakerNo || m.no)? '（'+esc(m.speakerNo || displayParticipantId(m.no))+'）': '') + (m.time? '　'+esc(m.time): '')
 + chatEditedHtml(m)
 + (isEditingChat(m)? '': chatEditActionsHtml(m, "portal"))
 + '</div>'
@@ -9254,7 +9325,10 @@ const rooms = consultationRooms();
 const room = rooms.find(r=>r.id===chatRoomId) || rooms[0];
 chatRoomId = room.id;
 return '<div class="intra-page-head"><h1>登録者相談所</h1>'
-+ '<p>事案や登録票についての相談場所です。発信は登録者としてのみ行えます。'
++ '<p>事案や登録票についての相談場所です。'
++ (canPostConsultation()
+? '発信は登録者としてのみ行えます。'
+: 'この登録番号では投稿できず、閲覧のみ行えます。')
 + 'まよいからのお知らせと、職員・協力憑物として発信できる談話室は、別ページの'
 + '<a href="#/mayochan">まよちゃんねる ↗</a>にあります。</p></div>'
 + '<div class="pp-chat">'
@@ -9266,12 +9340,18 @@ return '<div class="intra-page-head"><h1>登録者相談所</h1>'
 + '<section class="pp-panel pp-chat-main" style="padding:0;overflow:hidden">'
 + '<div class="pp-chat-head"><h2>'+esc(room.name)+'</h2><p>'+esc(room.desc||"")+'</p></div>'
 + '<div class="pp-chat-log" id="chatLog">'+chatLogHtml(room)+'</div>'
-+ '<form class="pp-chat-form with-sender" id="chatForm">'
++ (canPostConsultation()
+? '<form class="pp-chat-form with-sender" id="chatForm">'
 + '<div class="pp-chat-sender">発信者：'+esc(participantUser.name)+'（登録番号 '+esc(participantUser.id)+'）</div>'
 + '<textarea id="chatInput" rows="2" placeholder="メッセージを入力" aria-label="メッセージ">'+esc(chatDraft)+'</textarea>'
 + '<button type="submit" class="pp-btn primary">送信</button></form>'
+: '<div class="pp-chat-form"><p style="margin:0;line-height:1.85">'
++ 'この登録番号（PR-0000）では、登録者相談所への投稿はできません。閲覧のみ行えます。</p></div>')
 + '</section></div>'
-+ '<p class="pp-note">投稿した発言は共有され、ほかの端末にも表示されます。自分の発言は編集・削除できます。'
++ '<p class="pp-note">'
++ (canPostConsultation()
+? '投稿した発言は共有され、ほかの端末にも表示されます。自分の発言は編集・削除できます。'
+: 'この部屋のログはコピーできます。')
 + '　<button type="button" class="pp-btn small" data-chat-copy="'+esc(room.id)+'">この部屋のログをコピー</button></p>'
 + portalMsgHtml();
 }
@@ -9654,14 +9734,14 @@ const rooms = mayoRooms();
 return rooms.find(r=>r.id===mayoRoomId) || rooms[0];
 }
 const mayoCanDeleteRoom = room => !!room && !room.legacy && !!participantUser
-  && (isOperator() || normalizeId(room.creatorNo || "") === normalizeId(participantUser.id));
+  && (isOperator() || sameParticipantId(room.creatorNo || "", participantUser.id));
 /* 未読管理（まよちゃんねるのルーム・業務連絡）。
    既読位置は登録者ごとにこの端末へ保存する。初めて使うときは、
    その時点で表示されている発言・業務連絡を既読として基準にし、
    それより後に増えたものだけを未読として数える。
    ルーム／業務連絡を開くと、その未読は消える。 */
 function readStateKey(){
-return participantUser? "shimu-read-state:"+normalizeId(participantUser.id): "";
+return participantUser? "shimu-read-state:"+serverParticipantId(participantUser.id): "";
 }
 function saveReadState(key,state){
 try{ localStorage.setItem(key || readStateKey(), JSON.stringify(state)); }catch(e){}
@@ -9804,9 +9884,9 @@ const mayoNameKey = s => String(s || "").replace(/[\s　「」]/g, "");
 function mayoFindCharByName(name, ownerNo, preferKind){
 const key = mayoNameKey(name);
 if(!key) return null;
-const owner = ownerNo? normalizeId(ownerNo): "";
+const owner = ownerNo? displayParticipantId(ownerNo): "";
 const pick = list => (owner
-    ? list.find(c=>normalizeId(c.ownerId || "") === owner): null)
+    ? list.find(c=>sameParticipantId(c.ownerId || "", owner)): null)
   || list.find(isMine) || list.find(isPublished) || list[0] || null;
 const lists = preferKind === "tsukimono"
   ? [["tsukimono", allTsukimono()], ["staff", allStaff()]]
@@ -10008,7 +10088,7 @@ return msgs.map(m=>'<div class="mayo-msg'+(m.mine? " mine": "")
   + (m.seed && m.from==="まよい"? " seed-mayoi": "")+'">'
 + mayoAvatarHtml(m)
 + '<div class="mayo-msg-main"><div class="who"><b>'+esc(m.from)+'</b>'
-+ ((m.speakerNo || m.no)? '（'+esc(m.speakerNo || m.no)+'）': '')
++ ((m.speakerNo || m.no)? '（'+esc(m.speakerNo || displayParticipantId(m.no))+'）': '')
 + (m.time? '　'+esc(m.time): '')
 + chatEditedHtml(m)
 + (isEditingChat(m)? '': chatEditActionsHtml(m, "mayo"))
@@ -10147,8 +10227,8 @@ return '<div class="mayo-page"><div class="mayo-wrap">'
       : '')
     + (speaker? '': '<div class="mayo-no-speaker"><p>発言できる子がまだいないよ。'
       + 'ここでは登録者としては発言できないから、自分の担当登録の職員・協力憑物が必要なの。</p>'
-      + '<p><a href="#/staff-portal" data-mayo-goto-mine>職員ポータルの「自分の担当登録」</a>'
-      + 'から登録してね。</p></div>'))
+      + (canAddCharacter() ? '<p><a href="#/staff-portal" data-mayo-goto-mine>職員ポータルの「自分の担当登録」</a>'
+      + 'から登録してね。</p>' : '<p>この登録番号では、新しい職員・協力憑物の登録はできないよ。</p>') + '</div>'))
 + (roomOpen && speaker
   ? '<form class="mayo-chat-form" id="mayoChatForm">'
     + '<div class="mayo-sender-row"><label for="chatSpeaker">発信者</label>'
@@ -10181,8 +10261,8 @@ return '<div class="mayo-page"><div class="mayo-wrap">'
     + '<p class="mayo-note">投稿した発言は共有されて、ほかの端末にも表示されるよ。自分の発言は編集・削除できるよ。</p>'
   : (roomOpen? '<div class="mayo-no-speaker"><p>発言できる子がまだいないよ。'
     + 'ここでは登録者としては発言できないから、自分の担当登録の職員・協力憑物が必要なの。</p>'
-    + '<p><a href="#/staff-portal" data-mayo-goto-mine>職員ポータルの「自分の担当登録」</a>'
-    + 'から登録してね。</p></div>': ''))
+    + (canAddCharacter() ? '<p><a href="#/staff-portal" data-mayo-goto-mine>職員ポータルの「自分の担当登録」</a>'
+    + 'から登録してね。</p>' : '<p>この登録番号では、新しい職員・協力憑物の登録はできないよ。</p>') + '</div>': ''))
 + '</section></div>'
 + '<div id="mayoProfileRoot">'
 + (mayoProfileKey? mayoProfileHtml(mayoProfileKey): '')+'</div>'
@@ -10393,7 +10473,7 @@ return '<section class="pp-panel pp-idcard">'
 + '<span class="d">'+esc(s.id)+'</span><span class="mini-title">'+esc(s.name)+'（職員）</span></button>').join("")
 + mineT.map(r=>'<button type="button" class="mini-notice" data-portal-tab="mine" data-mine-kind-preset="tsukimono">'
 + '<span class="d">'+esc(r.id)+'</span><span class="mini-title">'+esc(r.name)+'（憑物）</span></button>').join("")
-: '<p style="padding:12px 0;color:var(--pp-muted)">まだ登録がありません。「自分の担当登録」から登録できます。</p>')
+: '<p style="padding:12px 0;color:var(--pp-muted)">まだ登録がありません。' + (canAddCharacter()? '「自分の担当登録」から登録できます。': '') + '</p>')
 + '</div></section>'
 + '<section class="widget"><h2>処置対象憑物（危険度 特・高）'
 + '<button type="button" class="more text-link" data-portal-tab="targets" style="background:none;border:none;cursor:pointer">一覧へ</button></h2>'
@@ -10406,7 +10486,7 @@ return '<section class="pp-panel pp-idcard">'
 : '<p style="padding:12px 0;color:var(--pp-muted)">危険度 特・高の処置対象憑物はありません。</p>')
 + '</div></section>'
 + '<section class="widget"><h2>メニュー</h2><div class="link-grid">'
-+ '<button type="button" data-portal-tab="mine">自分の担当登録<small>確認・登録票の登録</small></button>'
++ '<button type="button" data-portal-tab="mine">自分の担当登録<small>' + (canAddCharacter()? '確認・登録票の登録': '確認') + '</small></button>'
 + '<button type="button" data-portal-tab="others">職員・協力憑物名簿<small>ほかの職員の登録票を見る</small></button>'
 + '<button type="button" data-portal-tab="targets">処置対象憑物一覧<small>処置すべき憑物・危険度・処置方針</small></button>'
 + '<button type="button" data-portal-tab="sites">事案サイト一覧<small>現在動きのある指定区域・危険度・担当</small></button>'
@@ -10660,12 +10740,20 @@ const EDITOR_SETS = [
       {key:"restricted", label:"閲覧制限ページにする", type:"check", wide:true}
     ]},
   { key:"participants", label:"登録者", preview:"staff",
-    desc:"登録者の名簿です。ここで登録した登録番号と、運営が決めたパスワードで職員ポータルにログインでき、登録した名前が表示されます。パスワードは表示されません。新規参加者はパスワードを設定し、既存参加者は入力すると再発行されます（空欄のまま保存すると現在のパスワードが維持されます）。変更したら「この登録者を保存」を押してください。登録の担当者は、職員・憑物の「登録職員の登録番号」で結び付けます。運営者は1名のみです。参加者は職員ではないため、所属・役職・区分は設定しません（作中では閲覧制限記録は閲覧権限のある職員のみ表示可能とされますが、参加者は誰でも開けます）。",
+    desc:"登録者の名簿です。ここで登録した登録番号と、運営が決めたパスワードで職員ポータルにログインでき、登録した名前が表示されます。パスワードは表示されません。新規参加者はパスワードを設定し、既存参加者は入力すると再発行されます（空欄のまま保存すると現在のパスワードが維持されます）。変更したら「この登録者を保存」を押してください。登録の担当者は、職員・憑物の「登録職員の登録番号」で結び付けます。運営者は1名のみです。PR-0000は職員・協力憑物の新規登録と登録者相談所への投稿ができません。参加者は職員ではないため、所属・役職・区分は設定しません（作中では閲覧制限記録は閲覧権限のある職員のみ表示可能とされますが、参加者は誰でも開けます）。",
     data:() => PARTICIPANTS,
     title:p => (p.id || "") + "　" + (p.name || "（無名）") + (p.operator ? "（運営者）" : ""),
-    newItem:() => ({ id:"PR-0000", name:"新しい登録者", note:"", operator:false }),
+    newItem:() => {
+      const nums = PARTICIPANTS.map(p => {
+        const m = displayParticipantId(p.id).match(/^PR-(\d+)$/);
+        return m ? Number(m[1]) : 0;
+      });
+      const next = Math.max(1002, ...nums) + 1;
+      return { id:"PR-" + String(next).padStart(4, "0"),
+        name:"新しい登録者", note:"", operator:false };
+    },
     fields:[
-      {key:"id", label:"登録番号", hint:"ログインに使う番号です。重複できません。登録後は変更できません。"},
+      {key:"id", label:"登録番号", hint:"ログインに使う番号です。重複できません。登録後は変更できません。PR-1002はPR-0000に変更済みのため使えません。"},
       {key:"name", label:"登録者名"},
       {key:"password", label:"パスワード（設定・再発行）", type:"password", wide:true, hint:"運営が決めて参加者に伝えます。現在のパスワードは表示されません。既存の登録者は、空欄のまま保存すると維持され、入力すると新しいパスワードに再発行されます。新しい登録者は入力が必須です。"},
       {key:"note", label:"備考", wide:true, hint:"ポータルの登録者カードに表示されます。不要なら空欄。"},
@@ -10923,7 +11011,7 @@ function editorWarnings(){
   const participantIds = {};
   let operatorCount = 0;
   PARTICIPANTS.forEach(p => {
-    const id = normalizeId(p.id);
+    const id = displayParticipantId(p.id);
     if(!id) w.push("登録番号のない登録者がいます。");
     if(participantIds[id]) w.push("登録者の登録番号 " + p.id + " が重複しています。");
     participantIds[id] = true;
@@ -10939,8 +11027,8 @@ function editorWarnings(){
     if(ids[id]) w.push("職員番号 " + m.id + " が重複しています。");
     ids[id] = true;
     if(!String(m.name || "").trim()) w.push("名前のない登録職員（" + (m.id || "番号なし") + "）がいます。");
-    if(m.ownerId && !participantIds[normalizeId(m.ownerId)])
-      w.push("登録職員「" + (m.name || m.id) + "」の登録職員の登録番号 " + m.ownerId + " が登録者名簿にありません。");
+    if(m.ownerId && !participantIds[displayParticipantId(m.ownerId)])
+      w.push("登録職員「" + (m.name || m.id) + "」の登録職員の登録番号 " + displayParticipantId(m.ownerId) + " が登録者名簿にありません。");
   });
   STAFF_NOTICES.forEach(n => {
     if(!dateOk(n.date)) w.push("業務連絡「" + (n.title || "無題") + "」の日付が 2226-12-22 の形式になっていません。");
@@ -10951,8 +11039,8 @@ function editorWarnings(){
     if(recordIds[r.id]) w.push("憑物の登録番号 " + r.id + " が重複しています。");
     recordIds[r.id] = true;
     if(!dateOk(r.lastSeen)) w.push("憑物「" + (r.name || "無名") + "」の最終確認日が 2226-12-22 の形式になっていません。");
-    if(r.ownerId && !participantIds[normalizeId(r.ownerId)])
-      w.push("協力憑物「" + (r.name || r.id) + "」の登録職員の登録番号 " + r.ownerId + " が登録者名簿にありません。");
+    if(r.ownerId && !participantIds[displayParticipantId(r.ownerId)])
+      w.push("協力憑物「" + (r.name || r.id) + "」の登録職員の登録番号 " + displayParticipantId(r.ownerId) + " が登録者名簿にありません。");
   });
   const targetIds = {};
   TARGET_TSUKIMONO.forEach(r => {
@@ -11326,18 +11414,21 @@ function editorImportText(text){
   const passwords = {};
   const knownIds = new Set(PARTICIPANTS
     .filter(p => participantMeta.get(p) && participantMeta.get(p).serverId)
-    .map(p => normalizeId(p.id)));
+    .map(p => displayParticipantId(p.id)));
   if(data && Array.isArray(data.PARTICIPANTS)){
     data.PARTICIPANTS.forEach(p => {
-      if(p && p.password) passwords[normalizeId(p.id)] = String(p.password);
-      if(p) delete p.password;
+      if(p && p.password)
+        passwords[displayParticipantId(p.id)] = String(p.password);
+      if(p){ delete p.password; p.id = displayParticipantId(p.id); }
     });
   }
   const err = editorApplyData(data);
   if(err){ editorMsg = err; return null; }
   PARTICIPANTS.forEach(p => {
-    const id = normalizeId(p.id);
-    participantMeta.set(p, { serverId:knownIds.has(id) ? id : null,
+    const id = displayParticipantId(p.id);
+    p.id = id;
+    participantMeta.set(p, {
+      serverId:knownIds.has(id) ? serverParticipantId(id) : null,
       dirty:true, pendingPassword:"" });
   });
   editorIndex = 0;
@@ -11387,7 +11478,7 @@ function bindEditor(){
       if(!item) return;
       const key = el.dataset.edField, type = el.dataset.edType;
       if(set.key === "participants" && key === "operator" && !el.checked
-        && participantUser && normalizeId(item.id) === normalizeId(participantUser.id)){
+        && participantUser && sameParticipantId(item.id, participantUser.id)){
         el.checked = true;
         item.operator = true;
         editorMsg = "運営者は、運営者から外せません。";
@@ -11534,7 +11625,7 @@ function bindEditor(){
         }
       } else if(action === "del" && list && item){
         if(set.key === "participants" && participantUser
-          && normalizeId(item.id) === normalizeId(participantUser.id)){
+          && sameParticipantId(item.id, participantUser.id)){
           editorMsg = "運営者は削除できません。";
           editorConfirmDelete = false;
           renderEditor(true);
@@ -11836,9 +11927,17 @@ const passwordInput = document.getElementById("participantPasswordInput");
 const enteredPassword = passwordInput? passwordInput.value.trim(): "";
 const submitBtn = idForm.querySelector('button[type="submit"]');
 if(submitBtn){ submitBtn.disabled = true; submitBtn.textContent = "照合中…"; }
+const enteredId = normalizeId(input.value);
+if(enteredId === RENUMBERED_FROM_ID){
+loginBusy = false;
+loginIdValue = RENUMBERED_TO_ID;
+loginError = "登録番号はPR-0000に変更されています。PR-0000と、従来のパスワードで入室してください。";
+route();
+return;
+}
 let participant;
 try{
-participant = await loginShared(normalizeId(input.value), enteredPassword);
+participant = await loginShared(enteredId, enteredPassword);
 }catch(err){
 loginBusy = false;
 loginError = (err && err.stage === "load")
@@ -12175,6 +12274,15 @@ charForm.addEventListener("submit", e=>{
 e.preventDefault();
 const kind = charForm.dataset.kind;
 const staff = kind==="staff";
+const submitList = staff? STAFF_MEMBERS: TSUKIMONO_RECORDS;
+const submitEditing = editingChar && editingChar.kind===kind
+? submitList.find(c=>c.id===editingChar.id): null;
+if(!submitEditing && !canAddCharacter()){
+portalMsg = "この登録番号では、職員・協力憑物の新規登録はできません。";
+portalMsgErr = true;
+rerenderPortal(true);
+return;
+}
 const fd = new FormData(charForm);
 const get = k => String(fd.get(k)||"").trim();
 const getAll = k => fd.getAll(k).map(x=>String(x).trim());
@@ -12232,10 +12340,10 @@ const common = Object.assign({}, affinity, character, abilityNums, {
 name:staff? get("name"): stripNameBrackets(get("name")), yomi:get("yomi"), realName:get("realName"), realNameYomi:get("realNameYomi"),
 image:get("image"), imageUrl:get("imageUrl"), sheetUrl:get("sheetUrl"),
 basicAbilities, skills, contracts, published: fd.has("published"),
-ownerId:participantUser.id, creator:participantUser.name });
-const list = staff? STAFF_MEMBERS: TSUKIMONO_RECORDS;
-const editing = editingChar && editingChar.kind===kind
-? list.find(c=>c.id===editingChar.id): null;
+ownerId:submitEditing? submitEditing.ownerId: serverParticipantId(participantUser.id),
+creator:participantUser.name });
+const list = submitList;
+const editing = submitEditing;
 const assessment = staff? null: dangerAssessmentFromEvaluations(evaluations,
 {contracts, site:get("site"), area:get("area"), type:get("type")});
 let char;
@@ -12346,6 +12454,7 @@ if(logEl) logEl.scrollTop = logEl.scrollHeight;
 input.addEventListener("input",()=>{ chatDraft = input.value;});
 chatForm.addEventListener("submit", e=>{
 e.preventDefault();
+if(!canPostConsultation()) return;
 const text = input.value.trim();
 if(!text) return;
 const room = consultationRooms().find(r=>r.id===chatRoomId) || consultationRooms()[0];
@@ -12692,7 +12801,7 @@ const mayoRoom = mayoRooms().find(r=>r.id===roomId);
 const text = (mayoRoom? "まよちゃんねる 談話室「"+mayoRoom.title+"」\n": "\n")
 + mayoSeedTalk(roomId).concat((chatMessages[roomId]||[])
   .filter(m=>!isChatMetaMessage(m))).map(m=>
-(m.time? m.time+" ": "")+m.from+((m.speakerNo||m.no)? "（"+(m.speakerNo||m.no)+"）": "")+"："+mayoDisplayText(m)).join("\n");
+(m.time? m.time+" ": "")+m.from+((m.speakerNo||m.no)? "（"+(m.speakerNo||displayParticipantId(m.no))+"）": "")+"："+mayoDisplayText(m)).join("\n");
 const done = ()=>{ portalMsg = "ログをコピーしました。"; portalMsgErr = false; rerenderPortal(true);};
 if(navigator.clipboard){
 navigator.clipboard.writeText(text).then(done).catch(()=>{
@@ -12912,7 +13021,8 @@ btn.addEventListener("click",()=>{
 ensureChatSeeded();
 const room = consultationRooms().find(r=>r.id==="case") || consultationRooms()[0];
 if(room) chatRoomId = room.id;
-chatDraft = "「"+btn.dataset.caseChat+"」について相談です。";
+chatDraft = canPostConsultation()
+? "「"+btn.dataset.caseChat+"」について相談です。": "";
 portalTab = "chat";
 portalMsg = "";
 route();
