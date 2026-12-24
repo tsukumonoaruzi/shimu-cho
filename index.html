@@ -12902,7 +12902,7 @@ return posts.map(p=>'<div class="mayoi-msg">'
   + (p.time? '<span class="when">'+esc(p.time)+'</span>': '')+'</div>'
   + '<div class="bubble">'+esc(p.text)+'</div></div></div>').join("");
 }
-/* 談話室の発言一覧（目印の発言は出さない） */
+/* 談話室の発言一覧（目印の発言は出さない。投稿された時間も出さない） */
 function mayoLogHtml(roomId){
 const seeds = mayoSeedTalk(roomId);
 const msgs = seeds.concat((chatMessages[roomId] || [])
@@ -12919,7 +12919,6 @@ return msgs.map(m=>'<div class="mayo-msg'+(m.mine? " mine": "")
 + mayoAvatarHtml(m)
 + '<div class="mayo-msg-main"><div class="who"><b>'+esc(m.from)+'</b>'
 + ((m.speakerNo || m.no)? '（'+esc(m.speakerNo || displayParticipantId(m.no))+'）': '')
-+ (m.time? '　'+esc(m.time): '')
 + chatEditedHtml(m)
 + (isEditingChat(m)? '': chatEditActionsHtml(m, "mayo"))
 + '</div>'
@@ -16324,7 +16323,7 @@ chatMessages[roomId] = [{
 from:sp.name, no:participantUser.id,
 speakerKind:"mayo-room", speakerNo:"",
 text:JSON.stringify({ title:title, desc:desc }),
-time:chatTimeNow(), ts:Date.now(), system:false, mine:true,
+time:"", ts:Date.now(), system:false, mine:true,
 rid:syncNewId("chat")
 }];
 scheduleSync(0);
@@ -16558,7 +16557,7 @@ chatMessages[mayoRoomId].push({
 from:sp.name, no:participantUser.id,
 speakerKind:sp.kind,
 speakerNo:sp.char? sp.char.id: "",
-text:isHachibanSpeaker(sp)? garbleHachibanText(text): text, time:chatTimeNow(),
+text:isHachibanSpeaker(sp)? garbleHachibanText(text): text, time:"",
 ts:Date.now(), system:false, mine:true, rid:syncNewId("chat")
 });
 scheduleSync(0);
@@ -16607,7 +16606,7 @@ const mayoRoom = mayoRooms().find(r=>r.id===roomId);
 const text = (mayoRoom? "まよちゃんねる 談話室「"+mayoRoom.title+"」\n": "\n")
 + mayoSeedTalk(roomId).concat((chatMessages[roomId]||[])
   .filter(m=>!isChatMetaMessage(m))).map(m=>
-(m.time? m.time+" ": "")+m.from+((m.speakerNo||m.no)? "（"+(m.speakerNo||displayParticipantId(m.no))+"）": "")+"："+mayoDisplayText(m)).join("\n");
+m.from+((m.speakerNo||m.no)? "（"+(m.speakerNo||displayParticipantId(m.no))+"）": "")+"："+mayoDisplayText(m)).join("\n");
 const done = ()=>{ portalMsg = "ログをコピーしました。"; portalMsgErr = false; rerenderPortal(true);};
 if(navigator.clipboard){
 navigator.clipboard.writeText(text).then(done).catch(()=>{
