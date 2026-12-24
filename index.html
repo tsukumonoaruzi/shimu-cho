@@ -886,6 +886,33 @@ padding:10px 12px;font-size:.85rem;line-height:1.8;color:var(--pp-ink);margin-bo
 .req-rows dt{float:left;width:6.2em;color:var(--pp-muted);font-weight:700}
 .req-rows dd{margin-left:6.2em;margin-bottom:3px;color:var(--pp-ink)}
 .req-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:12px}
+/* 事案報告（参加者の投稿と運営の審査） */
+.report-card{background:var(--pp-panel);border:1px solid var(--pp-line);box-shadow:var(--pp-shadow);
+border-radius:4px;padding:16px 18px;margin-bottom:12px}
+.report-card.kind-target{border-top:3px solid var(--pp-danger)}
+.report-card.kind-site{border-top:3px solid var(--pp-accent2)}
+.report-head{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.report-name{font-size:1.0625rem;font-weight:700;color:var(--pp-ink);line-height:1.45}
+.report-meta{font-size:.78rem;color:var(--pp-muted);line-height:1.7;margin-bottom:8px}
+.report-status{display:inline-block;font-weight:700;font-size:.75rem;padding:2px 10px;
+border-radius:999px;white-space:nowrap;line-height:1.7;border:1.5px solid}
+.report-status.st-pending{color:#7d6410;border-color:#a8861a}
+.report-status.st-approved{color:#0f6a5f;border-color:#147d72}
+.report-status.st-rejected{color:#b02a20;border-color:#b02a20}
+.theme-dark .report-status.st-pending{color:#e8cd7a;border-color:#e8cd7a}
+.theme-dark .report-status.st-approved{color:#6fd8c6;border-color:#6fd8c6}
+.theme-dark .report-status.st-rejected{color:#ff9a8a;border-color:#ff9a8a}
+.report-comment{background:var(--pp-panel2);border:1px solid var(--pp-line);border-radius:4px;
+padding:10px 12px;font-size:.85rem;line-height:1.8;color:var(--pp-ink);margin:10px 0;white-space:pre-wrap}
+.report-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;
+border-top:1px solid var(--pp-line)}
+.report-card details summary{cursor:pointer;font-size:.82rem;font-weight:700;
+color:var(--pp-accent);padding:4px 0}
+.report-review-comment{margin-top:12px}
+.report-review-comment label{display:block;font-size:.78rem;font-weight:700;color:var(--pp-ink);margin-bottom:5px}
+.report-review-comment textarea{width:100%;border:1px solid var(--pp-line);border-radius:4px;
+background:var(--pp-input);color:var(--pp-ink);padding:9px 11px;font:inherit;font-size:.9rem;
+line-height:1.6;resize:vertical}
 /* 監視業務・処置業務の詳細ページ（カード内では展開せず、こちらへ跳ぶ） */
 .req-detail-back{margin-bottom:14px}
 .req-detail-head{background:var(--pp-panel);border:1px solid var(--pp-line);
@@ -4522,6 +4549,19 @@ const PARTICIPANTS = [];
    trend … 動向。"拡大" / "横ばい" / "縮小" / "不明" */
 const CASE_SITES = [];
 
+/* ---------- 9-3-1. 事案報告（非公開：共有データから読み込み） ----------
+   職員ポータルの「事案報告」から参加者が投稿する、処置対象憑物・
+   事案サイトの案です。投稿は運営のところへ送られ、運営が承認すると
+   処置対象憑物／事案サイトの記録として取り込まれ、処置業務・
+   監視業務の対象に加わります（非公開で取り込んだ場合は、運営が
+   編集画面で非公開チェックを外すまで業務に出ません）。
+   kind … "target"（処置対象憑物）/ "site"（事案サイト）
+   status … "pending"（審査中）/ "approved"（承認済み）/
+     "rejected"（見送り）
+   reporterId … 報告者の登録番号。審査中の報告は報告者と運営にのみ
+     表示します。approvedId … 承認時に作った記録の番号 */
+const CASE_REPORTS = [];
+
 /* ---------- 9-3-2. 指定区域の内訳と憑物管理部書庫（非公開） ---------- */
 /* 指定区域の内訳と、動きのない区域の詳細記録（憑物管理部書庫）です。
    内容はこのファイルに置かず、共有データから読み込みます。
@@ -5217,7 +5257,7 @@ const PAGE_DEFS = [
 {key:"portal-home",label:"職員ポータル ホーム",preview:"staff-portal",private:true,fields:[
  pf("menuTitle","メニューの見出し","メニュー"),
  pf("tabLabels","ポータルのメニュー名（1行ごとに1項目・上から順）",
-  ["ホーム","自分の担当登録","職員・協力憑物名簿","監視業務","処置業務","百鬼夜行","業務連絡","運営"]),
+  ["ホーム","自分の担当登録","職員・協力憑物名簿","監視業務","処置業務","百鬼夜行","業務連絡","事案報告","運営"]),
  pf("emptyMine","担当登録がないときの文","まだ登録がありません。"),
  pf("emptyWatch","監視業務がないときの文","監視業務はありません。"),
  pf("emptyTreat","処置業務がないときの文","処置業務はありません。")
@@ -5277,6 +5317,13 @@ const PAGE_DEFS = [
 {key:"portal-notices",label:"業務連絡（一覧の固定文）",preview:"staff-portal",private:true,fields:[
  pf("title","見出し","業務連絡"),
  pf("intro","導入文","各部署からの業務連絡です。種別とキーワードで絞り込めます。緊急討伐・監視業務・処置業務などには、特祀官の等級（一級・二級）による参加制限を表示しています。")
+]},
+{key:"portal-report",label:"事案報告",preview:"staff-portal",private:true,fields:[
+ pf("title","見出し","事案報告"),
+ pf("intro","導入文","処置すべき憑物や、監視すべきサイトに心当たりがある場合は、こちらから報告してください。報告は運営へ送られ、確認のうえ承認されると、処置業務・監視業務の対象に加わります。審査中の報告は、報告者と運営にのみ表示されます。"),
+ pf("formTitle","投稿フォームの見出し","新しい事案を報告する"),
+ pf("mineTitle","自分の報告の見出し","自分の報告"),
+ pf("emptyMine","自分の報告がないときの文","まだ報告はありません。")
 ]},
 {key:"portal-operator",label:"運営ページ",preview:"staff-portal",private:true,fields:[
  pf("title","見出し","運営"),
@@ -6726,7 +6773,11 @@ let loginIdValue = "";
 let loginError = "";
 let recogRunning = false;
 let loginBusy = false;
-let portalTab = "home"; /* home / mine / others / watch（監視業務） / treat（処置業務） / hyakki / notices / operator。まよちゃんねるは別ページ（#/mayochan） */
+let portalTab = "home"; /* home / mine / others / watch（監視業務） / treat（処置業務） / hyakki / notices / report（事案報告） / operator。まよちゃんねるは別ページ（#/mayochan） */
+let reportKind = "target"; /* 事案報告フォームの種別 target / site */
+let reportDraft = {}; /* 事案報告フォームの下書き（この画面を開いている間だけ保持） */
+let editingReportId = ""; /* 修正中の自分の報告ID */
+let deletingReportId = ""; /* 取り下げ・削除の確認中の報告ID */
 let portalTheme = "light"; /* light / dark（この画面を開いている間だけ保持） */
 let portalSideFolded = { menu:false, other:false }; /* 左メニューバー「メニュー」「その他」の折りたたみ（この画面を開いている間だけ保持） */
 let regCardSize = "large"; /* 一覧に並ぶ登録票の四角（カード）自体の大きさ small / medium / large（large が今までの大きさ。この画面を開いている間だけ保持） */
@@ -6813,7 +6864,7 @@ select.innerHTML = pairs.map(([v,label])=>
 select.value = value || "";
 }
 const PORTAL_TABS = [["home","ホーム"],["mine","自分の担当登録"],["others","職員・協力憑物名簿"],
-["watch","監視業務"],["treat","処置業務"],["hyakki","百鬼夜行"],["notices","業務連絡"],["operator","運営"]];
+["watch","監視業務"],["treat","処置業務"],["hyakki","百鬼夜行"],["notices","業務連絡"],["report","事案報告"],["operator","運営"]];
 
 /* 登録番号の表記ゆれを吸収する（全角・小文字・ハイフンなし・数字のみ） */
 function normalizeId(raw){
@@ -7789,10 +7840,21 @@ if(pageTextHolder && pageTextHolder.staffPages
     const trimmed = labels.map(l => String(l).trim());
     if(trimmed.some(l => ["処置対象憑物一覧","事案サイト一覧","憑物管理部書庫","登録者相談所"]
         .includes(l))){
-      /* 旧10項目（処置対象・事案サイト・書庫・相談所を含む）から移行 */
-      homeTexts.tabLabels = [labels[0], labels[1], labels[2],
-        "監視業務", "処置業務",
-        labels[6], labels[8], labels[9]].filter(l => l != null && l !== "");
+      /* 旧10項目（処置対象・事案サイト・書庫・相談所を含む）から移行。
+         廃止した項目だけを除き、残りの並びを保ったまま監視業務・
+         処置業務と事案報告を差し込む */
+      const kept = labels.filter((l, i) =>
+        !["処置対象憑物一覧", "事案サイト一覧", "憑物管理部書庫",
+          "登録者相談所", "監視業務", "処置業務", "事案報告"]
+          .includes(trimmed[i]) && l != null && l !== "");
+      homeTexts.tabLabels = kept.slice(0, 3)
+        .concat(["監視業務", "処置業務"], kept.slice(3, -1),
+          ["事案報告"], kept.slice(-1));
+      removedConsultation = true;
+    }else if(trimmed.length === 8 && !trimmed.includes("事案報告")){
+      /* 事案報告タブの追加（運営の前に差し込む） */
+      homeTexts.tabLabels = labels.slice(0, 7)
+        .concat(["事案報告"], labels.slice(7));
       removedConsultation = true;
     }else if(trimmed.some(l => ["依頼業務","本日の依頼業務","今日の依頼業務"]
         .includes(l))){
@@ -7800,8 +7862,12 @@ if(pageTextHolder && pageTextHolder.staffPages
          「本日の依頼業務」と呼ばれていた頃のラベルも同じ扱いにする */
       const i = trimmed.findIndex(l => ["依頼業務","本日の依頼業務","今日の依頼業務"]
         .includes(l));
-      homeTexts.tabLabels = labels.slice(0, i)
+      const migrated = labels.slice(0, i)
         .concat(["監視業務", "処置業務"], labels.slice(i + 1));
+      homeTexts.tabLabels = migrated.length === 8
+        && !migrated.map(l => String(l).trim()).includes("事案報告")
+        ? migrated.slice(0, 7).concat(["事案報告"], migrated.slice(7))
+        : migrated;
       removedConsultation = true;
     }
   }
@@ -9078,6 +9144,8 @@ const SYNC_COLLECTIONS = [
   { kind:"staff_notice", list:() => STAFF_NOTICES, stableId:true, ownerOf:() => null },
   { kind:"target_tsukimono", list:() => TARGET_TSUKIMONO, idOf:r => r.id, ownerOf:() => null },
   { kind:"case_site", list:() => CASE_SITES, idOf:s => s.id, ownerOf:() => null },
+  { kind:"case_report", list:() => CASE_REPORTS, idOf:r => r.id,
+    ownerOf:r => r.reporterId ? serverParticipantId(r.reporterId) : null },
   { kind:"archive_record", list:() => ARCHIVE_RECORDS, idOf:r => r.id, ownerOf:() => null },
   { kind:"chat_room", list:() => CHAT_ROOMS, idOf:r => r.id, ownerOf:() => null },
   { kind:"tsukimono_type", list:() => TSUKIMONO_TYPES, idOf:t => t.name, ownerOf:() => null },
@@ -9693,6 +9761,11 @@ function logoutShared(){
   TSUKIMONO_RECORDS.splice(0, TSUKIMONO_RECORDS.length);
   TARGET_TSUKIMONO.splice(0, TARGET_TSUKIMONO.length);
   CASE_SITES.splice(0, CASE_SITES.length);
+  CASE_REPORTS.splice(0, CASE_REPORTS.length);
+  reportKind = "target";
+  reportDraft = {};
+  editingReportId = "";
+  deletingReportId = "";
   ARCHIVE_RECORDS.splice(0, ARCHIVE_RECORDS.length);
   CHAT_ROOMS.splice(0, CHAT_ROOMS.length);
   if(token) supabaseRpc("shimu_logout", { p_token:token }).catch(() => {});
@@ -13219,6 +13292,336 @@ return '<div class="intra-page-head"><h1>'+esc(pv("portal-hyakki","title"))+'</h
 }
 
 /* 運営（運営者のみ） */
+/* ============================================================
+   事案報告：処置対象憑物・事案サイトの案を参加者が投稿し、
+   運営が審査する。承認すると処置対象憑物／事案サイトの記録
+   として取り込まれ、処置業務・監視業務の対象に加わる。
+   「業務へ出す」はそのまま対象に、「非公開で取り込む」は
+   draft 付きで取り込み、運営が編集画面で整えてから
+   非公開チェックを外して業務に出す。
+   ============================================================ */
+const REPORT_REGIONS = ["北海道","東北","関東","中部","近畿","中国",
+  "四国","九州・沖縄","全国・電脳"];
+const reportKindLabel = r => r && r.kind === "site"
+  ? "事案サイト" : "処置対象憑物";
+const reportStatusLabel = r => r && r.status === "approved" ? "承認済み"
+  : r && r.status === "rejected" ? "見送り" : "審査中";
+const reportIsMine = r => !!(participantUser && r
+  && sameParticipantId(r.reporterId || "", participantUser.id));
+const myReports = () => CASE_REPORTS.filter(reportIsMine)
+  .slice().sort((a, b) => (b.createdTs || 0) - (a.createdTs || 0));
+const pendingReports = () => CASE_REPORTS
+  .filter(r => r && r.status !== "approved" && r.status !== "rejected")
+  .slice().sort((a, b) => (a.createdTs || 0) - (b.createdTs || 0));
+const decidedReports = () => CASE_REPORTS
+  .filter(r => r && (r.status === "approved" || r.status === "rejected"))
+  .slice().sort((a, b) => (b.decidedTs || b.createdTs || 0)
+    - (a.decidedTs || a.createdTs || 0));
+const reportDateText = r => {
+  const d = String((r && r.submittedDate) || "");
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) ? fmtDate(d) : d;
+};
+function reportDetailRows(r){
+  const rows = r.kind === "site" ? [
+    ["種別", r.siteKind], ["危険度（見立て）", r.danger],
+    ["動向", r.trend], ["立入区分（見立て）", r.access],
+    ["所在地", r.area], ["区域", r.region],
+    ["概要", r.summary], ["主な現象", r.detail],
+    ["経緯", r.history], ["対処方針（案）", r.response],
+    ["入域条件・装備（案）", r.entry], ["注意事項", r.caution],
+    ["運営への補足", r.note]
+  ] : [
+    ["よみがな", r.yomi], ["大分類", r.type], ["副分類", r.sub],
+    ["危険度（見立て）", r.danger], ["処置区分（希望）", r.wishStatus],
+    ["場所・関係する事案サイト", r.site],
+    ["所在地・地域", r.area], ["区域", r.region],
+    ["概要", r.summary], ["詳細・現象", r.detail],
+    ["発見経緯", r.origin], ["処置方針（案）", r.response],
+    ["弱点・有効な対処", r.weakness], ["注意事項", r.caution],
+    ["運営への補足", r.note]
+  ];
+  return requestRowsHtml(rows);
+}
+function reportCardHtml(r, mode){
+  /* mode: "mine"（報告者本人）/ "review"（運営の審査）/ "decided"（審査済み） */
+  const status = r.status === "approved" || r.status === "rejected"
+    ? r.status : "pending";
+  let h = '<article class="report-card kind-' + esc(r.kind === "site" ? "site" : "target") + '">'
+    + '<div class="report-head"><span class="req-kind">' + esc(reportKindLabel(r)) + '</span>'
+    + '<span class="report-status st-' + status + '">' + esc(reportStatusLabel(r)) + '</span>'
+    + (r.danger ? '<span class="danger-badge d-' + esc(r.danger) + '">危険度 '
+      + esc(r.danger) + '</span>' : '')
+    + '<span class="req-no">' + esc(r.id || "") + '</span></div>'
+    + '<div class="report-name">' + esc(r.name || "（無名）") + '</div>'
+    + '<p class="report-meta">報告者：' + esc(r.reporterName || "―")
+    + (r.reporterId ? "（" + esc(displayParticipantId(r.reporterId)) + "）" : "")
+    + (reportDateText(r) ? "　報告日：" + esc(reportDateText(r)) : "")
+    + (r.updatedDate && r.updatedDate !== r.submittedDate
+      ? "　修正日：" + esc(fmtDate(r.updatedDate)) : "")
+    + '</p>';
+  if(mode === "review") h += reportDetailRows(r);
+  else h += '<details><summary>報告内容を見る</summary>'
+    + reportDetailRows(r) + '</details>';
+  if(r.status === "approved"){
+    const approvedList = r.kind === "site" ? CASE_SITES : TARGET_TSUKIMONO;
+    const approvedRecord = r.approvedId
+      ? approvedList.find(x => x.id === r.approvedId) : null;
+    const approvedDraft = approvedRecord
+      ? !!approvedRecord.draft : !!r.approvedDraft;
+    h += '<div class="report-comment">'
+      + esc(approvedDraft
+        ? "承認済みです。運営が記録を整えてから、"
+          + (r.kind === "site" ? "監視業務" : "処置業務") + "へ出します。"
+        : "承認済みです。" + (r.kind === "site" ? "監視業務" : "処置業務")
+          + "へ出しました。")
+      + (r.approvedId ? "\n記録番号：" + esc(r.approvedId) : "")
+      + (r.operatorComment ? "\n運営コメント：" + esc(r.operatorComment) : "")
+      + '</div>';
+  }else if(r.status === "rejected"){
+    h += '<div class="report-comment">見送りとなりました。'
+      + (r.operatorComment
+        ? "\n運営コメント：" + esc(r.operatorComment) : "")
+      + (mode === "mine"
+        ? "\n内容を修正して、もう一度提出できます。" : "")
+      + '</div>';
+  }else if(r.operatorComment && mode !== "review"){
+    h += '<div class="report-comment">運営コメント：'
+      + esc(r.operatorComment) + '</div>';
+  }
+  if(mode === "review"){
+    h += '<div class="report-review-comment"><label for="reportComment-'
+      + esc(r.id) + '">運営コメント（報告者に表示されます）</label>'
+      + '<textarea id="reportComment-' + esc(r.id) + '" rows="2">'
+      + esc(r.operatorComment || "") + '</textarea></div>'
+      + '<div class="report-actions">'
+      + '<button type="button" class="pp-btn primary" data-report-approve="'
+      + esc(r.id) + ':publish">承認して'
+      + (r.kind === "site" ? "監視業務" : "処置業務") + 'へ出す</button>'
+      + '<button type="button" class="pp-btn" data-report-approve="'
+      + esc(r.id) + ':draft">承認して非公開で取り込む</button>'
+      + '<button type="button" class="pp-btn danger" data-report-reject="'
+      + esc(r.id) + '">見送る</button>'
+      + reportDeleteButtonHtml(r, "報告を削除")
+      + '</div>'
+      + '<p class="report-meta">「非公開で取り込む」と、'
+      + (r.kind === "site" ? "事案サイト" : "処置対象憑物")
+      + 'の記録として非公開で保存されます。編集画面で整えてから'
+      + '非公開チェックを外すと、業務の対象に加わります。</p>';
+  }else if(mode === "mine" && r.status !== "approved"){
+    h += '<div class="report-actions">'
+      + '<button type="button" class="pp-btn small" data-report-edit="'
+      + esc(r.id) + '">'
+      + (r.status === "rejected" ? "修正して再提出する" : "修正する")
+      + '</button>'
+      + reportDeleteButtonHtml(r, "取り下げる")
+      + '</div>';
+  }else if(mode === "decided" && isOperator()){
+    const list = r.kind === "site" ? CASE_SITES : TARGET_TSUKIMONO;
+    const idx = r.approvedId
+      ? list.findIndex(x => x.id === r.approvedId) : -1;
+    h += '<div class="report-actions">'
+      + (idx >= 0
+        ? '<button type="button" class="pp-btn small" data-operator-edit="'
+          + (r.kind === "site" ? "caseSites" : "targets")
+          + '" data-operator-index="' + idx + '">取り込んだ記録を編集する</button>'
+        : '')
+      + reportDeleteButtonHtml(r, "報告を削除")
+      + '</div>';
+  }
+  return h + '</article>';
+}
+function reportDeleteButtonHtml(r, label){
+  if(deletingReportId === r.id)
+    return '<button type="button" class="pp-btn small danger armed" '
+      + 'data-report-delete-confirm="' + esc(r.id) + '">本当に' + esc(label) + '</button>'
+      + '<button type="button" class="pp-btn small" data-report-delete-cancel>やめる</button>';
+  return '<button type="button" class="pp-btn small danger" data-report-delete="'
+    + esc(r.id) + '">' + esc(label) + '</button>';
+}
+function reportFormFieldsHtml(kind, v){
+  const f = (name, label, opts) => ppField(name, label, v[name] || "", opts);
+  if(kind === "site"){
+    return f("name", "名称", { required:true, wide:true,
+        hint:"「〇〇の〇〇」形に寄せすぎず、複合語・旧〇〇・〇〇跡・区画名など形にばらつきを持たせてください。" })
+      + f("siteKind", "種別", { placeholder:"例：建築サイト、水辺サイト［条件：夜間］" })
+      + f("danger", "危険度（見立て）", { options:["特","高","中","低"] })
+      + f("region", "地図の区域", { options:REPORT_REGIONS })
+      + f("area", "所在地", { placeholder:"例：深来県祥和台市久根谷町" })
+      + f("trend", "動向", { options:["拡大","横ばい","縮小","不明"] })
+      + f("access", "立入区分（見立て）", { placeholder:"例：許可制、立入禁止" })
+      + f("summary", "概要", { required:true, textarea:true, rows:4, wide:true,
+          hint:"どんな場所で、何が起きているのかを書いてください。" })
+      + f("detail", "主な現象", { textarea:true, rows:3, wide:true })
+      + f("history", "経緯", { textarea:true, rows:3, wide:true })
+      + f("response", "対処方針（案）", { textarea:true, rows:3, wide:true })
+      + f("entry", "入域条件・装備（案）", { textarea:true, rows:2, wide:true })
+      + f("caution", "注意事項", { textarea:true, rows:2, wide:true })
+      + f("note", "運営への補足", { textarea:true, rows:2, wide:true,
+          hint:"業務の記録には載りません。運営への連絡用です。" });
+  }
+  return f("name", "呼称", { required:true, hint:"「」は付けません。" })
+    + f("yomi", "よみがな", {})
+    + f("type", "大分類", { options:["神性","霊性","妖性","物性","獣性","情報性","異界性","複合性"] })
+    + f("sub", "副分類", { hint:"なければ空欄。複合性は「主：○性／副：○性」と書きます。" })
+    + f("danger", "危険度（見立て）", { options:["特","高","中","低"] })
+    + f("wishStatus", "処置区分（希望）",
+        { options:["処置待ち","討伐対象","封印対象","制圧対象","所在不明"] })
+    + f("region", "地図の区域", { options:REPORT_REGIONS })
+    + f("area", "所在地・地域", {})
+    + f("site", "場所・関係する事案サイト", { wide:true })
+    + f("summary", "概要", { required:true, textarea:true, rows:4, wide:true,
+        hint:"どんな憑物で、何をするのかを書いてください。" })
+    + f("detail", "詳細・現象", { textarea:true, rows:3, wide:true })
+    + f("origin", "発見経緯", { textarea:true, rows:3, wide:true })
+    + f("response", "処置方針（案）", { textarea:true, rows:3, wide:true })
+    + f("weakness", "弱点・有効な対処（心当たり）", { textarea:true, rows:2, wide:true })
+    + f("caution", "注意事項", { textarea:true, rows:2, wide:true })
+    + f("note", "運営への補足", { textarea:true, rows:2, wide:true,
+        hint:"業務の記録には載りません。運営への連絡用です。" });
+}
+function portalReportHtml(){
+  const editing = editingReportId
+    ? CASE_REPORTS.find(r => r.id === editingReportId && reportIsMine(r))
+    : null;
+  const kind = editing ? editing.kind : reportKind;
+  const v = Object.assign({ danger:"中", trend:"横ばい",
+    wishStatus:"処置待ち", type:"妖性", region:"関東" }, reportDraft);
+  const mine = myReports();
+  const pending = pendingReports();
+  return '<div class="intra-page-head"><h1>' + esc(pv("portal-report", "title")) + '</h1>'
+    + '<p>' + esc(pv("portal-report", "intro")) + '</p></div>'
+    + portalMsgHtml()
+    + (isOperator() && pending.length
+      ? '<section class="widget"><h2>運営へのお知らせ</h2><div class="widget-body">'
+        + '<p style="padding:10px 0;line-height:1.85">審査待ちの事案報告が'
+        + pending.length + '件あります。運営ページで承認・見送りができます。</p>'
+        + '<p style="padding-bottom:12px"><button type="button" class="pp-btn primary" '
+        + 'data-portal-tab="operator">運営ページで審査する</button></p>'
+        + '</div></section>'
+      : '')
+    + '<section class="pp-panel"><h2>'
+    + esc(editing ? "報告を修正する" : pv("portal-report", "formTitle")) + '</h2>'
+    + (editing
+      ? '<p>「' + esc(editing.name || "") + '」を修正しています。'
+        + '提出すると、改めて運営の審査に回ります。</p>'
+      : '<p>処置対象憑物か事案サイトかを選んで書いてください。'
+        + '名称と概要だけでも提出できます。細部は運営が整えます。</p>')
+    + '<div class="pp-subtabs" role="tablist" aria-label="報告の種類">'
+    + '<button type="button" role="tab" data-report-kind="target" aria-selected="'
+    + String(kind === "target") + '"' + (editing ? " disabled" : "")
+    + '>処置対象憑物</button>'
+    + '<button type="button" role="tab" data-report-kind="site" aria-selected="'
+    + String(kind === "site") + '"' + (editing ? " disabled" : "")
+    + '>事案サイト</button></div>'
+    + '<form id="reportForm" data-kind="' + esc(kind) + '">'
+    + '<div class="pp-form">' + reportFormFieldsHtml(kind, v) + '</div>'
+    + '<div class="pp-actions">'
+    + '<button type="submit" class="pp-btn primary">'
+    + (editing ? "修正して再提出する" : "事案報告を提出する") + '</button>'
+    + (editing
+      ? '<button type="button" class="pp-btn" data-report-edit-cancel>修正をやめる</button>'
+      : '')
+    + '</div></form></section>'
+    + '<section class="req-section"><h2>' + esc(pv("portal-report", "mineTitle"))
+    + '<span class="req-count">' + mine.length + '件</span></h2>'
+    + (mine.length
+      ? mine.map(r => reportCardHtml(r, "mine")).join("")
+      : '<p style="padding:12px 0;color:var(--pp-muted)">'
+        + esc(pv("portal-report", "emptyMine")) + '</p>')
+    + '</section>';
+}
+function operatorReportsHtml(){
+  const pending = pendingReports();
+  const decided = decidedReports();
+  return '<section class="widget"><h2>事案報告の審査'
+    + (pending.length ? '（審査待ち ' + pending.length + '件）' : '')
+    + '</h2><div class="widget-body" style="padding-top:14px">'
+    + (pending.length
+      ? pending.map(r => reportCardHtml(r, "review")).join("")
+      : '<p style="padding:4px 0 12px;line-height:1.85">審査待ちの事案報告はありません。'
+        + '参加者が「事案報告」から投稿すると、ここに届きます。</p>')
+    + (decided.length
+      ? '<h3 style="font-size:.9rem;margin:14px 0 10px">審査済み（'
+        + decided.length + '件）</h3>'
+        + decided.map(r => reportCardHtml(r, "decided")).join("")
+      : '')
+    + '</div></section>';
+}
+function nextRecordId(prefix, list, width){
+  let max = 0;
+  (list || []).forEach(item => {
+    const m = String((item && item.id) || "")
+      .match(new RegExp("^" + prefix + "-(\\d+)$"));
+    if(m) max = Math.max(max, Number(m[1]));
+  });
+  return prefix + "-" + String(max + 1).padStart(width, "0");
+}
+/* 承認：報告を処置対象憑物／事案サイトの記録として取り込む。
+   publish=true ならそのまま業務の対象に、false なら非公開で
+   取り込み、運営が整えてから業務に出す */
+function approveReport(report, publish, comment){
+  const today = inUniverseTodayIso();
+  const addenda = ["補遺1（" + today + "）｜事案報告（" + report.id
+    + "）を承認し、" + (report.kind === "site" ? "事案サイト" : "処置対象")
+    + "として登録しました。"];
+  let record;
+  if(report.kind === "site"){
+    record = {
+      id:nextRecordId("SITE", CASE_SITES, 3),
+      name:report.name || "新しい事案サイト",
+      kind:report.siteKind || "建築サイト",
+      region:report.region || "関東", area:report.area || "",
+      danger:report.danger || "中", status:"見守り中",
+      trend:report.trend || "横ばい", access:report.access || "許可制",
+      scale:"", dept:"憑物管理部 管理課", updated:today,
+      summary:report.summary || "", phenomena:report.detail || "",
+      history:report.history || "", response:report.response || "",
+      entry:report.entry || "", caution:report.caution || "",
+      grade:report.danger === "特" ? "甲（管理困難）"
+        : report.danger === "高" ? "乙（要監視）"
+        : report.danger === "低" ? "丁（安定）" : "丙（管理可能）",
+      nextAction:"", addenda:addenda, sourceReport:report.id
+    };
+    if(publish){
+      record.businessPeriodStart = requestPeriod().start;
+      record.businessApprovedTs = Date.now();
+    }else record.draft = true;
+    CASE_SITES.unshift(record);
+    syncAssignNewOrder(CASE_SITES, record, 0);
+  }else{
+    record = {
+      id:nextRecordId("EX", TARGET_TSUKIMONO, 5),
+      name:report.name || "新しい処置対象", yomi:report.yomi || "",
+      type:report.type || "妖性", sub:report.sub || "",
+      danger:report.danger || "中",
+      status:report.wishStatus || "処置待ち",
+      site:report.site || "", area:report.area || "",
+      dept:"公安部 鎮定課", lastSeen:today,
+      region:report.region || "関東", team:"", nextAction:"",
+      summary:report.summary || "", disposition:report.response || "",
+      caution:report.caution || "", weakness:report.weakness || "",
+      grade:report.danger === "特" ? "甲（収容困難）"
+        : report.danger === "高" ? "乙（要監視）" : "丙（管理可能）",
+      caseSite:"", containment:[], description:report.detail || "",
+      origin:report.origin || "", addenda:addenda,
+      sourceReport:report.id
+    };
+    if(publish){
+      record.businessPeriodStart = requestPeriod().start;
+      record.businessApprovedTs = Date.now();
+    }else record.draft = true;
+    TARGET_TSUKIMONO.unshift(record);
+    syncAssignNewOrder(TARGET_TSUKIMONO, record, 0);
+  }
+  report.status = "approved";
+  report.approvedId = record.id;
+  report.approvedDraft = !publish;
+  report.operatorComment = comment || "";
+  report.decidedDate = today;
+  report.decidedTs = Date.now();
+  return record;
+}
+
 function portalOperatorHtml(){
 if(!isOperator()){
 return '<div class="intra-page-head"><h1>運営</h1>'
@@ -13228,12 +13631,15 @@ const mayoi = CHAT_ROOMS.find(r=>r.id==="mayoi");
 return '<div class="intra-page-head"><h1>'+esc(pv("portal-operator","title"))+'</h1>'
 + '<p>'+esc(pv("portal-operator","intro",{name:participantUser.name}))+'</p></div>'
 + portalMsgHtml()
++ operatorReportsHtml()
 + '<section class="widget"><h2>追加・編集</h2><div class="link-grid">'
 + '<button type="button" data-operator-edit="participants">登録者<small>追加・編集（現在'+PARTICIPANTS.length+'名）</small></button>'
 + '<button type="button" data-operator-mayoi>まよいとして発信<small>まよちゃんねるで発信（現在'+((mayoi && mayoi.announcements) ? mayoi.announcements.length : 0)+'件）</small></button>'
 + '<button type="button" data-operator-edit="aiMayoi">AIまよい（キャラ設定）<small>設定文・最初のあいさつ・念押しの編集</small></button>'
 + '<button type="button" data-operator-edit="press">報道発表<small>記事の追加・編集（現在'+PRESS_RELEASES.length+'件）</small></button>'
 + '<button type="button" data-operator-edit="caseSites">事案サイト<small>監視業務の元データの追加・編集（現在'+CASE_SITES.length+'件）</small></button>'
++ '<button type="button" data-operator-edit="targets">処置対象憑物<small>処置業務の元データの追加・編集（現在'+TARGET_TSUKIMONO.length+'件）</small></button>'
++ '<button type="button" data-operator-edit="caseReports">事案報告<small>参加者の投稿の修正・削除（審査待ち'+pendingReports().length+'件／全'+CASE_REPORTS.length+'件）</small></button>'
 + '<button type="button" data-operator-edit="designated">指定区域の例<small>公開ページの区域例（現在'+DESIGNATED_SITES.length+'件）</small></button>'
 + '<button type="button" data-operator-edit="notices">業務連絡<small>追加・編集（現在'+STAFF_NOTICES.length+'件）</small></button>'
 + '<button type="button" data-operator-edit="chatRooms">まよいのお知らせ<small>お知らせ本文の編集・削除</small></button>'
@@ -13306,12 +13712,25 @@ function periodPick(list, kind, count){
       || String(a.item.id || "").localeCompare(String(b.item.id || "")))
     .slice(0, count).map(x => x.item);
 }
+function periodPickWithApproved(list, kind, count){
+  const periodStart = requestPeriod().start;
+  const approved = (list || [])
+    .filter(item => item && item.businessPeriodStart === periodStart)
+    .slice().sort((a, b) =>
+      (b.businessApprovedTs || 0) - (a.businessApprovedTs || 0)
+      || String(a.id || "").localeCompare(String(b.id || "")));
+  if(!approved.length) return periodPick(list, kind, count);
+  const approvedIds = new Set(approved.map(item => item.id));
+  const rest = (list || []).filter(item => !approvedIds.has(item.id));
+  return approved.concat(
+    periodPick(rest, kind, Math.max(0, count - approved.length)));
+}
 function currentRequests(){
   const archivePool = ARCHIVE_RECORDS.filter(r =>
     !r.draft && (r.status === "定期確認" || r.status === "封印維持"));
   return {
-    targets:periodPick(effectiveTargets(), "target", 3),
-    sites:periodPick(effectiveCaseSites(), "site", 3),
+    targets:periodPickWithApproved(effectiveTargets(), "target", 3),
+    sites:periodPickWithApproved(effectiveCaseSites(), "site", 3),
     archive:periodPick(archivePool.length ? archivePool
       : ARCHIVE_RECORDS.filter(r => !r.draft), "archive", 1)
   };
@@ -13547,7 +13966,11 @@ const REQUEST_FIELD_LABELS = {
   containment:"特別処置手順", description:"詳細説明", phenomena:"主な現象",
   history:"経緯", origin:"発見経緯", entry:"入域条件・装備",
   caution:"注意事項", addenda:"補遺", classification:"分類",
-  draft:"非公開（下書き）",
+  draft:"非公開（下書き）", sourceReport:"事案報告番号",
+  reporterName:"報告者", reporterId:"報告者の登録番号",
+  submittedDate:"報告日", operatorComment:"運営コメント",
+  approvedId:"承認時に作った記録の番号", wishStatus:"処置区分（希望）",
+  siteKind:"種別（事案サイト）",
   location:"場所", department:"担当部署", lastConfirmed:"最終確認日",
   procedure:"特別処置手順", phenomenon:"主な現象", siteNo:"サイト番号",
   restriction:"立入制限", condition:"状態", note:"備考", notes:"備考",
@@ -13597,6 +14020,11 @@ function requestsDataText(){
     "書庫記録（全" + ARCHIVE_RECORDS.length + "件）",
     "============================================================",
     ARCHIVE_RECORDS.map(requestRecordText).join("\n\n"),
+    "",
+    "============================================================",
+    "事案報告（全" + CASE_REPORTS.length + "件）",
+    "============================================================",
+    CASE_REPORTS.map(requestRecordText).join("\n\n"),
     "",
     "============================================================",
     "指定区域の内訳",
@@ -13886,6 +14314,12 @@ function aiMayoiLocalReply(text){
   const q = String(text || "");
   const req = currentRequests();
   const head = "通信がちょっと不安定みたいだから、庁内の記録で答えるね。\n";
+  if(/事案報告|投稿|報告したい|案を出/.test(q)){
+    return head + "処置対象憑物や事案サイトの案は、メニューの「事案報告」"
+      + "から投稿できるよ。報告は運営に届いて、承認されると処置業務・"
+      + "監視業務の対象に加わるの。審査中の報告は、報告者と運営にだけ"
+      + "見えるよ。";
+  }
   if(/監視|サイト|定期確認/.test(q)){
     const lines = req.sites.map(site => "・" + site.name + "（危険度"
       + site.danger + "・" + site.status + "・動向" + site.trend + "）"
@@ -14118,6 +14552,10 @@ return '<section class="pp-panel pp-idcard">'
   + '<button type="button" data-portal-tab="hyakki">百鬼夜行<small>月1回の警戒日・特祀官活動要領</small></button>'
   + '<a href="#/mayochan">まよちゃんねる ↗'+unreadBadgeHtml(mayoUnread)+'<small>別ページ・まよいからのお知らせ・談話室</small></a>'
 + '<button type="button" data-portal-tab="notices">業務連絡'+unreadBadgeHtml(unreadNotices)+'<small>管理課からのお知らせ</small></button>'
++ '<button type="button" data-portal-tab="report">事案報告'
++ (isOperator() && pendingReports().length
+  ? '<span class="cnt">審査待ち '+pendingReports().length+'件</span>' : '')
++ '<small>処置対象憑物・事案サイトの案を投稿する</small></button>'
 + (isOperator()? '<button type="button" data-portal-tab="operator">運営<small>登録者・報道発表・サイト・業務連絡の追加・編集／まよい発信</small></button>': '')
 + '<a href="#/home">公開サイト<small>祀務庁 公式ウェブサイト</small></a>'
 + '</div></section>'
@@ -14142,6 +14580,7 @@ const body = (viewingRequest && (portalTab==="watch" || portalTab==="treat"))? p
 : portalTab==="treat"? portalTreatHtml()
 : portalTab==="hyakki"? portalHyakkiHtml()
 : portalTab==="notices"? portalNoticesHtml()
+: portalTab==="report"? portalReportHtml()
 : portalTab==="operator"? portalOperatorHtml(): portalHomeHtml();
 return '<div class="intra participant-portal theme-'+portalTheme+'">'
 + intraTopHtml(u)
@@ -14179,7 +14618,9 @@ return '<div class="intra participant-portal theme-'+portalTheme+'">'
     + (unreadNotices? '未読 '+unreadNotices: '')
     + (unreadNotices && urgentCount? '・': '')
     + (urgentCount? '緊急 '+urgentCount: '')+'</span>'
-: k==="mine"? '<span class="cnt cnt-reg">登録 '+(myStaff().length+myTsukimono().length)+'件</span>': '')
+  : k==="report" && isOperator() && pendingReports().length? '<span class="cnt">審査待ち '+pendingReports().length+'件</span>'
+  : k==="report" && myReports().length? '<span class="cnt cnt-reg">自分の報告 '+myReports().length+'件</span>'
+  : k==="mine"? '<span class="cnt cnt-reg">登録 '+(myStaff().length+myTsukimono().length)+'件</span>': '')
 + '</button></li>'; }).join("")
 + '</ul></nav>'
 + '<div class="side-panel">'
@@ -14247,6 +14688,7 @@ const EDITOR_SOURCES = [
   ["TSUKIMONO_RECORDS", () => TSUKIMONO_RECORDS],
   ["TARGET_TSUKIMONO", () => TARGET_TSUKIMONO],
   ["CASE_SITES", () => CASE_SITES],
+  ["CASE_REPORTS", () => CASE_REPORTS],
   ["SITE_REGISTRY", () => SITE_REGISTRY],
   ["ARCHIVE_RECORDS", () => ARCHIVE_RECORDS],
   ["CHAT_ROOMS", () => CHAT_ROOMS],
@@ -14482,6 +14924,58 @@ const EDITOR_SETS = [
       {key:"caution", label:"注意事項", type:"textarea", rows:3, wide:true},
       {key:"addenda", label:"補遺", type:"lines", rows:4, wide:true,
         hint:"「補遺1（2226-12-22）｜本文」の形式で、1行ごとに1件になります。"}
+    ]},
+  { key:"caseReports", label:"事案報告（参加者の投稿）", preview:"staff",
+    desc:"職員ポータルの「事案報告」から参加者が投稿した、処置対象憑物・事案サイトの案です。承認・見送りは運営ページの「事案報告の審査」から行ってください（ここで状態だけ変えても、業務の記録は作られません）。承認すると処置対象憑物／事案サイトの記録として取り込まれ、処置業務・監視業務の対象に加わります。ここでは報告内容の修正・削除ができます。",
+    data:() => CASE_REPORTS,
+    title:r => (r.id || "") + "　" + (r.name || "（無名）")
+      + "［" + (r.status === "approved" ? "承認済み"
+        : r.status === "rejected" ? "見送り" : "審査中") + "］",
+    newItem:() => ({ id:"REP-" + Date.now().toString(36), kind:"target",
+      status:"pending", name:"新しい事案報告", danger:"中", region:"関東",
+      area:"", summary:"", detail:"", response:"", caution:"", note:"",
+      reporterId:"", reporterName:"", submittedDate:"2226-12-22",
+      operatorComment:"", approvedId:"", approvedDraft:false }),
+    fields:[
+      {key:"id", label:"報告番号", hint:"重複できません。"},
+      {key:"kind", label:"種別", type:"select", options:["target","site"],
+        hint:"target＝処置対象憑物、site＝事案サイト。"},
+      {key:"status", label:"状態", type:"select",
+        options:["pending","approved","rejected"],
+        hint:"pending＝審査中、approved＝承認済み、rejected＝見送り。承認・見送りは運営ページの審査欄から行ってください。"},
+      {key:"name", label:"名称・呼称", wide:true, hint:"「」は付けません。"},
+      {key:"yomi", label:"よみがな（処置対象）"},
+      {key:"type", label:"大分類（処置対象）", type:"select",
+        options:["神性","霊性","妖性","物性","獣性","情報性","異界性","複合性"]},
+      {key:"sub", label:"副分類（処置対象）"},
+      {key:"siteKind", label:"種別（事案サイト）", wide:true},
+      {key:"danger", label:"危険度（見立て）", type:"select",
+        options:["特","高","中","低"]},
+      {key:"wishStatus", label:"処置区分（希望）", type:"select",
+        options:["処置待ち","討伐対象","封印対象","制圧対象","所在不明"]},
+      {key:"trend", label:"動向（事案サイト）", type:"select",
+        options:["拡大","横ばい","縮小","不明"]},
+      {key:"access", label:"立入区分（見立て）"},
+      {key:"region", label:"地図の区域", type:"select",
+        options:["北海道","東北","関東","中部","近畿","中国","四国","九州・沖縄","全国・電脳"]},
+      {key:"area", label:"所在地・地域", wide:true},
+      {key:"site", label:"場所・関係する事案サイト", wide:true},
+      {key:"summary", label:"概要", type:"textarea", rows:4, wide:true},
+      {key:"detail", label:"詳細・主な現象", type:"textarea", rows:3, wide:true},
+      {key:"origin", label:"発見経緯（処置対象）", type:"textarea", rows:3, wide:true},
+      {key:"history", label:"経緯（事案サイト）", type:"textarea", rows:3, wide:true},
+      {key:"response", label:"対処方針（案）", type:"textarea", rows:3, wide:true},
+      {key:"weakness", label:"弱点・有効な対処", type:"textarea", rows:2, wide:true},
+      {key:"entry", label:"入域条件・装備（案）", type:"textarea", rows:2, wide:true},
+      {key:"caution", label:"注意事項", type:"textarea", rows:2, wide:true},
+      {key:"note", label:"運営への補足", type:"textarea", rows:2, wide:true},
+      {key:"reporterName", label:"報告者名"},
+      {key:"reporterId", label:"報告者の登録番号"},
+      {key:"submittedDate", label:"報告日", hint:"2226-12-22 の形式。"},
+      {key:"operatorComment", label:"運営コメント", type:"textarea", rows:2, wide:true,
+        hint:"報告者に表示されます。"},
+      {key:"approvedId", label:"承認時に作った記録の番号"},
+      {key:"approvedDraft", label:"非公開で取り込んだ", type:"check", wide:true}
     ]},
   { key:"chatRooms", label:"まよいのお知らせ", preview:"staff",
     desc:"別ページ「まよちゃんねる」の「まよいからのお知らせ」です。「お知らせ本文」は、まよちゃんねるに表示される文です。「まよいからのお知らせ」は運営者だけがまよいとして発信でき、発信した文もここに加わります。過去のお知らせの編集・削除もここで行えます。談話室の話題ルームは参加者がまよちゃんねるで作るため、ここには出てきません。登録者相談所は廃止しました。",
@@ -15067,8 +15561,8 @@ function renderEditor(keepScroll){
    非公開データ（登録票・秘密・業務連絡・事案サイト・書庫・相談所など）は
    空にして、ログイン後に共有データから読み込む形にする。 */
 const EDITOR_PRIVATE_KEYS = ["PARTICIPANTS", "STAFF_MEMBERS", "STAFF_NOTICES",
-  "TSUKIMONO_RECORDS", "TARGET_TSUKIMONO", "CASE_SITES", "ARCHIVE_RECORDS",
-  "CHAT_ROOMS"];
+  "TSUKIMONO_RECORDS", "TARGET_TSUKIMONO", "CASE_SITES", "CASE_REPORTS",
+  "ARCHIVE_RECORDS", "CHAT_ROOMS"];
 function editorDataJs(publicOnly){
   const valueOf = (k, get) => {
     if(publicOnly && EDITOR_PRIVATE_KEYS.includes(k)) return [];
@@ -15337,9 +15831,31 @@ function bindEditor(){
         else item[key] = el.value;
       }else{
         if(type === "check"){
-          /* 非公開のチェックを外したら、印自体を消して表示に戻す */
-          if(key === "draft" && !el.checked) delete item.draft;
-          else item[key] = el.checked;
+          /* 非公開のチェックを外したら、印自体を消して表示に戻す。
+             事案報告から取り込んだ記録は、その時点で当期間の
+             監視業務・処置業務へ出す */
+          if(key === "draft" && !el.checked){
+            delete item.draft;
+            if(["targets", "caseSites"].includes(set.key)
+              && item.sourceReport){
+              item.businessPeriodStart = requestPeriod().start;
+              item.businessApprovedTs = Date.now();
+              const linkedReport = CASE_REPORTS.find(r =>
+                r.id === item.sourceReport);
+              if(linkedReport) linkedReport.approvedDraft = false;
+            }
+          }else{
+            item[key] = el.checked;
+            if(key === "draft" && el.checked
+              && ["targets", "caseSites"].includes(set.key)
+              && item.sourceReport){
+              delete item.businessPeriodStart;
+              delete item.businessApprovedTs;
+              const linkedReport = CASE_REPORTS.find(r =>
+                r.id === item.sourceReport);
+              if(linkedReport) linkedReport.approvedDraft = true;
+            }
+          }
         }
         else if(type === "lines") item[key] = el.value.split("\n").filter(line => line.trim() !== "");
         else if(type === "number") item[key] = Number(el.value) || 0;
@@ -15962,6 +16478,10 @@ mayoiDraft = "";
 editorVisited = false;
 editingChar = null;
 viewingChar = null;
+reportKind = "target";
+reportDraft = {};
+editingReportId = "";
+deletingReportId = "";
 viewingTarget = null;
 viewingSite = null;
 viewingArchive = null;
@@ -16354,6 +16874,171 @@ portalMsgErr = false;
 }
 deletingChar = null;
 if(editingChar && editingChar.id===id) editingChar = null;
+rerenderPortal(true);
+});
+});
+/* 事案報告：投稿・修正・取り下げと、運営の審査（承認・見送り） */
+const reportFormEl = document.getElementById("reportForm");
+const saveReportDraft = () => {
+if(!reportFormEl) return;
+const fd = new FormData(reportFormEl);
+fd.forEach((value, key) => { reportDraft[key] = String(value); });
+};
+document.querySelectorAll("[data-report-kind]").forEach(btn=>{
+btn.addEventListener("click",()=>{
+saveReportDraft();
+reportKind = btn.dataset.reportKind;
+portalMsg = "";
+rerenderPortal(true);
+});
+});
+if(reportFormEl){
+reportFormEl.addEventListener("input", saveReportDraft);
+reportFormEl.addEventListener("submit", e=>{
+e.preventDefault();
+if(!participantUser) return;
+const kind = reportFormEl.dataset.kind === "site" ? "site" : "target";
+const fd = new FormData(reportFormEl);
+const get = k => String(fd.get(k) || "").trim();
+const keys = kind === "site"
+? ["name","siteKind","danger","region","area","trend","access",
+   "summary","detail","history","response","entry","caution","note"]
+: ["name","yomi","type","sub","danger","wishStatus","region","area",
+   "site","summary","detail","origin","response","weakness","caution","note"];
+const values = {};
+keys.forEach(k => { values[k] = get(k); });
+values.name = stripNameBrackets(values.name);
+if(!values.name || !values.summary){
+saveReportDraft();
+portalMsg = "名称（呼称）と概要を入力してください。";
+portalMsgErr = true;
+rerenderPortal(true);
+return;
+}
+const today = inUniverseTodayIso();
+const editing = editingReportId
+? CASE_REPORTS.find(r => r.id === editingReportId && reportIsMine(r)
+    && r.status !== "approved")
+: null;
+if(editing){
+Object.assign(editing, values, { kind:kind, status:"pending",
+  operatorComment:"", approvedId:"", approvedDraft:false,
+  updatedDate:today, updatedTs:Date.now() });
+portalMsg = "「" + values.name + "」を修正して再提出しました。"
+  + "運営の審査をお待ちください。";
+}else{
+const report = Object.assign({}, values, {
+  id:"REP-" + Date.now().toString(36)
+    + Math.floor(Math.random() * 46656).toString(36),
+  kind:kind, status:"pending",
+  reporterId:serverParticipantId(participantUser.id),
+  reporterName:participantUser.name,
+  submittedDate:today, createdTs:Date.now(),
+  operatorComment:"", approvedId:"", approvedDraft:false });
+CASE_REPORTS.unshift(report);
+syncAssignNewOrder(CASE_REPORTS, report, 0);
+portalMsg = "「" + values.name + "」の事案報告を提出しました。"
+  + "運営が承認すると、"
+  + (kind === "site" ? "監視業務" : "処置業務") + "の対象に加わります。";
+}
+portalMsgErr = false;
+editingReportId = "";
+reportDraft = {};
+deletingReportId = "";
+scheduleSync(0);
+rerenderPortal(true);
+});
+}
+document.querySelectorAll("[data-report-edit]").forEach(btn=>{
+btn.addEventListener("click",()=>{
+const report = CASE_REPORTS.find(r => r.id === btn.dataset.reportEdit
+  && reportIsMine(r) && r.status !== "approved");
+if(!report) return;
+editingReportId = report.id;
+reportKind = report.kind === "site" ? "site" : "target";
+reportDraft = Object.assign({}, report);
+deletingReportId = "";
+portalTab = "report";
+portalMsg = "";
+rerenderPortal(false);
+const form = document.getElementById("reportForm");
+if(form) form.scrollIntoView({block:"start"});
+});
+});
+document.querySelectorAll("[data-report-edit-cancel]").forEach(btn=>{
+btn.addEventListener("click",()=>{
+editingReportId = "";
+reportDraft = {};
+portalMsg = "";
+rerenderPortal(true);
+});
+});
+document.querySelectorAll("[data-report-delete]").forEach(btn=>{
+btn.addEventListener("click",()=>{
+deletingReportId = btn.dataset.reportDelete;
+rerenderPortal(true);
+});
+});
+document.querySelectorAll("[data-report-delete-cancel]").forEach(btn=>{
+btn.addEventListener("click",()=>{
+deletingReportId = "";
+rerenderPortal(true);
+});
+});
+document.querySelectorAll("[data-report-delete-confirm]").forEach(btn=>{
+btn.addEventListener("click",()=>{
+const i = CASE_REPORTS.findIndex(r => r.id === btn.dataset.reportDeleteConfirm);
+const report = i >= 0 ? CASE_REPORTS[i] : null;
+if(report && (isOperator()
+  || (reportIsMine(report) && report.status !== "approved"))){
+CASE_REPORTS.splice(i, 1);
+if(editingReportId === report.id){ editingReportId = ""; reportDraft = {}; }
+scheduleSync(0);
+portalMsg = "「" + (report.name || "") + "」の事案報告を"
+  + (isOperator() && !reportIsMine(report) ? "削除" : "取り下げ") + "ました。";
+portalMsgErr = false;
+}
+deletingReportId = "";
+rerenderPortal(true);
+});
+});
+document.querySelectorAll("[data-report-approve]").forEach(btn=>{
+btn.addEventListener("click",()=>{
+if(!isOperator()) return;
+const sep = btn.dataset.reportApprove.lastIndexOf(":");
+const id = btn.dataset.reportApprove.slice(0, sep);
+const publish = btn.dataset.reportApprove.slice(sep + 1) === "publish";
+const report = CASE_REPORTS.find(r => r.id === id
+  && r.status !== "approved" && r.status !== "rejected");
+if(!report) return;
+const commentEl = document.getElementById("reportComment-" + id);
+const record = approveReport(report, publish,
+  commentEl ? commentEl.value.trim() : "");
+deletingReportId = "";
+scheduleSync(0);
+portalMsg = "「" + record.name + "」（" + record.id + "）を承認し、"
+  + (publish
+    ? (report.kind === "site" ? "監視業務" : "処置業務") + "の対象に加えました。"
+    : "非公開で取り込みました。編集画面で整えてから非公開チェックを外してください。");
+portalMsgErr = false;
+rerenderPortal(true);
+});
+});
+document.querySelectorAll("[data-report-reject]").forEach(btn=>{
+btn.addEventListener("click",()=>{
+if(!isOperator()) return;
+const report = CASE_REPORTS.find(r => r.id === btn.dataset.reportReject
+  && r.status !== "approved" && r.status !== "rejected");
+if(!report) return;
+const commentEl = document.getElementById("reportComment-" + report.id);
+report.status = "rejected";
+report.operatorComment = commentEl ? commentEl.value.trim() : "";
+report.decidedDate = inUniverseTodayIso();
+report.decidedTs = Date.now();
+deletingReportId = "";
+scheduleSync(0);
+portalMsg = "「" + (report.name || "") + "」の事案報告を見送りました。";
+portalMsgErr = false;
 rerenderPortal(true);
 });
 });
