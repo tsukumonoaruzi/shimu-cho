@@ -2003,6 +2003,9 @@ padding:12px 16px;font-size:.8125rem;line-height:1.8;margin-bottom:16px}
 .editor-warn[hidden]{display:none}
 .editor-msg{border:1px solid #a9cbb5;background:#eef6f1;color:#27603f;
 padding:12px 16px;font-size:.875rem;margin-bottom:16px}
+.editor-draft-note{border:1px solid #c3cad4;background:var(--pale2);
+color:#3d4a59;padding:12px 16px;font-size:.875rem;line-height:1.8;
+margin-bottom:16px}
 .editor-msg[hidden]{display:none}
 .editor-panel{background:#fff;border:1px solid #cbd5e1;padding:20px 24px;margin-bottom:16px}
 .editor-panel>h2{font-size:1rem;color:var(--navy-dark);border-bottom:2px solid var(--navy);
@@ -3757,6 +3760,11 @@ summary… 一覧に表示される1行の概要
 body … 本文。見出しごとに { h:"見出し", p:["段落",…], list:["箇条書き",…]}
 list は不要なら省略できます。
 restricted: true … 閲覧制限ページ（403）として表示されます
+draft: true … 非公開で保存（下書き）。運営の編集画面でのみ見え、
+       表示されません。書き貯めておいて、表示するときに
+       チェックを外してください（業務連絡・処置対象憑物・
+       事案サイト・書庫記録でも同じです）。新規追加・複製した
+       項目は、最初は非公開で保存されます。
 ================================================================ */
 
 /*__SHIMUCHO_DATA_START__*/
@@ -5440,7 +5448,9 @@ return '<span class="crest-mark ' + (tone || "dark") + (extraClass? " " + extraC
 /* ---------- 時代設定 ----------
 作中は実時間のちょうど200年後（例：実時間2027年＝作中2227年）。
 報道発表・業務連絡は、作中の日付が来るまで表示されない。
-つまり2227年1月1日付の通知は、実時間2027年1月1日に届く。 */
+つまり2227年1月1日付の通知は、実時間2027年1月1日に届く。
+非公開で保存したもの（draft: true）は、日付が来ていても
+運営の編集画面以外では表示されない。 */
 const ERA_LAG_YEARS = 200;
 /* 作中の日時は日本時間で数える（端末のタイムゾーンによらない）。
 返る Date は、作中の年月日時分秒をそのまま持つ。 */
@@ -5459,7 +5469,8 @@ const d = inUniverseNow();
 return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0")
 + "-" + String(d.getDate()).padStart(2,"0");
 };
-const isPublishedByEra = item => !item.date || item.date <= inUniverseTodayIso();
+const isPublishedByEra = item => !item.draft
+  && (!item.date || item.date <= inUniverseTodayIso());
 const sortedPress = () => PRESS_RELEASES.filter(isPublishedByEra)
 .sort((a,b)=> b.date.localeCompare(a.date));
 const fmtDate = d => { const [y,m,dd]=d.split("-"); return y+"年"+Number(m)+"月"+Number(dd)+"日"; };
@@ -6003,7 +6014,7 @@ const hyakkiSurgeId = r => String(r.id || "").replace(/^ARC-/, "");
 function hyakkiSurgeSites(){
 if(!hyakkiSurgeOn()) return [];
 const today = inUniverseTodayIso();
-return ARCHIVE_RECORDS.map(r=>{
+return ARCHIVE_RECORDS.filter(r=>!r.draft).map(r=>{
 const locked = hyakkiArchiveLocked(r);
 const danger = hyakkiRaisedDanger(hyakkiSurgeDanger(r));
 const redacted = "閲覧制限記録のため、詳細は表示できません。内容は閲覧権限のある職員にのみ表示可能です。";
@@ -6032,7 +6043,7 @@ hyakkiSurge:true, archiveId:r.id
 function hyakkiSurgeTargets(){
 if(!hyakkiSurgeOn()) return [];
 const today = inUniverseTodayIso();
-return ARCHIVE_RECORDS.map(r=>{
+return ARCHIVE_RECORDS.filter(r=>!r.draft).map(r=>{
 const locked = hyakkiArchiveLocked(r);
 const danger = hyakkiRaisedDanger(hyakkiSurgeDanger(r));
 const redacted = "閲覧制限記録のため、詳細は表示できません。内容は閲覧権限のある職員にのみ表示可能です。";
@@ -6073,7 +6084,7 @@ hyakkiSurge:true, archiveId:r.id
 function hyakkiCalmSurgeSelection(){
 if(!hyakkiSurgeOn()) return { indexes:new Set(), siteIds:new Set() };
 const calm = CASE_SITES.map((s,index)=>({ s, index }))
-.filter(({s})=>s.trend === "縮小");
+.filter(({s})=>!s.draft && s.trend === "縮小");
 const dangerRank = { "特":0, "高":1, "中":2, "低":3 };
 const ranked = calm.slice().sort((a,b)=>
 ((dangerRank[a.s.danger] ?? 99) - (dangerRank[b.s.danger] ?? 99))
@@ -6127,10 +6138,14 @@ hyakkiCalmSurge:true
 };
 });
 }
+/* 非公開で保存した処置対象憑物・事案サイトは、監視業務・
+   処置業務の対象にも一覧にも出さない */
 const effectiveCaseSites = () =>
-  hyakkiSurgeOn()? hyakkiEffectiveExistingSites().concat(hyakkiSurgeSites()): CASE_SITES;
+  (hyakkiSurgeOn()? hyakkiEffectiveExistingSites().concat(hyakkiSurgeSites()): CASE_SITES)
+    .filter(s => !s.draft);
 const effectiveTargets = () =>
-  hyakkiSurgeOn()? hyakkiEffectiveExistingTargets().concat(hyakkiSurgeTargets()): TARGET_TSUKIMONO;
+  (hyakkiSurgeOn()? hyakkiEffectiveExistingTargets().concat(hyakkiSurgeTargets()): TARGET_TSUKIMONO)
+    .filter(r => !r.draft);
 const effectiveArchiveStatus = r => hyakkiSurgeOn()? "活発化中": r.status;
 function hyakkiSurgeBannerHtml(kind){
 if(!hyakkiSurgeOn()) return "";
@@ -7021,7 +7036,7 @@ function replaceNoticeOldName(text, oldName, newName){
 }
 function propagateNameToNotices(oldName, newName){
   const allNames = TARGET_TSUKIMONO.concat(CASE_SITES, ARCHIVE_RECORDS)
-    .map(r => r && r.name).filter(Boolean);
+    .filter(r => r && !r.draft).map(r => r.name).filter(Boolean);
   /* 別の対象・サイトの現在の名称に旧名称が含まれる場合は、
      そちらの文面まで書き換えるおそれがあるため行わない */
   if(allNames.some(n => n !== newName && n.includes(oldName)))
@@ -7205,7 +7220,8 @@ function reconcileNoticeNames(){
     .concat(TARGET_TSUKIMONO.map(r => ({ record:r, kind:"target" })),
       CASE_SITES.map(r => ({ record:r, kind:"site" })),
       ARCHIVE_RECORDS.map(r => ({ record:r, kind:"archive" })))
-    .filter(e => e.record && e.record.id && e.record.name);
+    /* 非公開で保存した記録は、表示するまで旧名称の置換の根拠にしない */
+    .filter(e => e.record && !e.record.draft && e.record.id && e.record.name);
   if(!entries.length) return false;
   entries.forEach(e => { e.ownText = recordOwnText(e.record); });
   const allNames = entries.map(e => e.record.name);
@@ -7240,11 +7256,12 @@ function reconcileNoticeNames(){
     }
     if(value && typeof value === "object")
       Object.keys(value).forEach(k => {
-        if(k !== "formerNames" && k !== "name" && k !== "photo")
+        if(k !== "formerNames" && k !== "name" && k !== "photo"
+          && k !== "pressDrafts")
           collectTexts(value[k], bucket);
       });
   };
-  collectTexts(PRESS_RELEASES, extraTexts);
+  collectTexts(PRESS_RELEASES.filter(p => !p.draft), extraTexts);
   collectTexts(DESIGNATED_SITES, extraTexts);
   const textHolder = typeof staffPageHolder === "function"
     ? staffPageHolder(false) : null;
@@ -7949,6 +7966,7 @@ FAQ.forEach(f => {
   }
 });
 CASE_SITES.forEach(site => {
+  if(site.draft) return;
   ["response","nextAction"].forEach(k => {
     if(typeof site[k] === "string" && site[k].includes("年末年始の警戒週間")){
       site[k] = site[k].split("年末年始の警戒週間は外周観測を強化する")
@@ -7962,6 +7980,7 @@ CASE_SITES.forEach(site => {
 });
 
 PRESS_RELEASES.forEach(p => {
+  if(p.draft) return;
   if(p.date === "2226-12-26"
     && String(p.title || "").includes("明日夜間の外出自粛について")){
     p.date = "2227-01-04";
@@ -8028,6 +8047,7 @@ const shiftHyakkiText = v => typeof v === "string"
     ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shiftHyakkiText(x)]))
     : v;
 PRESS_RELEASES.forEach(p => {
+  if(p.draft) return;
   if(p.date === "2226-12-27"
     && String(p.title || "").indexOf("明日夜間の外出自粛について") === 0
     && !PRESS_RELEASES.some(x => x !== p && x.date === "2226-12-26"))
@@ -8107,6 +8127,7 @@ if(participantUser && !SITE_REGISTRY.noticesRefresh22261223v5){
      v1 実施後に運営者が新しく出した連絡は消さない */
   for(let i = STAFF_NOTICES.length - 1; i >= 0; i--){
     const n = STAFF_NOTICES[i];
+    if(n.draft) continue;
     if(noticesRefreshV1Done && String(n.date || "") > "2226-12-23")
       continue;
     const text = [n.title, n.deadline, n.place, n.target, n.gradeLimit,
@@ -8131,7 +8152,7 @@ if(participantUser && !SITE_REGISTRY.noticesRefresh22261223v5){
     .split("憑物管理部書庫").join("監視業務・処置業務の記録")
     : Array.isArray(v) ? v.map(rewriteNoticeText) : v;
   STAFF_NOTICES.forEach(n => {
-    if(freshTitles.includes(n.title)) return;
+    if(n.draft || freshTitles.includes(n.title)) return;
     ["title","deadline","place","target","gradeLimit","body"].forEach(k => {
       const rewritten = rewriteNoticeText(n[k]);
       if(JSON.stringify(rewritten) !== JSON.stringify(n[k])){
@@ -8144,7 +8165,7 @@ if(participantUser && !SITE_REGISTRY.noticesRefresh22261223v5){
      （共有データ側の番号など、文面以外の項目はそのまま残す） */
   freshNotices.forEach(fresh => {
     const existing = STAFF_NOTICES.find(x => x.title === fresh.title);
-    if(existing && JSON.stringify(Object.keys(fresh)
+    if(existing && !existing.draft && JSON.stringify(Object.keys(fresh)
         .map(k => existing[k])) !== JSON.stringify(Object.values(fresh))){
       Object.assign(existing, fresh);
       noticesRefreshed = true;
@@ -8199,6 +8220,7 @@ const NOTICE_FRESH_TITLES = [
 if(participantUser && !SITE_REGISTRY.noticesRefresh22261223v7){
   for(let i = STAFF_NOTICES.length - 1; i >= 0; i--){
     const n = STAFF_NOTICES[i];
+    if(n.draft) continue;
     if(String(n.date || "") > "2226-12-23"
       || NOTICE_FRESH_TITLES.includes(n.title)) continue;
     const text = [n.title, n.deadline, n.place, n.target, n.gradeLimit,
@@ -8319,8 +8341,9 @@ const scrubNoticeParagraph = v => {
 const scrubNoticeField = v => typeof v === "string"
   ? scrubNoticePhrases(v) : v;
 STAFF_NOTICES.forEach(n => {
-  /* 刷新で入れた新しい連絡は現在の文面そのものなので書き換えない */
-  if(NOTICE_FRESH_TITLES.includes(n.title)) return;
+  /* 刷新で入れた新しい連絡は現在の文面そのものなので書き換えない。
+     非公開で保存した連絡も書き換えない */
+  if(n.draft || NOTICE_FRESH_TITLES.includes(n.title)) return;
   ["title","dept","place","target","gradeLimit"].forEach(k => {
     const scrubbed = scrubNoticeField(n[k]);
     if(scrubbed !== n[k]){ n[k] = scrubbed; scrubbedNotices = true; }
@@ -8836,7 +8859,10 @@ const stripNameBrackets = v => String(v||"").trim().replace(/^「+|」+$/g,"").t
    records に kind ごとに保存し、別デバイスでも同じ内容を表示します。
    ログインは登録番号と運営が決めたパスワードで行い、パスワードは
    このファイル内に置かず、画面にも表示しません。公開ページには
-   報道発表・指定区域・公開設定だけが共有されます。 */
+   報道発表・指定区域・公開設定だけが共有されます。非公開で保存した
+   報道発表は公開レコードに入れず、職員向け固定文の非公開レコード
+   （__page_texts の pressDrafts）に一緒に保存するため、ログイン
+   していない人には内容も渡りません。 */
 const SUPABASE_URL = "https://lsplxkqwgjuokvwbijly.supabase.co";
 const SUPABASE_KEY = "sb_publishable_LeO3q3Bq1GPpN_59kja9vw_hZsT4Rak";
 let authToken = "";
@@ -9116,16 +9142,33 @@ function chatMessageRecord(roomId, m){
 }
 function buildLocalRecords(){
   const records = [];
+  /* 非公開の報道発表は公開レコード（press_release）に入れず、
+     職員向け固定文の非公開レコード（__page_texts）に pressDrafts
+     として一緒に保存する。公開データの取得では返らないため、
+     ログインしていない人には内容も見えない */
+  const pressDrafts = PRESS_RELEASES.filter(p => p && p.draft);
+  if(pressDrafts.length && typeof staffPageHolder === "function")
+    staffPageHolder(true);
   SYNC_COLLECTIONS.forEach(col => {
     const list = col.list();
     list.forEach((item, i) => {
+      if(col.kind === "press_release" && item && item.draft) return;
       let id = col.stableId ? syncRecordIds.get(item) : col.idOf(item, i);
       if(!id) id = syncRecordIds.get(item) || syncNewId(col.kind);
       id = String(id);
       syncRecordIds.set(item, id);
+      let dataItem = item;
+      if(col.kind === "chat_room" && item && item.id === "__page_texts"){
+        dataItem = Object.assign({}, item);
+        if(pressDrafts.length)
+          dataItem.pressDrafts = pressDrafts.map(p => ({
+            item:p,
+            order:syncOrderOf(PRESS_RELEASES, p, PRESS_RELEASES.indexOf(p)) }));
+        else delete dataItem.pressDrafts;
+      }
       records.push({ kind:col.kind, id:id,
         owner_registration:col.ownerOf(item) || null,
-        data:{ item:item, order:syncOrderOf(list, item, i) } });
+        data:{ item:dataItem, order:syncOrderOf(list, item, i) } });
     });
   });
   SYNC_OBJECTS.forEach(o => {
@@ -9297,6 +9340,30 @@ function applySharedRecords(records, scope){
       });
     });
     snapshotFromRecords(records).forEach((v, k) => syncSnapshot.set(k, v));
+  }
+  if(hasAny && scope === "full"){
+    /* 非公開の報道発表（__page_texts の pressDrafts）を、
+       並び順を保って報道発表の一覧へ戻す。表示は isPublishedByEra
+       で止め、運営の編集画面でのみ見える */
+    const holder = CHAT_ROOMS.find(r => r && r.id === "__page_texts");
+    const drafts = holder && Array.isArray(holder.pressDrafts)
+      ? holder.pressDrafts : [];
+    if(drafts.length){
+      const merged = PRESS_RELEASES.map((item, i) => ({
+        item:item, order:syncOrderOf(PRESS_RELEASES, item, i) }));
+      drafts.forEach(d => {
+        const item = d && d.item;
+        if(!item || typeof item !== "object") return;
+        item.draft = true;
+        const order = typeof d.order === "number"
+          ? d.order : merged.length * 1000;
+        syncOrders.set(item, order);
+        merged.push({ item:item, order:order });
+      });
+      merged.sort((a, b) => a.order - b.order);
+      PRESS_RELEASES.splice(0, PRESS_RELEASES.length,
+        ...merged.map(x => x.item));
+    }
   }
   normalizeLegacyFields();
 }
@@ -11991,6 +12058,7 @@ const archiveLocked = r => r.access==="閲覧制限" && !unlockedArchive.has(r.i
 function filteredArchive(){
 const kw = archiveSearch.keyword.trim();
 return ARCHIVE_RECORDS.filter(r =>
+!r.draft &&
 (archiveSearch.region==="すべて" || r.region===archiveSearch.region) &&
 (archiveSearch.status==="すべて" || effectiveArchiveStatus(r)===archiveSearch.status || r.status===archiveSearch.status) &&
 (archiveSearch.access==="すべて" || r.access===archiveSearch.access) &&
@@ -12024,7 +12092,7 @@ return '<article class="archive-card'+(restricted?" restricted":"")+(hyakkiSurge
 + '</div></article>';
 }
 function archiveResultsHtml(list){
-return '<p class="result-count">電子目録 '+list.length+'件が該当します（目録登録 全'+ARCHIVE_RECORDS.length+'件'
+return '<p class="result-count">電子目録 '+list.length+'件が該当します（目録登録 全'+ARCHIVE_RECORDS.filter(r=>!r.draft).length+'件'
 + '／書庫保管 全'+registryArchiveTotal().toLocaleString()+'区域）</p>'
 + (list.length? '<div class="archive-grid">'+list.map(archiveCardHtml).join("")+'</div>'
 : '<div class="news-empty">該当する記録はありません。条件を変更してお試しください。</div>');
@@ -13240,12 +13308,12 @@ function periodPick(list, kind, count){
 }
 function currentRequests(){
   const archivePool = ARCHIVE_RECORDS.filter(r =>
-    r.status === "定期確認" || r.status === "封印維持");
+    !r.draft && (r.status === "定期確認" || r.status === "封印維持"));
   return {
     targets:periodPick(effectiveTargets(), "target", 3),
     sites:periodPick(effectiveCaseSites(), "site", 3),
-    archive:periodPick(archivePool.length ? archivePool : ARCHIVE_RECORDS,
-      "archive", 1)
+    archive:periodPick(archivePool.length ? archivePool
+      : ARCHIVE_RECORDS.filter(r => !r.draft), "archive", 1)
   };
 }
 const watchCount = () => {
@@ -13368,7 +13436,7 @@ function portalRequestDetailHtml(){
     ? effectiveTargets().find(r => r.id === v.id)
     : v.kind === "site"
     ? effectiveCaseSites().find(site => site.id === v.id)
-    : ARCHIVE_RECORDS.find(r => r.id === v.id);
+    : ARCHIVE_RECORDS.find(r => !r.draft && r.id === v.id);
   if(!item){
     return back + '<div class="news-empty">この対象の詳細は見つかりませんでした。一覧へ戻ってください。</div>'
       + portalMsgHtml();
@@ -13479,6 +13547,7 @@ const REQUEST_FIELD_LABELS = {
   containment:"特別処置手順", description:"詳細説明", phenomena:"主な現象",
   history:"経緯", origin:"発見経緯", entry:"入域条件・装備",
   caution:"注意事項", addenda:"補遺", classification:"分類",
+  draft:"非公開（下書き）",
   location:"場所", department:"担当部署", lastConfirmed:"最終確認日",
   procedure:"特別処置手順", phenomenon:"主な現象", siteNo:"サイト番号",
   restriction:"立入制限", condition:"状態", note:"備考", notes:"備考",
@@ -13498,6 +13567,8 @@ function requestRecordText(item){
       items.forEach(v => lines.push("  - " + String(v)));
     }else if(typeof value === "object"){
       lines.push(label + "：" + JSON.stringify(value));
+    }else if(key === "draft"){
+      if(value) lines.push(label + "：表示しない（運営の編集画面でのみ見えます）");
     }else lines.push(label + "：" + String(value));
   });
   return lines.join("\n");
@@ -14187,6 +14258,10 @@ function editorSnapshot(){
   EDITOR_SOURCES.forEach(([k, get]) => { o[k] = editorClone(get()); });
   if(Array.isArray(o.PARTICIPANTS))
     o.PARTICIPANTS.forEach(p => { delete p.password; });
+  /* 非公開の報道発表は PRESS_RELEASES 側に draft 付きで含まれるため、
+     非公開レコード側の写し（pressDrafts）は書き出さない */
+  if(Array.isArray(o.CHAT_ROOMS))
+    o.CHAT_ROOMS.forEach(r => { if(r) delete r.pressDrafts; });
   return o;
 }
 const EDITOR_INITIAL = JSON.stringify(editorSnapshot());
@@ -14209,6 +14284,14 @@ function editorApplyData(data){
   return "";
 }
 
+/* 非公開で保存できる編集対象。チェックすると運営の編集画面以外では
+   表示されず、書き貯めておいて後で表示できる。新規追加・複製した
+   項目は最初から非公開で保存され、表示するときにチェックを外す */
+const DRAFT_SET_KEYS = ["press", "notices", "targets", "caseSites",
+  "archiveRecords"];
+const draftField = hint => ({ key:"draft",
+  label:"非公開で保存する（表示しない）", type:"check", wide:true,
+  hint:hint });
 const EDITOR_SETS = [
   { key:"basic", label:"基本設定", kind:"object", preview:"home",
     desc:"庁名・標語・住所・電話番号・トップページの指標など、サイト全体の設定です。",
@@ -14229,13 +14312,15 @@ const EDITOR_SETS = [
     preview:"staff-portal",
     desc:"職員ポータルのAIまよいの設定文・最初のあいさつ・返事のたびに添える念押しです。書き換えると、そのままAIまよいの返事に反映されます。空欄に戻すと初期文に戻ります。" },
   { key:"press", label:"報道発表", preview:"press",
-    desc:"報道発表・注意喚起・お知らせ・長官談話です。トップページの新着情報と一覧、詳細ページに反映されます。",
+    desc:"報道発表・注意喚起・お知らせ・長官談話です。トップページの新着情報と一覧、詳細ページに反映されます。「非公開で保存する」にチェックした記事は表示されず、書き貯めておいて後で表示できます。新規追加・複製した記事は、最初は非公開で保存されます。",
     data:() => PRESS_RELEASES,
-    title:p => (p.date || "") + "　" + (p.title || "（無題）"),
-    newItem:() => ({ date:"2227-01-01", cat:"報道発表", dept:"総務部 広報課",
+    title:p => (p.date || "") + "　" + (p.title || "（無題）")
+      + (p.draft ? "［非公開］" : ""),
+    newItem:() => ({ draft:true, date:"2227-01-01", cat:"報道発表", dept:"総務部 広報課",
       title:"新しい発表", summary:"一覧に表示される1行の概要",
       body:[{ h:"1．概要", p:["本文をここに書きます。"] }] }),
     fields:[
+      draftField("チェックしている間は、公開サイトの新着情報・一覧・詳細のどこにも表示されません。表示するときはチェックを外してください（発表日が未来の場合は、その日付が来るまで表示されません）。"),
       {key:"date", label:"発表日", hint:"2227-01-10 の形式（作中＝実時間＋200年）。作中の日付が来るまで表示されません。同じ日付の発表は作れません。"},
       {key:"cat", label:"区分", type:"select", options:["報道発表","注意喚起","お知らせ","長官談話"]},
       {key:"dept", label:"担当部署", wide:true},
@@ -14264,12 +14349,14 @@ const EDITOR_SETS = [
       {key:"operator", label:"運営者にする（編集・まよい発信可）", type:"check", wide:true}
     ]},
   { key:"notices", label:"業務連絡", preview:"staff",
-    desc:"職員ポータルの業務連絡です。監視業務・処置業務・研究・緊急討伐などの連絡を登録します。緊急討伐・監視業務・処置業務（巡回・鎮護を含む）では、特祀官の等級（一級・二級）による参加制限を必ず記入してください。処置対象憑物・事案サイトの名称が変わった場合は、番号と並んで書かれた旧名称だけでなく、「所在地・旧名称」の複合表記や引用された旧呼称も、現在の名称へ自動でそろえます。そろえ方が違う場合は、各記録の「旧名称」欄で直せます。",
+    desc:"職員ポータルの業務連絡です。監視業務・処置業務・研究・緊急討伐などの連絡を登録します。緊急討伐・監視業務・処置業務（巡回・鎮護を含む）では、特祀官の等級（一級・二級）による参加制限を必ず記入してください。処置対象憑物・事案サイトの名称が変わった場合は、番号と並んで書かれた旧名称だけでなく、「所在地・旧名称」の複合表記や引用された旧呼称も、現在の名称へ自動でそろえます。そろえ方が違う場合は、各記録の「旧名称」欄で直せます。「非公開で保存する」にチェックした連絡は表示されず、書き貯めておいて後で表示できます。新規追加・複製した連絡は、最初は非公開で保存されます。",
     data:() => STAFF_NOTICES,
-    title:n => (n.date || "") + "　" + (n.title || "（無題）"),
-    newItem:() => ({ date:"2226-12-22", cat:"事務連絡", priority:"通常", dept:"総務部",
+    title:n => (n.date || "") + "　" + (n.title || "（無題）")
+      + (n.draft ? "［非公開］" : ""),
+    newItem:() => ({ draft:true, date:"2226-12-22", cat:"事務連絡", priority:"通常", dept:"総務部",
       title:"新しい業務連絡", target:"全職員", place:"本庁", deadline:"", gradeLimit:"", body:["本文をここに書きます。"] }),
     fields:[
+      draftField("チェックしている間は、職員ポータルの業務連絡に表示されず、未読にも数えられません。表示するときはチェックを外してください（発出日が未来の場合は、その日付が来るまで表示されません）。"),
       {key:"date", label:"発出日", hint:"2226-12-22 の形式（作中＝実時間＋200年）。作中の日付が来るまで職員ポータルに表示されません。"},
       {key:"cat", label:"種別", type:"select", options:NOTICE_CATS.slice(1)},
       {key:"priority", label:"優先度", type:"select", options:["緊急","重要","通常"]},
@@ -14281,15 +14368,17 @@ const EDITOR_SETS = [
       {key:"body", label:"本文", type:"lines", rows:6, wide:true, hint:"1行ごとに1つの段落になります。"}
     ]},
   { key:"targets", label:"処置対象憑物（処置業務の元データ）", preview:"staff",
-    desc:"処置業務の対象として期間ごとに選ばれる、人間に協力的でない処置すべき憑物の元データです。一覧ページは廃止しました。協力憑物とは別枠で、登録職員・所有者はいません。呼称を変えると旧呼称が「旧呼称」欄に残り、業務連絡に残る旧呼称も新しい呼称へ直します。",
+    desc:"処置業務の対象として期間ごとに選ばれる、人間に協力的でない処置すべき憑物の元データです。一覧ページは廃止しました。協力憑物とは別枠で、登録職員・所有者はいません。呼称を変えると旧呼称が「旧呼称」欄に残り、業務連絡に残る旧呼称も新しい呼称へ直します。「非公開で保存する」にチェックした対象は処置業務に選ばれず、書き貯めておいて後で表示できます。新規追加・複製した対象は、最初は非公開で保存されます。",
     data:() => TARGET_TSUKIMONO,
-    title:r => (r.id || "") + "　" + (r.name || "（無名）"),
-    newItem:() => ({ id:"EX-00000", name:"新しい処置対象", yomi:"", type:"妖性", sub:"",
+    title:r => (r.id || "") + "　" + (r.name || "（無名）")
+      + (r.draft ? "［非公開］" : ""),
+    newItem:() => ({ draft:true, id:"EX-00000", name:"新しい処置対象", yomi:"", type:"妖性", sub:"",
       danger:"高", status:"処置待ち", site:"", area:"", dept:"公安部 鎮定課",
       lastSeen:"2226-12-22", region:"関東", team:"", nextAction:"",
       summary:"", disposition:"", caution:"", weakness:"",
       grade:"乙（要監視）", caseSite:"", containment:[], description:"", origin:"", addenda:[] }),
     fields:[
+      draftField("チェックしている間は、処置業務の対象に選ばれません。書き貯めておいて、表示するときにチェックを外してください。"),
       {key:"id", label:"対象番号", hint:"重複できません。例：EX-00917"},
       {key:"name", label:"呼称", hint:"「」は付けません。"},
       {key:"formerNames", label:"旧呼称（業務連絡の旧表記）", type:"lines", rows:2, wide:true,
@@ -14322,15 +14411,17 @@ const EDITOR_SETS = [
       {key:"caution", label:"注意事項", type:"textarea", rows:3, wide:true}
     ]},
   { key:"caseSites", label:"事案サイト（監視業務の元データ）", preview:"staff",
-    desc:"監視業務の対象として期間ごとに選ばれる、現在動きのある事案サイトの元データです。一覧ページは廃止しました。動きのない区域は書庫記録へ移してください。名称を変えると旧名称が「旧名称」欄に残り、業務連絡に残る旧名称も新しい名称へ直します。",
+    desc:"監視業務の対象として期間ごとに選ばれる、現在動きのある事案サイトの元データです。一覧ページは廃止しました。動きのない区域は書庫記録へ移してください。名称を変えると旧名称が「旧名称」欄に残り、業務連絡に残る旧名称も新しい名称へ直します。「非公開で保存する」にチェックしたサイトは監視業務に選ばれず、書き貯めておいて後で表示できます。新規追加・複製したサイトは、最初は非公開で保存されます。",
     data:() => CASE_SITES,
-    title:s => (s.id || "") + "　" + (s.name || "（無名）"),
-    newItem:() => ({ id:"SITE-000", name:"新しい事案サイト", kind:"建築サイト", region:"関東", area:"",
+    title:s => (s.id || "") + "　" + (s.name || "（無名）")
+      + (s.draft ? "［非公開］" : ""),
+    newItem:() => ({ draft:true, id:"SITE-000", name:"新しい事案サイト", kind:"建築サイト", region:"関東", area:"",
       danger:"中", status:"見守り中", trend:"横ばい", access:"許可制", scale:"",
       dept:"憑物管理部 管理課", updated:"2226-12-22",
       summary:"", phenomena:"", history:"", response:"", entry:"", caution:"",
       grade:"丙（管理可能）", nextAction:"", addenda:[] }),
     fields:[
+      draftField("チェックしている間は、監視業務の対象に選ばれません。書き貯めておいて、表示するときにチェックを外してください。"),
       {key:"id", label:"サイト番号", hint:"重複できません。"},
       {key:"name", label:"名称", hint:"「〇〇の〇〇」形に寄せすぎず、複合語・旧〇〇・〇〇跡・区画名など形にばらつきを持たせてください。"},
       {key:"formerNames", label:"旧名称（業務連絡の旧表記）", type:"lines", rows:2, wide:true,
@@ -14358,14 +14449,16 @@ const EDITOR_SETS = [
         hint:"「補遺1（2226-12-22）｜本文」の形式で、1行ごとに1件になります。"}
     ]},
   { key:"archiveRecords", label:"書庫記録（監視業務の元データ）", preview:"staff",
-    desc:"動きのない指定区域・指定解除済み区域の詳細記録です。書庫ページは廃止し、定期確認・封印維持の記録が監視業務の対象として期間ごとに選ばれます。閲覧区分を「閲覧制限」にすると、作中では閲覧権限のある職員にのみ表示可能な記録として扱われます（参加者は職員ではないため、誰でも開けます）。名称を変えると旧名称が「旧名称」欄に残り、業務連絡に残る旧名称も新しい名称へ直します。",
+    desc:"動きのない指定区域・指定解除済み区域の詳細記録です。書庫ページは廃止し、定期確認・封印維持の記録が監視業務の対象として期間ごとに選ばれます。閲覧区分を「閲覧制限」にすると、作中では閲覧権限のある職員にのみ表示可能な記録として扱われます（参加者は職員ではないため、誰でも開けます）。名称を変えると旧名称が「旧名称」欄に残り、業務連絡に残る旧名称も新しい名称へ直します。「非公開で保存する」にチェックした記録は定期確認の対象に選ばれず、書き貯めておいて後で表示できます。新規追加・複製した記録は、最初は非公開で保存されます。",
     data:() => ARCHIVE_RECORDS,
-    title:r => (r.id || "") + "　" + (r.name || "（無名）"),
-    newItem:() => ({ id:"ARC-0000", callNo:"管-建-0000", name:"新しい書庫記録", kind:"建築サイト",
+    title:r => (r.id || "") + "　" + (r.name || "（無名）")
+      + (r.draft ? "［非公開］" : ""),
+    newItem:() => ({ draft:true, id:"ARC-0000", callNo:"管-建-0000", name:"新しい書庫記録", kind:"建築サイト",
       region:"関東", area:"", status:"静穏", access:"通常", designated:"2226年",
       lastActivity:"2226年", shelf:"第3書庫 A列-01",
       summary:"", history:"", phenomena:"", handling:"", caution:"", addenda:[] }),
     fields:[
+      draftField("チェックしている間は、監視業務の定期確認の対象に選ばれません。書き貯めておいて、表示するときにチェックを外してください。"),
       {key:"id", label:"記録番号", hint:"重複できません。例：ARC-0025"},
       {key:"callNo", label:"請求記号", hint:"例：管-建-0142"},
       {key:"name", label:"名称", hint:"「〇〇の〇〇」形に寄せすぎず、複合語・旧〇〇・〇〇跡・区画名など形にばらつきを持たせてください。"},
@@ -14633,7 +14726,9 @@ function editorFieldHtml(field, item, set){
   if(field.type === "check"){
     return '<div class="ed-field' + (field.wide ? " wide" : "") + '">'
       + '<label class="ed-check"><input type="checkbox"' + attrs + (value ? " checked" : "") + ">"
-      + esc(field.label) + "</label></div>";
+      + esc(field.label) + "</label>"
+      + (field.hint ? '<p class="hint">' + esc(field.hint) + "</p>" : "")
+      + "</div>";
   } else if(field.type === "select"){
     const options = field.options.includes(value) ? field.options : [value].concat(field.options);
     control = '<select id="' + id + '"' + attrs + ">"
@@ -14899,8 +14994,16 @@ function viewEditor(){
       + '<button type="button" class="ed-btn danger' + (editorConfirmDelete ? " armed" : "")
       + '" data-ed-action="del"' + (!item ? " disabled" : "") + ">"
       + (editorConfirmDelete ? "本当に削除する" : "削除") + "</button></div>";
-    body = '<section class="editor-panel"><h2>' + esc(set.label) + "（" + list.length + "件）</h2>"
+    const draftCount = DRAFT_SET_KEYS.includes(set.key)
+      ? list.filter(it => it && it.draft).length : 0;
+    body = '<section class="editor-panel"><h2>' + esc(set.label) + "（" + list.length + "件"
+      + (draftCount ? "・うち非公開" + draftCount + "件" : "") + "）</h2>"
       + toolbar
+      + (item && item.draft && DRAFT_SET_KEYS.includes(set.key)
+        ? '<p class="editor-draft-note">この項目は非公開で保存されています。'
+          + "運営の編集画面以外では表示されません。"
+          + "表示するときは「非公開で保存する」のチェックを外してください。</p>"
+        : "")
       + (item
         ? '<div class="ed-form">' + set.fields.map(f => editorFieldHtml(f, item, set)).join("") + "</div>"
           + (set.key === "press" ? editorPressBodyHtml(item) : "")
@@ -14972,6 +15075,14 @@ function editorDataJs(publicOnly){
     if(publicOnly && k === "SITE_REGISTRY")
       return { total:1847, asOf:"", byRegion:[], archiveByStatus:[],
         recentChanges:[] };
+    /* 公開用には非公開で保存した報道発表を含めない */
+    if(publicOnly && k === "PRESS_RELEASES")
+      return get().filter(p => !p.draft);
+    if(k === "CHAT_ROOMS"){
+      const rooms = editorClone(get());
+      rooms.forEach(r => { if(r) delete r.pressDrafts; });
+      return rooms;
+    }
     return get();
   };
   return "/* 祀務庁 公式ウェブサイト 設定データ（編集ページから書き出し"
@@ -15225,7 +15336,11 @@ function bindEditor(){
         else if(type === "check") item[key] = el.checked;
         else item[key] = el.value;
       }else{
-        if(type === "check") item[key] = el.checked;
+        if(type === "check"){
+          /* 非公開のチェックを外したら、印自体を消して表示に戻す */
+          if(key === "draft" && !el.checked) delete item.draft;
+          else item[key] = el.checked;
+        }
         else if(type === "lines") item[key] = el.value.split("\n").filter(line => line.trim() !== "");
         else if(type === "number") item[key] = Number(el.value) || 0;
         else item[key] = el.value;
@@ -15367,7 +15482,9 @@ function bindEditor(){
             created.place += "（複製）";
           syncAssignNewOrder(list, created, 0);
           scheduleSync(0);
-          editorMsg = "新しい項目を追加しました。内容を書き換えてください。";
+          editorMsg = DRAFT_SET_KEYS.includes(set.key)
+            ? "新しい項目を非公開で追加しました。内容を書き換えて、表示するときに「非公開で保存する」のチェックを外してください。"
+            : "新しい項目を追加しました。内容を書き換えてください。";
         }
       } else if(action === "dup" && list && item){
         const copied = editorClone(item);
@@ -15394,9 +15511,13 @@ function bindEditor(){
           if(set.key === "designated"
             && list.some(x => x !== copied && x.place === copied.place))
             copied.place += "（複製）";
+          /* 複製も、書き換えるまでは表示されないよう非公開から始める */
+          if(DRAFT_SET_KEYS.includes(set.key)) copied.draft = true;
           syncAssignNewOrder(list, copied, editorIndex);
           scheduleSync(0);
-          editorMsg = "複製しました。日付や番号が重複しないよう書き換えてください。";
+          editorMsg = DRAFT_SET_KEYS.includes(set.key)
+            ? "非公開で複製しました。日付や番号が重複しないよう書き換えて、表示するときに「非公開で保存する」のチェックを外してください。"
+            : "複製しました。日付や番号が重複しないよう書き換えてください。";
         }
       } else if(action === "del" && list && item){
         if(set.key === "participants" && participantUser
