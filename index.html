@@ -4678,7 +4678,7 @@ results: {
 conditions: [
   ["初任給（2226年度実績例）","一般職（大卒程度）本庁勤務で月額約251,200円、一般職（高卒程度）で約201,400円（いずれも地域手当を含む）。学歴・職歴に応じて加算される場合があります。"],
   ["諸手当","期末・勤勉手当（年2回、計約4.6月分）、超過勤務手当、通勤手当、住居手当など。夜間当番や巡回監視に当たる職員には特殊勤務手当を支給します。"],
-  ["勤務時間","8:30〜17:15（休憩1時間）、週38時間45分。フレックスタイム制と時差出勤を利用できます。緊急ダイヤル等の夜間当番は交代制です。"],
+  ["勤務時間","8:30〜17:30（休憩1時間）、1日8時間・週40時間。業務の性質上、一般的な短時間勤務制度の対象外です。フレックスタイム制と時差出勤を利用できます。緊急ダイヤル等の夜間当番は交代制です。"],
   ["休暇","年次休暇20日（採用年は15日）、夏季休暇、病気休暇、育児休業・介護休業など。"],
   ["研修","新規採用職員研修（3週間：行政実務、憑物行政の基礎、処置サイトの見学）の後、配属先でOJTを行います。特祀官には別途、専門課程の研修があります。"],
   ["勤務地・転勤","本庁（透京都千代田区霞が関）および全国の地方事務所。3〜5年を目安に転勤があります。希望は年1回の人事面談で伝えることができます。"],
@@ -4731,7 +4731,7 @@ voices: [
     qa:[
       ["仕事内容を教えてください","相談窓口と指定区域の管理事務です。「変なものを見た」という電話を受けます。笑わず、決めつけず、時刻と場所を正確に聞き取る。それが最初の記録になります。"],
       ["地方勤務について教えてください","地元の神社や自治体との、顔の見える関係が大事です。転勤はありますが、希望は人事面談で伝えられます。"],
-      ["受験する方へ","高卒程度でも仕事の幅は同じです。正確に聞き取り、記録できることが何よりの力になります。"]
+      ["受験する方へ","高卒程度でも仕事の幅は同じです。正確に聞き取り、記録できることが何よりの力になります。勤務は1日8時間で、週3日勤務の友人とは平日の予定が合いにくいこともあります。それでも、相談の記録をその日のうちに整理し終えると、翌朝の窓口に落ち着いて立てます。"]
     ]}
 ],
 voicesNote: "所属は2226年12月現在です。職員の氏名は掲載していません。写真は業務のイメージです。特祀官の職員の声については、契約個体や指定区域の詳細に触れる記述を掲載していません。",
@@ -8537,6 +8537,35 @@ if(participantUser && !SITE_REGISTRY.noticesHyakki1204v1){
     && typeof scheduleSync === "function")
     scheduleSync(0);
 }
+/* 憑物接触時におけるチップ反応の報告（2226-12-24、一度だけ）。
+   当庁職員は国防に関わる業務に従事するため、一般国民向けの
+   健康管理用チップより高性能な体内チップを搭載している。
+   その取扱いを、憑物接触後の報告義務として業務連絡へ補う。
+   実施済みの印を SITE_REGISTRY に残し、二度目は行わない
+   （後から運営者が編集・削除した連絡を勝手に戻さないため）。
+   ログイン前（共有データ未読み込み）は行わず、運営者が
+   ログインしているときは共有データへ保存し直す。 */
+if(participantUser && !SITE_REGISTRY.noticesChipReport22261224v1){
+  const chipReportNotice = { date:"2226-12-24", cat:"事務連絡",
+    priority:"重要", dept:"憑物管理部 調査課",
+    title:"憑物接触時におけるチップ反応の報告について",
+    target:"現場対応職員（特祀官を含む）", place:"本庁・各地方事務所",
+    deadline:"憑物との接触後、速やかに",
+    gradeLimit:"",
+    body:[
+      "憑物との接触後に、体内チップから異常検知、通信遮断、緊急処置の通知があった場合は、症状の有無にかかわらず、速やかに所属長へ報告してください。通知が短時間で解除された場合や、現場で異常を自覚しなかった場合も同様です。",
+      "当庁職員の体内チップは、国防に関わる業務に従事する職員向けの規格で、健康管理に加え、外部からの通信・干渉の遮断、異常な神経反応や精神的負荷の検知、緊急時の処置補助を行います。憑物との接触時には、意識や身体への干渉を遮断したうえで通知が発せられることがあります。通知を受けた職員は、無理に現場へ戻らず、所属長の指示を受けてください。",
+      "チップの記録は、事案対応の検証資料として保存されます。記録の内容について医療機関の受診や経過観察が必要と判断された場合は、所属部署から個別に連絡します。体調に不安がある場合は、通知の有無にかかわらず申し出てください。"
+    ] };
+  const chipReportMissing = !STAFF_NOTICES
+    .some(x => x.title === chipReportNotice.title);
+  if(chipReportMissing)
+    STAFF_NOTICES.splice(0, 0, chipReportNotice);
+  SITE_REGISTRY.noticesChipReport22261224v1 = true;
+  if(chipReportMissing && isOperator()
+    && typeof scheduleSync === "function")
+    scheduleSync(0);
+}
 /* 事案サイト・書庫記録の「関係憑物」欄は廃止した。登録していない憑物の
    情報が残らないよう、共有データに残る旧値も読み込み時に取り除く。
    運営者がログインしているときは、取り除いた内容を共有データへ
@@ -8893,6 +8922,37 @@ if(participantUser && isOperator() && !SITE_REGISTRY.operatorRegistry2226){
   SITE_REGISTRY.operatorRegistry2226 = true;
   if(typeof scheduleSync === "function") scheduleSync(0);
 }
+/* 採用情報の勤務時間は1日8時間・週40時間で、一般的な短時間
+   勤務制度の対象外であることを、勤務条件と職員の声に置いた。
+   共有データに旧い文面がそのまま残っている場合だけ新しい文面へ
+   そろえ、運営者が書き換えた文面には触れない。運営者が
+   ログインしているときは共有データへ保存し直す。 */
+let recruitWorkHoursUpdated = false;
+if(typeof RECRUIT !== "undefined" && RECRUIT
+  && Array.isArray(RECRUIT.conditions)){
+  RECRUIT.conditions.forEach(row => {
+    if(Array.isArray(row)
+      && row[1] === "8:30〜17:15（休憩1時間）、週38時間45分。フレックスタイム制と時差出勤を利用できます。緊急ダイヤル等の夜間当番は交代制です。"){
+      row[1] = "8:30〜17:30（休憩1時間）、1日8時間・週40時間。業務の性質上、一般的な短時間勤務制度の対象外です。フレックスタイム制と時差出勤を利用できます。緊急ダイヤル等の夜間当番は交代制です。";
+      recruitWorkHoursUpdated = true;
+    }
+  });
+}
+if(typeof RECRUIT !== "undefined" && RECRUIT
+  && Array.isArray(RECRUIT.voices)){
+  RECRUIT.voices.forEach(v => {
+    (v && Array.isArray(v.qa) ? v.qa : []).forEach(pair => {
+      if(Array.isArray(pair)
+        && pair[1] === "高卒程度でも仕事の幅は同じです。正確に聞き取り、記録できることが何よりの力になります。"){
+        pair[1] = "高卒程度でも仕事の幅は同じです。正確に聞き取り、記録できることが何よりの力になります。勤務は1日8時間で、週3日勤務の友人とは平日の予定が合いにくいこともあります。それでも、相談の記録をその日のうちに整理し終えると、翌朝の窓口に落ち着いて立てます。";
+        recruitWorkHoursUpdated = true;
+      }
+    });
+  });
+}
+if(recruitWorkHoursUpdated && participantUser && isOperator()
+  && typeof scheduleSync === "function")
+  scheduleSync(0);
 /* 採用情報の写真・過去問題PDFの埋め込みコピーが共有データに
    入っている場合は、運営者がログインしたときに参照だけの形へ
    戻して保存し直す（取得が重くて接続に失敗するのを防ぐため）。
@@ -13265,8 +13325,7 @@ function hyakkiPortalNextHtml(){
     + '<div class="hn-label">庁内通知（憑物管理部）　'
     + (ongoing? "百鬼夜行警戒の実施について" : "次回の百鬼夜行警戒日について")+'</div>'
     + '<div class="hn-date">警戒日：'+hyakkiFmt(h)+'（'+h.zodiac+'日）</div>'
-    + '<div class="hn-note">'+body
-    + '　<button type="button" class="pp-btn small" data-portal-tab="hyakki">特祀官活動要領を開く</button></div>'
+    + '<div class="hn-note">'+body+'</div>'
     + '</section>';
 }
 function portalHyakkiHtml(){
@@ -14493,7 +14552,6 @@ return '<section class="pp-panel pp-idcard">'
 +'</div>'
 + '</section>'
 + portalMsgHtml()
-+ hyakkiPortalNextHtml()
 + (urgent.length
 ? '<div class="intra-alert"><strong>緊急</strong><span>緊急の業務連絡が'+urgent.length+'件あります。'
 + '「'+esc(urgent[0].title)+'」ほか、内容を確認してください。</span>'
