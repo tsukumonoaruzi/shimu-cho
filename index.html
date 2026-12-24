@@ -6856,8 +6856,12 @@ const isOperator = () => { const p = currentParticipant(); return !!(p && p.oper
    すでに名前が変わっているものについては、業務連絡に残る
    旧名称を次の手がかりで特定し、現在の名称へそろえる。
    ・記録に残した旧名称（formerNames）
-   ・番号（対象番号・サイト番号・記録番号）と並んで書かれた名称
-   ・「所在地・旧名称」の複合表記（所在地が記録の所在地と一致）
+   ・番号（対象番号・サイト番号・記録番号）と並んで書かれた名称、
+     同じ業務連絡の中に現れる番号が1件だけの場合
+   ・「所在地・旧名称」の複合表記（所在地が記録の所在地と一致。
+     所在地自体も改称されている場合は、関係サイト番号や
+     現象を表す語の重なりで特定し、複合表記全体を現在の
+     所在地・名称へそろえる）
    ・引用された旧呼称や複合表記の旧名称が、記録の概要・説明など
      本文にそのまま残っている場合
    ・上記で特定できず、旧名称と記録本文の言い回しがはっきり
@@ -6994,7 +6998,7 @@ function replaceNoticeOldName(text, oldName, newName){
       continue;
     }
     let replacement = newName;
-    /* 「雪沢市 泰彩会病院跡」「幌雪町・迎え雪駅跡」のように
+    /* 「雪沢市 泰彩会病院跡」のように
        所在地が前に付いている場合は、所在地を重ねない */
     const seg = newName.split(/[\s　・]+/)[0];
     if(seg && seg !== newName
@@ -7021,33 +7025,69 @@ function propagateNameToNotices(oldName, newName){
   /* 別の対象・サイトの現在の名称に旧名称が含まれる場合は、
      そちらの文面まで書き換えるおそれがあるため行わない */
   if(allNames.some(n => n !== newName && n.includes(oldName)))
-    return { notices:0, sites:0, ambiguous:true };
+    return { notices:0, sites:0, total:0, ambiguous:true };
+  /* 旧名称は業務連絡だけでなく、対象・サイト・書庫記録の本文や
+     報道発表・固定文、登録票（職員・協力憑物）や談話室の説明にも
+     残ることがあるため、名称・旧名称・番号以外の文面はまとめて
+     現在の名称へそろえる（旧名称そのものは記録の formerNames に
+     残す）。談話室の発言は、その時点の発言として書き換えない */
+  const skipKeys = ["name","formerNames","id","callNo","caseSite",
+    "ownerId","date","updated","lastSeen","lastActivity","designated",
+    "photo","image","icon","avatar"];
+  const walk = (value, key) => {
+    if(skipKeys.includes(key)) return { value:value, count:0 };
+    if(typeof value === "string"){
+      if(value.startsWith("data:")) return { value:value, count:0 };
+      const r = replaceNoticeOldName(value, oldName, newName);
+      return { value:r.text, count:r.count };
+    }
+    if(Array.isArray(value)){
+      let count = 0;
+      const next = value.map(v => {
+        const r = walk(v, key);
+        count += r.count;
+        return r.value;
+      });
+      return { value:next, count:count };
+    }
+    if(value && typeof value === "object"){
+      let count = 0;
+      Object.keys(value).forEach(k => {
+        const r = walk(value[k], k);
+        if(r.count){ value[k] = r.value; count += r.count; }
+      });
+      return { value:value, count:count };
+    }
+    return { value:value, count:0 };
+  };
   let changedNotices = 0;
   STAFF_NOTICES.forEach(n => {
-    let touched = false;
-    ["title","dept","place","target","deadline","gradeLimit"].forEach(k => {
-      const r = replaceNoticeOldName(n[k], oldName, newName);
-      if(r.count){ n[k] = r.text; touched = true; }
-    });
-    if(Array.isArray(n.body)){
-      n.body = n.body.map(p => {
-        const r = replaceNoticeOldName(p, oldName, newName);
-        if(r.count) touched = true;
-        return r.text;
-      });
-    }else{
-      const r = replaceNoticeOldName(n.body, oldName, newName);
-      if(r.count){ n.body = r.text; touched = true; }
-    }
-    if(touched) changedNotices++;
+    if(walk(n, "").count) changedNotices++;
   });
-  /* 処置対象の「場所・事案サイト」欄に旧名称が残る場合もそろえる */
   let changedSites = 0;
-  TARGET_TSUKIMONO.forEach(r => {
-    const replaced = replaceNoticeOldName(r.site, oldName, newName);
-    if(replaced.count){ r.site = replaced.text; changedSites++; }
-  });
-  return { notices:changedNotices, sites:changedSites, ambiguous:false };
+  TARGET_TSUKIMONO.concat(CASE_SITES, ARCHIVE_RECORDS,
+      DESIGNATED_SITES, PRESS_RELEASES,
+      typeof STAFF_MEMBERS !== "undefined" ? STAFF_MEMBERS : [],
+      typeof TSUKIMONO_RECORDS !== "undefined" ? TSUKIMONO_RECORDS : [],
+      typeof CHAT_ROOMS !== "undefined" ? CHAT_ROOMS : [])
+    .forEach(r => { if(r && walk(r, "").count) changedSites++; });
+  let changedTexts = 0;
+  const holder = typeof staffPageHolder === "function"
+    ? staffPageHolder(false) : null;
+  if(holder && holder.staffPages
+      && walk(holder.staffPages, "").count) changedTexts++;
+  if(typeof SITE !== "undefined" && SITE.pageTexts
+      && walk(SITE.pageTexts, "").count) changedTexts++;
+  [typeof FAQ !== "undefined" ? FAQ : null,
+   typeof HISTORY !== "undefined" ? HISTORY : null,
+   typeof RECRUIT !== "undefined" ? RECRUIT : null]
+    .forEach(list => {
+      if(list && typeof list === "object" && walk(list, "").count)
+        changedTexts++;
+    });
+  return { notices:changedNotices, sites:changedSites,
+    total:changedNotices + changedSites + changedTexts,
+    ambiguous:false };
 }
 /* 記録の概要・説明など、名称以外の本文。旧名称が本文に
    そのまま残っている場合の特定に使う（担当部署などの
@@ -7071,28 +7111,93 @@ function areaMatchesSegment(area, seg){
   if(typeof area !== "string" || !area || !seg) return false;
   const a = area.replace(/[\s　]/g, "");
   const s = String(seg).replace(/[\s　]/g, "");
-  return !!s && (a === s || a.endsWith(s) || s.endsWith(a));
+  if(!s) return false;
+  if(a === s || a.endsWith(s) || s.endsWith(a)) return true;
+  /* 複合表記の所在地側に助詞や前置きがくっついている場合
+     （助詞や前置きがくっついた形）や、所在地の途中に
+     町名・村名が入る場合も拾う。
+     所在地らしい末尾部分が記録の所在地に含まれていれば一致 */
+  for(let len = Math.min(s.length, 10); len >= 3; len--){
+    const suffix = s.slice(s.length - len);
+    if(!/(都|道|府|県|市|区|町|村|郡)$/.test(suffix)) continue;
+    if(a.includes(suffix)) return true;
+  }
+  return s.length >= 3 && a.includes(s);
 }
-/* 旧名称と記録本文の言い回しの重なり。2文字の重なりを数え、
-   最も長く続けて重なる部分の長さも見る */
-function noticeNameSimilarity(candidate, text){
-  const bigrams = new Set();
-  for(let i = 0; i + 1 < candidate.length; i++)
-    bigrams.add(candidate.slice(i, i + 2));
-  let score = 0;
-  bigrams.forEach(bg => {
-    if(!text.includes(bg)) return;
-    score += (/[ぁ-ん]/.test(bg[0]) && /[ぁ-ん]/.test(bg[1])) ? 0.5 : 2;
-  });
-  let longest = 0;
-  for(let i = 0; i < candidate.length; i++){
-    for(let j = i + 2; j <= candidate.length; j++){
-      if(text.includes(candidate.slice(i, j)))
-        longest = Math.max(longest, j - i);
-      else break;
+/* 旧名称と記録の名称・本文に共通する、特徴的な部分文字列の
+   重なり。旧呼称の後半の「生配信」のように、漢字・
+   カタカナを含む3文字以上の共通部分は、その記録を指す強い
+   手がかりとして重く数える。ひらがなだけの共通部分や一般語は
+   数えない */
+function noticeNameDistinctive(candidate, text){
+  let longest = 0, score = 0;
+  const seen = new Set();
+  for(let len = candidate.length; len >= 2; len--){
+    for(let i = 0; i + len <= candidate.length; i++){
+      const sub = candidate.slice(i, i + len);
+      if(seen.has(sub)) continue;
+      seen.add(sub);
+      if(!/[一-龯ァ-ヶA-Za-z0-9]/.test(sub)) continue;
+      if(NOTICE_NAME_GENERIC_EXACT.includes(sub)
+        || NOTICE_NAME_GENERIC.includes(sub)) continue;
+      if(!text.includes(sub)) continue;
+      if(len > longest) longest = len;
+      score += len >= 3 ? (len - 1) * (len - 1) : 1;
     }
   }
+  /* 1文字の漢字・カタカナの共通も、弱い手がかりとして数える */
+  const chars = new Set(candidate.split("")
+    .filter(c => /[一-龯ァ-ヶ]/.test(c)));
+  chars.forEach(c => { if(text.includes(c)) score += 0.5; });
   return { score:score, longest:longest };
+}
+/* 候補の旧名称が指す記録を、特徴的な共通部分の突出で選ぶ。
+   同じ現在の名称の記録が複数ある場合（事案サイトと書庫記録
+   など）は、置き換え結果が同じなので取り違えとして扱わない。
+   explicit は「処置対象憑物「…」」「所在地・旧名称」のように、
+   候補が対象・サイトの名称であることが文面から明らかな場合で、
+   2文字の特徴的な共通部分でも特定を許す */
+/* 複合表記の後半にくっついた「の巡回」「周辺で」のような
+   名称でない末尾を取り除く（「所在地・旧名称の巡回」を
+   旧名称ごと置き換えて文面を欠けさせないため） */
+function compositeCandidateTrim(raw){
+  let cand = String(raw || "").trim();
+  cand = cand.replace(/の(巡回|観測|監視|封鎖|確認|対応|報告|記録|方針|手順|注意|制限|禁止|許可|実施|予定|見込み|担当|警戒|危険度|等級|分類|状態|動向|所在地|名称|呼称|場所|期限|日時|期間|当番|相談|案内|周知|提出|申請|承認|決定|指定|解除|変更|更新|修正|概要|説明|経緯|現象|弱点|所在|地域|外周|経路|入口|出口|内部|外部|全域|周辺|付近|一帯|近辺|方面).*$/, "");
+  cand = cand.replace(/(周辺|付近|一帯|近辺|方面|全域)(で|から|まで|より)?$/, "");
+  cand = cand.replace(/(として|について|に関する|における|から|まで|より|で)$/, "");
+  cand = cand.replace(/(巡回|観測|監視|封鎖|確認|対応|報告|警戒|立入|入域|接触)$/, "");
+  return cand;
+}
+function pickNoticeNameEntry(candidate, list, explicit){
+  const scored = list
+    .filter(e => !areaMatchesSegment(e.record.area, candidate))
+    .map(e => ({ entry:e,
+      d:noticeNameDistinctive(candidate,
+        e.record.name + "\n" + e.ownText + "\n"
+        + (e.record.site || "")) }))
+    .sort((a, b) => (b.d.score - a.d.score)
+      || (b.d.longest - a.d.longest));
+  if(!scored.length) return null;
+  const top = scored[0];
+  if(!top.d.score) return null;
+  const second = scored.find(x => x.entry.record.name
+    !== top.entry.record.name);
+  const strong = top.d.longest >= 3
+    || (explicit && top.d.longest >= 2 && top.d.score >= 2);
+  if(!strong) return null;
+  /* 引用名・複合表記のように候補が名称であることが明らかな場合は、
+     最も重なる記録が次点をはっきり上回っていれば特定する
+     （「配信」「駅跡」「湿原」のような2文字の共通部分しか
+     残っていない改名でも拾えるようにするため） */
+  const prominent = !second
+    || top.d.score >= second.d.score * 1.5 + 2
+    || (top.d.longest >= 3 && top.d.longest > second.d.longest
+      && top.d.score > second.d.score)
+    || (explicit && top.d.score > second.d.score
+      && (top.d.longest >= 3
+        || top.d.score >= second.d.score + 2));
+  if(!prominent) return null;
+  return top.entry;
 }
 function reconcileNoticeNames(){
   if(!participantUser) return false;
@@ -7101,40 +7206,120 @@ function reconcileNoticeNames(){
       CASE_SITES.map(r => ({ record:r, kind:"site" })),
       ARCHIVE_RECORDS.map(r => ({ record:r, kind:"archive" })))
     .filter(e => e.record && e.record.id && e.record.name);
-  if(!entries.length || !STAFF_NOTICES.length) return false;
+  if(!entries.length) return false;
   entries.forEach(e => { e.ownText = recordOwnText(e.record); });
   const allNames = entries.map(e => e.record.name);
   const noticeTexts = [];
+  const noticeGroups = []; /* 業務連絡1件ごとの全文（番号との同居判定用） */
   STAFF_NOTICES.forEach(n => {
-    ["title","dept","place","target","deadline","gradeLimit"]
-      .forEach(k => { if(typeof n[k] === "string") noticeTexts.push(n[k]); });
+    const group = [];
+    ["title","dept","place","target","deadline","gradeLimit","cat"]
+      .forEach(k => { if(typeof n[k] === "string"){
+        noticeTexts.push(n[k]); group.push(n[k]); } });
     (Array.isArray(n.body) ? n.body : [n.body])
-      .forEach(p => { if(typeof p === "string") noticeTexts.push(p); });
+      .forEach(p => { if(typeof p === "string"){
+        noticeTexts.push(p); group.push(p); } });
+    noticeGroups.push(group.join("\n"));
   });
   /* 処置対象の「場所・事案サイト」欄の複合表記も手がかりにする */
   const siteTexts = TARGET_TSUKIMONO
     .map(r => r && r.site).filter(s => typeof s === "string" && s);
-  const pairs = new Map(); /* 旧名称 -> { entry, explicit } */
+  /* 報道発表・指定区域・固定文に残る旧名称も手がかりにする */
+  const extraTexts = [];
+  /* 登録票・談話室の説明・記録本文に残る旧名称も手がかりにするが、
+     引用句をそのまま旧名称とみなすと誤るため、こちらは
+     「処置対象憑物「…」」の形と複合表記だけを拾う */
+  const sheetTexts = [];
+  const collectTexts = (value, bucket) => {
+    if(typeof value === "string"){
+      if(!value.startsWith("data:")) bucket.push(value);
+      return;
+    }
+    if(Array.isArray(value)){
+      value.forEach(v => collectTexts(v, bucket)); return;
+    }
+    if(value && typeof value === "object")
+      Object.keys(value).forEach(k => {
+        if(k !== "formerNames" && k !== "name" && k !== "photo")
+          collectTexts(value[k], bucket);
+      });
+  };
+  collectTexts(PRESS_RELEASES, extraTexts);
+  collectTexts(DESIGNATED_SITES, extraTexts);
+  const textHolder = typeof staffPageHolder === "function"
+    ? staffPageHolder(false) : null;
+  if(textHolder && textHolder.staffPages)
+    collectTexts(textHolder.staffPages, extraTexts);
+  if(typeof SITE !== "undefined" && SITE.pageTexts)
+    collectTexts(SITE.pageTexts, extraTexts);
+  if(typeof FAQ !== "undefined") collectTexts(FAQ, extraTexts);
+  if(typeof HISTORY !== "undefined") collectTexts(HISTORY, extraTexts);
+  if(typeof STAFF_MEMBERS !== "undefined")
+    collectTexts(STAFF_MEMBERS, sheetTexts);
+  if(typeof TSUKIMONO_RECORDS !== "undefined")
+    collectTexts(TSUKIMONO_RECORDS, sheetTexts);
+  if(typeof CHAT_ROOMS !== "undefined")
+    collectTexts(CHAT_ROOMS, sheetTexts);
+  const recordTexts = entries.map(e => e.ownText + "\n"
+    + (e.record.area || "") + "\n" + (e.record.site || ""));
+  const pairs = new Map();
+  /* 旧名称 -> { entry, explicit, replacement, formerName }
+     replacement は「旧所在地・旧名称」の複合表記全体を
+     現在の所在地・名称へそろえる場合の置き換え先 */
   const ambiguous = new Set();
-  const addPair = (oldName, entry, explicit) => {
+  const addPair = (oldName, entry, explicit, opts) => {
     const old = String(oldName || "").trim();
     if(old.length < 3 || old === entry.record.name
       || allNames.includes(old)) return;
+    const replacement = opts && opts.replacement;
+    if(replacement && replacement === old) return;
     if(pairs.has(old)){
-      if(pairs.get(old).entry === entry){
-        if(explicit) pairs.get(old).explicit = true;
+      const cur = pairs.get(old);
+      if(cur.entry === entry){
+        if(explicit) cur.explicit = true;
+        if(replacement) cur.replacement = replacement;
+        if(opts && opts.formerName) cur.formerName = opts.formerName;
         return;
       }
-      /* 記録に残した旧名称は、推定より優先する */
-      if(explicit && !pairs.get(old).explicit){
-        pairs.set(old, { entry:entry, explicit:true });
+      /* 記録に残した旧名称や、名称であることが明らかな引用名は、
+         推定より優先する */
+      if(explicit && !cur.explicit){
+        pairs.set(old, { entry:entry, explicit:true,
+          replacement:replacement,
+          formerName:opts && opts.formerName });
         ambiguous.delete(old);
-      }else if(!pairs.get(old).explicit){
+      }else if(!cur.explicit || explicit){
         ambiguous.add(old);
       }
       return;
     }
-    pairs.set(old, { entry:entry, explicit:!!explicit });
+    pairs.set(old, { entry:entry, explicit:!!explicit,
+      replacement:replacement,
+      formerName:opts && opts.formerName });
+  };
+  /* 「旧所在地・旧名称」を現在の表記へそろえた形。所在地自体も
+     改称されている場合は、現在の所在地の市区町村名を使う */
+  const compositeReplacement = (entry, loc) => {
+    const name = entry.record.name;
+    const area = typeof entry.record.area === "string"
+      ? entry.record.area : "";
+    if(loc && area.includes(loc))
+      return name.includes(loc) ? name : loc + "・" + name;
+    const parts = area.match(
+      /[一-龯ぁ-んァ-ヶー]+?(?:都|道|府|県|市|区|町|村|郡)/g) || [];
+    const suffix = loc ? loc.slice(-1) : "";
+    const town = parts.filter(p => p.endsWith(suffix)).pop()
+      || parts.filter(p => /(市|区|町|村|郡)$/.test(p)).pop();
+    if(!town || name.includes(town)) return name;
+    return town + "・" + name;
+  };
+  const pairComposite = (loc, cand, entry, explicit, sep, locFirst) => {
+    addPair(cand, entry, explicit);
+    const full = locFirst
+      ? loc + (sep || "・") + cand : cand + (sep || "・") + loc;
+    addPair(full, entry, explicit, {
+      replacement:compositeReplacement(entry, loc),
+      formerName:cand });
   };
   /* 1. 記録に残した旧名称 */
   entries.forEach(entry => {
@@ -7149,41 +7334,83 @@ function reconcileNoticeNames(){
         .forEach(old => addPair(old, entry, false));
     });
   });
-  /* 業務連絡に残る、現在の名称と一致しない引用名と複合表記 */
+  /* 業務連絡などに残る、現在の名称と一致しない引用名と複合表記 */
   const quotedCandidates = new Set();
   const compositeCandidates = new Set();
   const compositePairs = [];
+  /* 「処置対象憑物「…」」「事案サイト「…」」のように、候補が
+     対象・サイトの名称であることが文面から明らかな引用名 */
+  const explicitQuoted = [];
   const segPattern = "[^\\s　、。・：:「」『』（）()【】［］\\[\\]\\/／|｜]";
-  noticeTexts.concat(siteTexts).forEach(text => {
+  const collectCandidates = (texts, genericQuoted) => {
+   texts.forEach(text => {
     let m;
-    const quotedRe = /「([^」]{3,30})」/g;
-    while((m = quotedRe.exec(text)) !== null){
-      const x = m[1].trim();
-      if(x.includes("・"))
-        x.split("・").forEach(seg => {
-          if(seg.trim().length >= 3) compositeCandidates.add(seg.trim());
-        });
-      else quotedCandidates.add(x);
+    if(genericQuoted){
+      const quotedRe = /「([^」]{3,30})」/g;
+      while((m = quotedRe.exec(text)) !== null){
+        const x = m[1].trim();
+        if(x.includes("・"))
+          x.split("・").forEach(seg => {
+            if(seg.trim().length >= 3)
+              compositeCandidates.add(seg.trim());
+          });
+        else quotedCandidates.add(x);
+      }
     }
+    const explicitTargetRe =
+      /(?:処置対象憑物|処置すべき憑物|対象憑物|処置対象|憑物)[\s　]*「([^」]{3,30})」/g;
+    while((m = explicitTargetRe.exec(text)) !== null)
+      explicitQuoted.push({ name:m[1].trim(), kind:"target" });
+    const explicitSiteRe =
+      /(?:事案サイト|監視すべきサイト|監視対象サイト|対象サイト|指定区域|サイト|区域)[\s　]*「([^」]{3,30})」/g;
+    while((m = explicitSiteRe.exec(text)) !== null)
+      explicitQuoted.push({ name:m[1].trim(), kind:"site" });
     const compositeRe = new RegExp("(" + segPattern + "{2,20})・("
       + segPattern.replace("｜]", "｜はがをにへともや]") + "{2,30})", "g");
     while((m = compositeRe.exec(text)) !== null){
-      compositePairs.push([m[1], m[2]]);
+      compositePairs.push([m[1], m[2], "・"]);
       if(isLocationLikeName(m[1]) && !isLocationLikeName(m[2]))
-        compositeCandidates.add(m[2]);
+        compositeCandidates.add(compositeCandidateTrim(m[2]));
       else if(isLocationLikeName(m[2]) && !isLocationLikeName(m[1]))
-        compositeCandidates.add(m[1]);
-      else{
-        compositeCandidates.add(m[1]);
-        compositeCandidates.add(m[2]);
+        compositeCandidates.add(compositeCandidateTrim(m[1]));
+      else if(!isLocationLikeName(m[1]) && !isLocationLikeName(m[2])){
+        compositeCandidates.add(compositeCandidateTrim(m[1]));
+        compositeCandidates.add(compositeCandidateTrim(m[2]));
       }
+      /* 両方とも地名らしい複合表記（「深来県・祥和台市」など）は
+         旧名称の候補にしない */
     }
-  });
-  /* 現在の名称と一部が重なる旧名称（「跡晴れ湿原」→「晴れ湿原」
+    /* 空白でつないだ複合表記 */
+    const spacedRe = new RegExp("([^\\s　、。・：:「」『』（）()はがをにへともやの]{2,12}?"
+      + "(?:都|道|府|県|市|区|町|村|郡))([\\s　]+)("
+      + segPattern.replace("｜]", "｜はがをにへともや]") + "{3,30})", "g");
+    while((m = spacedRe.exec(text)) !== null){
+      if(isLocationLikeName(m[3])) continue;
+      compositePairs.push([m[1], m[3], m[2]]);
+      compositeCandidates.add(compositeCandidateTrim(m[3]));
+    }
+   });
+  };
+  collectCandidates(noticeTexts.concat(siteTexts, extraTexts), true);
+  collectCandidates(sheetTexts.concat(recordTexts), false);
+  /* 現在の名称と一部が重なる旧名称（旧名称の後半が現在の名称になる
      のような一部だけの改名）も候補にするため、一般語だけの
      語句かどうかだけを見る */
+  /* 協力憑物・職員の名前や、対象・サイトの名称ではない決まり文句は
+     旧名称の候補にしない */
+  const otherNames = []
+    .concat(typeof TSUKIMONO_RECORDS !== "undefined"
+        ? TSUKIMONO_RECORDS.map(r => r && r.name) : [],
+      typeof STAFF_MEMBERS !== "undefined"
+        ? STAFF_MEMBERS.map(r => r && r.name) : [])
+    .filter(Boolean);
+  const candidateStop = ["百鬼夜行","警戒日","外出自粛","業務連絡",
+    "職員ポータル","まよちゃんねる","AIまよい","夜間の警戒",
+    "鎮護祭祀","相談窓口","直通緊急","祀り、鎮め、守る"];
   const candidateValid = x => {
     if(x.length < 3 || x.length > 30 || allNames.includes(x)
+      || otherNames.includes(x)
+      || candidateStop.some(w => x.includes(w))
       || NOTICE_NAME_GENERIC_EXACT.includes(x)) return false;
     if(NOTICE_NAME_GENERIC.some(w => x.includes(w))){
       let rest = x;
@@ -7194,39 +7421,258 @@ function reconcileNoticeNames(){
     }
     return true;
   };
-  /* 3. 「所在地・旧名称」の複合表記。所在地が記録の所在地と
-        一致する1件だけを現在の名称へそろえる */
-  compositePairs.forEach(([seg1, seg2]) => {
-    [[seg1, seg2], [seg2, seg1]].forEach(([loc, cand]) => {
-      if(!candidateValid(cand)) return;
-      const matches = entries.filter(e => e.kind !== "target"
-        && areaMatchesSegment(e.record.area, loc)
-        && cand !== e.record.name
-        && !areaMatchesSegment(e.record.area, cand));
-      if(matches.length === 1) addPair(cand, matches[0], false);
-    });
-  });
-  /* 4. 旧名称が記録本文にそのまま残っている場合。
-        引用名は処置対象、複合表記は事案サイト・書庫記録を
-        先に見る（関係する記録の本文に旧名称が残っていても
-        取り違えないため） */
   const targets = entries.filter(e => e.kind === "target");
   const sites = entries.filter(e => e.kind !== "target");
+  /* 「旧名称の霧」のように、複合表記の後半に名称でない
+     「の…」がくっついている場合は、記録と強く重なる部分
+     までを旧名称とする（引用名は境界が明らかなので除く） */
+  const trimByEvidence = (candidate, list) => {
+    if(!candidate.includes("の")) return candidate;
+    const parts = candidate.split("の");
+    let prefix = "";
+    for(let i = 0; i < parts.length - 1; i++){
+      prefix = i ? prefix + "の" + parts[i] : parts[i];
+      if(prefix.length < 4) continue;
+      const suffix = candidate.slice(prefix.length);
+      const hit = list.some(e => {
+        const text = e.record.name + "\n" + e.ownText;
+        return noticeNameDistinctive(prefix, text).longest >= 4
+          && noticeNameDistinctive(suffix, text).longest < 3;
+      });
+      if(hit) return prefix;
+    }
+    return candidate;
+  };
+  /* 同じ業務連絡の中に旧名称と番号が並んでいない場合でも、
+     その連絡に現れる番号が1件だけなら、その記録を指すとみなす */
+  const includesRecordId = (text, id) => {
+    let at = text.indexOf(id);
+    while(at >= 0){
+      const before = at > 0 ? text[at - 1] : "";
+      const after = text[at + id.length] || "";
+      if(!/[0-9A-Za-z-]/.test(before) && !/[0-9A-Za-z-]/.test(after))
+        return true;
+      at = text.indexOf(id, at + 1);
+    }
+    return false;
+  };
+  const sameNoticeEntry = (candidate, list) => {
+    const found = new Map();
+    noticeGroups.forEach(group => {
+      if(!group.includes(candidate)) return;
+      list.forEach(e => {
+        if(includesRecordId(group, e.record.id))
+          found.set(e.record.name, e);
+      });
+    });
+    return found.size === 1 ? [...found.values()][0] : null;
+  };
+  /* 処置対象の「場所・事案サイト」欄に複合表記があり、
+     関係する事案サイト番号が登録されていれば、そのサイトを指す */
+  const caseSiteHints = [];
+  TARGET_TSUKIMONO.forEach(t => {
+    if(!t || typeof t.site !== "string" || !t.caseSite) return;
+    const entry = sites.find(e => e.record.id === t.caseSite);
+    if(entry) caseSiteHints.push({ text:t.site, entry:entry });
+  });
+  const caseSiteEntry = candidate => {
+    const hits = caseSiteHints.filter(h => h.text.includes(candidate));
+    if(!hits.length) return null;
+    return hits.every(h => h.entry.record.name
+      === hits[0].entry.record.name) ? hits[0].entry : null;
+  };
+  /* すでに改名済みで、旧名称が文面に残っていることが分かっている
+     もの。現在の名称・本文に旧名称そのものが残っていなくても、
+     現象を表す語の重なりが最も大きい記録へそろえる。
+     所在地自体も改称されている複合表記は、全体を現在の
+     所在地・名称へそろえる */
+  const KNOWN_OLD_NAMES = [
+    { old:"終わらない生配信", kind:"target",
+      keywords:["生配信","ライブ配信","配信","視聴者","コメント欄",
+        "チャンネル","動画","放送"] },
+    { old:"迎え雪駅跡", kind:"site", loc:"幌雪町",
+      keywords:["迎え雪","駅跡","幌雪","廃駅","駅舎","ホーム",
+        "線路","列車"] },
+    { old:"跡晴れ湿原", kind:"site", loc:"川霧村",
+      keywords:["跡晴れ","湿原","川霧","葦","沼","霧"] }
+  ];
+  const knownOldEntry = spec => {
+    const list = spec.kind === "target" ? targets : sites;
+    const scored = list.map(entry => {
+      const text = entry.record.name + "\n"
+        + (entry.record.area || "") + "\n"
+        + (entry.record.site || "") + "\n" + entry.ownText;
+      let score = 0;
+      spec.keywords.forEach(kw => {
+        const count = text.split(kw).length - 1;
+        if(count) score += Math.min(count, 3)
+          * (kw.length >= 3 ? 3 : kw.length === 2 ? 2 : 0.5);
+      });
+      if(spec.loc && typeof entry.record.area === "string"
+          && entry.record.area.includes(spec.loc))
+        score += 10;
+      if(Array.isArray(entry.record.formerNames)){
+        if(entry.record.formerNames.includes(spec.old)) score += 20;
+        else if(entry.record.formerNames.length) score += 1;
+      }
+      score += noticeNameDistinctive(spec.old, text).score * 0.5;
+      return { entry:entry, score:score };
+    }).sort((a, b) => b.score - a.score);
+    if(!scored.length || scored[0].score < 3) return null;
+    const second = scored.find(x => x.entry.record.name
+      !== scored[0].entry.record.name);
+    if(second && scored[0].score <= second.score + 1) return null;
+    return scored[0].entry;
+  };
+  /* 3. 所在地と旧名称をつないだ
+        「所在地・旧名称」の複合表記。所在地が記録の所在地に
+        含まれるものを候補とし、同じ所在地に複数の記録がある
+        場合は旧名称との特徴的な共通部分で絞り込む。事案サイト
+        が1件だけの場合は、書庫記録よりそちらを優先する */
+  compositePairs.forEach(([seg1, seg2, sep]) => {
+    [[seg1, seg2, true], [seg2, seg1, false]]
+      .forEach(([loc, rawCand, locFirst]) => {
+      let cand = compositeCandidateTrim(rawCand);
+      if(!isLocationLikeName(loc) || isLocationLikeName(cand)
+        || !candidateValid(cand)) return;
+      const full = locFirst
+        ? loc + (sep || "・") + cand : cand + (sep || "・") + loc;
+      if(pairs.has(cand) && pairs.has(full)) return;
+      /* 旧名称自体はすでに特定できている場合、複合表記全体の
+         置き換え（旧所在地を含む形）だけを補う */
+      const existing = pairs.get(cand);
+      if(existing && existing.explicit && !ambiguous.has(cand)){
+        pairComposite(loc, cand, existing.entry,
+          existing.explicit, sep, locFirst);
+        return;
+      }
+      const matches = sites.filter(e =>
+        areaMatchesSegment(e.record.area, loc)
+        && cand !== e.record.name
+        && !areaMatchesSegment(e.record.area, cand));
+      if(matches.length){
+        cand = trimByEvidence(cand, matches);
+        if(allNames.includes(cand) || !candidateValid(cand)) return;
+        if(matches.length === 1
+            || matches.every(e => e.record.name
+              === matches[0].record.name)){
+          pairComposite(loc, cand, matches[0], true, sep, locFirst);
+          return;
+        }
+        const picked = pickNoticeNameEntry(cand, matches, true);
+        if(picked){
+          pairComposite(loc, cand, picked, true, sep, locFirst);
+          return;
+        }
+        const activeSites = matches.filter(e => e.kind === "site");
+        if(activeSites.length === 1){
+          const siteScore = noticeNameDistinctive(cand,
+            activeSites[0].record.name + "\n"
+            + activeSites[0].ownText).score;
+          const archiveScore = Math.max(0, ...matches
+            .filter(e => e.kind !== "site")
+            .map(e => noticeNameDistinctive(cand,
+              e.record.name + "\n" + e.ownText).score));
+          if(siteScore >= archiveScore){
+            pairComposite(loc, cand, activeSites[0],
+              true, sep, locFirst);
+            return;
+          }
+        }
+      }
+      /* 所在地自体も改称されている場合は所在地で絞り込めないため、
+         関係サイト番号や、同じ連絡内のサイト番号で特定する */
+      const hinted = caseSiteEntry(full) || caseSiteEntry(cand)
+        || sameNoticeEntry(full, sites)
+        || sameNoticeEntry(cand, sites);
+      if(hinted){
+        pairComposite(loc, cand, hinted, true, sep, locFirst);
+        return;
+      }
+      if(existing && !ambiguous.has(cand) && !pairs.has(full))
+        pairComposite(loc, cand, existing.entry,
+          existing.explicit, sep, locFirst);
+    });
+  });
+  /* 4. 「処置対象憑物「旧呼称」」のように、候補が
+        対象・サイトの旧名称であることが明らかな引用名。
+        「生配信」のような特徴的な共通部分が突出した記録へ
+        そろえる（本文に旧名称そのものが残っていなくてもよい） */
+  explicitQuoted.forEach(({ name, kind }) => {
+    if(!candidateValid(name)) return;
+    const cur = pairs.get(name);
+    if(cur && cur.explicit && !ambiguous.has(name)) return;
+    const list = kind === "target" ? targets : sites;
+    const exact = list.filter(e =>
+      !areaMatchesSegment(e.record.area, name)
+      && e.ownText.includes(name));
+    let entry = null;
+    if(exact.length === 1
+        || (exact.length > 1
+          && exact.every(e => e.record.name === exact[0].record.name)))
+      entry = exact[0];
+    if(!entry) entry = sameNoticeEntry(name, list);
+    if(!entry)
+      entry = pickNoticeNameEntry(name,
+        exact.length > 1 ? exact : list, true);
+    /* 名称であることが明らかな引用名は、先の推定より優先する */
+    if(entry) addPair(name, entry, true);
+  });
+  /* 4.5 改名済みで旧名称が残っていることが分かっているものは、
+        現象を表す語の重なりで特定する（所在地自体も改称された
+        複合表記は全体を現在の所在地・名称へそろえる） */
+  const scannedText = noticeTexts.concat(siteTexts, extraTexts,
+    sheetTexts, recordTexts).join("\n");
+  KNOWN_OLD_NAMES.forEach(spec => {
+    if(allNames.includes(spec.old)
+      || !scannedText.includes(spec.old)) return;
+    const cur = pairs.get(spec.old);
+    const full = spec.loc ? spec.loc + "・" + spec.old : null;
+    if(cur && cur.explicit && !ambiguous.has(spec.old)
+        && (!full || pairs.has(full))) return;
+    const entry = (cur && cur.explicit && !ambiguous.has(spec.old))
+      ? cur.entry : knownOldEntry(spec);
+    if(!entry) return;
+    if(spec.loc)
+      pairComposite(spec.loc, spec.old, entry, true, "・", true);
+    else
+      addPair(spec.old, entry, true);
+    /* 空白でつないだ複合表記も同じくそろえる */
+    if(spec.loc)
+      [" ", "　"].forEach(sep => {
+        if(scannedText.includes(spec.loc + sep + spec.old))
+          pairComposite(spec.loc, spec.old, entry, true, sep, true);
+      });
+  });
+  /* 5. 旧名称が記録本文にそのまま残っている場合。
+        引用名は処置対象、複合表記は事案サイト・書庫記録を
+        先に見る（関係する記録の本文に旧名称が残っていても
+        取り違えないため）。複数の記録の本文に残っている場合は、
+        現在の名称との共通部分が突出したものを選ぶ */
   const exactInfer = (candidate, preferred, fallback) => {
     if(pairs.has(candidate) || ambiguous.has(candidate)) return;
     const usable = list => list.filter(e =>
       !areaMatchesSegment(e.record.area, candidate));
-    const inPreferred = usable(preferred)
-      .filter(e => e.ownText.includes(candidate));
-    if(inPreferred.length === 1){
-      addPair(candidate, inPreferred[0], false);
-      return;
-    }
-    if(inPreferred.length > 1) return;
-    const inFallback = usable(fallback)
-      .filter(e => e.ownText.includes(candidate));
-    if(inFallback.length === 1)
-      addPair(candidate, inFallback[0], false);
+    const pickExact = list => {
+      const hits = usable(list)
+        .filter(e => e.ownText.includes(candidate));
+      if(hits.length === 1) return hits[0];
+      if(hits.length > 1
+          && hits.every(e => e.record.name === hits[0].record.name))
+        return hits[0];
+      if(hits.length > 1){
+        const byName = hits.map(e => ({ entry:e,
+            d:noticeNameDistinctive(candidate, e.record.name) }))
+          .sort((a, b) => (b.d.score - a.d.score)
+            || (b.d.longest - a.d.longest));
+        if(byName[0].d.longest >= 2
+            && byName[0].d.score > byName[1].d.score)
+          return byName[0].entry;
+      }
+      return null;
+    };
+    const hit = pickExact(preferred) || pickExact(fallback);
+    if(hit) addPair(candidate, hit, false);
   };
   quotedCandidates.forEach(x => {
     if(candidateValid(x)) exactInfer(x, targets, sites);
@@ -7234,34 +7680,25 @@ function reconcileNoticeNames(){
   compositeCandidates.forEach(x => {
     if(candidateValid(x)) exactInfer(x, sites, targets);
   });
-  /* 5. 本文にも旧名称が残っていない場合。旧名称と記録本文の
-        言い回しの重なりが突出した1件だけをそろえる */
-  const similarInfer = (candidate, preferred, fallback) => {
+  /* 6. 本文にも旧名称が残っていない場合。旧名称と記録の
+        名称・本文に共通する特徴的な部分が突出した1件だけを
+        そろえる */
+  const similarInfer = (candidate, preferred, fallback, isComposite) => {
+    if(isComposite)
+      candidate = trimByEvidence(candidate,
+        preferred.concat(fallback));
     if(candidate.length < 4 || pairs.has(candidate)
-      || ambiguous.has(candidate)) return;
-    const confident = list => {
-      const scored = list
-        .filter(e => !areaMatchesSegment(e.record.area, candidate))
-        .map(e => ({ entry:e,
-          sim:noticeNameSimilarity(candidate,
-            e.record.name + "\n" + e.ownText) }))
-        .sort((a, b) => b.sim.score - a.sim.score);
-      if(!scored.length) return null;
-      const top = scored[0];
-      const second = scored.length > 1 ? scored[1].sim.score : 0;
-      const strong = (top.sim.longest >= 3 && top.sim.score >= 6)
-        || (top.sim.longest >= 4 && top.sim.score >= 8);
-      return strong && top.sim.score >= second * 1.5 + 2
-        ? top.entry : null;
-    };
-    const hit = confident(preferred) || confident(fallback);
+      || ambiguous.has(candidate) || allNames.includes(candidate)
+      || !candidateValid(candidate)) return;
+    const hit = pickNoticeNameEntry(candidate, preferred, false)
+      || pickNoticeNameEntry(candidate, fallback, false);
     if(hit) addPair(candidate, hit, false);
   };
   quotedCandidates.forEach(x => {
-    if(candidateValid(x)) similarInfer(x, targets, sites);
+    if(candidateValid(x)) similarInfer(x, targets, sites, false);
   });
   compositeCandidates.forEach(x => {
-    if(candidateValid(x)) similarInfer(x, sites, targets);
+    if(candidateValid(x)) similarInfer(x, sites, targets, true);
   });
   let changed = false;
   /* 長い旧名称から先にそろえる（複合表記全体と後半の両方が
@@ -7270,14 +7707,21 @@ function reconcileNoticeNames(){
     .sort((a, b) => b[0].length - a[0].length)
     .forEach(([oldName, pair]) => {
       if(ambiguous.has(oldName)) return;
-      const result = propagateNameToNotices(oldName, pair.entry.record.name);
-      if(result.notices > 0 || result.sites > 0){
+      const result = propagateNameToNotices(oldName,
+        pair.replacement || pair.entry.record.name);
+      if(result.total > 0){
         changed = true;
-        /* 特定した旧名称は記録に残し、次回以降もそろえる */
-        const record = pair.entry.record;
-        if(!Array.isArray(record.formerNames)) record.formerNames = [];
-        if(!record.formerNames.includes(oldName))
-          record.formerNames.push(oldName);
+        /* 特定した旧名称は記録に残し、次回以降もそろえる。
+           複合表記全体の場合は、旧名称の部分だけを残す */
+        const former = pair.formerName
+          || (pair.replacement ? null : oldName);
+        if(former && former !== pair.entry.record.name){
+          const record = pair.entry.record;
+          if(!Array.isArray(record.formerNames))
+            record.formerNames = [];
+          if(!record.formerNames.includes(former))
+            record.formerNames.push(former);
+        }
       }
     });
   return changed;
@@ -13850,7 +14294,7 @@ const EDITOR_SETS = [
       {key:"id", label:"対象番号", hint:"重複できません。例：EX-00917"},
       {key:"name", label:"呼称", hint:"「」は付けません。"},
       {key:"formerNames", label:"旧呼称（業務連絡の旧表記）", type:"lines", rows:2, wide:true,
-        hint:"呼称を変える前の旧呼称です。業務連絡に旧呼称が残っている場合、現在の呼称へ自動でそろえます。1行ごとに1件。誤って直している場合は該当行を消してください。"},
+        hint:"呼称を変える前の旧呼称です。業務連絡などに旧呼称が残っている場合、現在の呼称へ自動でそろえます。1行ごとに1件。誤って直している場合は該当行を消してください。"},
       {key:"yomi", label:"よみがな"},
       {key:"type", label:"大分類", type:"select",
         options:["神性","霊性","妖性","物性","獣性","情報性","異界性","複合性"]},
@@ -13891,7 +14335,7 @@ const EDITOR_SETS = [
       {key:"id", label:"サイト番号", hint:"重複できません。"},
       {key:"name", label:"名称", hint:"「〇〇の〇〇」形に寄せすぎず、複合語・旧〇〇・〇〇跡・区画名など形にばらつきを持たせてください。"},
       {key:"formerNames", label:"旧名称（業務連絡の旧表記）", type:"lines", rows:2, wide:true,
-        hint:"名称を変える前の旧名称です。業務連絡に旧名称が残っている場合、現在の名称へ自動でそろえます。1行ごとに1件。誤って直している場合は該当行を消してください。"},
+        hint:"名称を変える前の旧名称です。業務連絡などに旧名称が残っている場合、現在の名称へ自動でそろえます。1行ごとに1件。誤って直している場合は該当行を消してください。"},
       {key:"kind", label:"種別", wide:true, hint:"主分類。条件は「水辺サイト［条件：夜間］」のように併記します。"},
       {key:"region", label:"地図の区域", type:"select",
         options:["北海道","東北","関東","中部","近畿","中国","四国","九州・沖縄","全国・電脳"]},
@@ -13927,7 +14371,7 @@ const EDITOR_SETS = [
       {key:"callNo", label:"請求記号", hint:"例：管-建-0142"},
       {key:"name", label:"名称", hint:"「〇〇の〇〇」形に寄せすぎず、複合語・旧〇〇・〇〇跡・区画名など形にばらつきを持たせてください。"},
       {key:"formerNames", label:"旧名称（業務連絡の旧表記）", type:"lines", rows:2, wide:true,
-        hint:"名称を変える前の旧名称です。業務連絡に旧名称が残っている場合、現在の名称へ自動でそろえます。1行ごとに1件。誤って直している場合は該当行を消してください。"},
+        hint:"名称を変える前の旧名称です。業務連絡などに旧名称が残っている場合、現在の名称へ自動でそろえます。1行ごとに1件。誤って直している場合は該当行を消してください。"},
       {key:"kind", label:"種別", wide:true, hint:"主分類。条件は「建築サイト［条件：閉鎖中］」のように併記します。"},
       {key:"region", label:"区域", type:"select",
         options:["北海道","東北","関東","中部","近畿","中国","四国","九州・沖縄","全国・電脳"]},
