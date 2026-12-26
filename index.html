@@ -6352,23 +6352,112 @@ function applyExportRestore22261226(includeNotices){
   const basicFields = ["site", "area", "team", "dept", "kind",
     "type", "sub", "status", "grade", "danger", "region",
     "caseSite", "access", "trend", "scale", "nextAction"];
+  /* 訂正後の値が訂正前の値を含む場合（例：分類「交通サイト」→
+     「交通サイト［条件：夜間］」、所在地「○○市」→「○○県・○○市」）に、
+     部分置換を繰り返すと条件タグや県名が際限なく増殖する。
+     既に訂正後の形が入っている欄には部分置換を当てず、増殖して
+     しまった繰り返しは1回へ畳んでから判定する（冪等にする）。 */
+  const escReLocal = t => String(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const collapseBallooned = (text, corrupted, corrected) => {
+    if(typeof text !== "string" || typeof corrupted !== "string"
+        || typeof corrected !== "string" || !corrupted || !corrected
+        || corrupted === corrected) return text;
+    let out = text;
+    if(corrected.startsWith(corrupted)){
+      const suffix = corrected.slice(corrupted.length);
+      if(suffix) out = out.replace(new RegExp(
+        "(?:" + escReLocal(suffix) + "[\\s　]*){2,}", "g"), suffix);
+    }
+    if(corrected.endsWith(corrupted)){
+      const prefix = corrected.slice(0, corrected.length - corrupted.length);
+      if(prefix) out = out.replace(new RegExp(
+        "(?:" + escReLocal(prefix) + "){2,}", "g"), prefix);
+    }
+    out = out.replace(new RegExp(
+      "(?:" + escReLocal(corrected) + "[\\s　]*){2,}", "g"), corrected);
+    return out;
+  };
+  /* 分類欄の条件タグは重複なく1回だけにする。全角・半角の括弧や
+     空白を挟んだ繰り返しも畳み、異なる条件は1つのタグにまとめる。
+     条件タグのない分類はそのまま残す（運営者の表記を変えない）。 */
+  const normalizeKindConditions = value => {
+    if(typeof value !== "string") return value;
+    const conditions = [];
+    let found = false;
+    value.replace(/[［\[]\s*条件\s*[:：]\s*([^］\]]*)[］\]]/g,
+      (m, inner) => {
+        found = true;
+        String(inner).split(/[・、,，/／]/).forEach(part => {
+          const c = part.trim();
+          if(c && !conditions.includes(c)) conditions.push(c);
+        });
+        return m;
+      });
+    if(!found) return value;
+    /* 最初のタグの位置に、重複を除いた条件を1回だけ残す。
+       2つ目以降のタグと、その前後の余分な空白は取り除く。 */
+    let placed = false;
+    const out = value.replace(
+      /[\s　]*[［\[]\s*条件\s*[:：]\s*[^］\]]*[］\]][\s　]*/g, () => {
+        if(placed || !conditions.length) return "";
+        placed = true;
+        return "［条件：" + conditions.join("・") + "］";
+      }).trim();
+    return out;
+  };
+  const normalizeKindFields = () => {
+    const lists = [TARGET_TSUKIMONO, CASE_SITES, ARCHIVE_RECORDS,
+      typeof CASE_REPORTS !== "undefined" ? CASE_REPORTS : [],
+      typeof DESIGNATED_SITES !== "undefined" ? DESIGNATED_SITES : [],
+      typeof CONFIRM_ONLY_CASE_SITES !== "undefined"
+        ? CONFIRM_ONLY_CASE_SITES : []];
+    lists.forEach(list => {
+      if(!Array.isArray(list)) return;
+      list.forEach(record => {
+        if(!record || typeof record !== "object") return;
+        ["kind", "siteKind", "classification"].forEach(field => {
+          if(typeof record[field] !== "string") return;
+          const next = normalizeKindConditions(record[field]);
+          if(next !== record[field]){
+            record[field] = next;
+            changed = true;
+          }
+        });
+      });
+    });
+  };
   EXPORT_RESTORE_22261226_OPS.forEach(op => {
    (byId[op[0]] || []).forEach(record => {
     const field = op[1], mode = op[2],
       corrupted = op[3], corrected = op[4];
     if(mode === "set"){
-      const current = record[field] == null ? "" : record[field];
+      let current = record[field] == null ? "" : record[field];
+      if(typeof current === "string"){
+        const collapsed = collapseBallooned(current, corrupted, corrected);
+        if(collapsed !== current){
+          current = collapsed;
+          record[field] = collapsed;
+          changed = true;
+        }
+      }
       if(sameValue(current, corrupted)){
-        record[field] = Array.isArray(corrected)
-          ? corrected.slice() : corrected;
-        changed = true;
+        if(!sameValue(current, corrected)){
+          record[field] = Array.isArray(corrected)
+            ? corrected.slice() : corrected;
+          changed = true;
+        }
       }else if(basicFields.includes(field)
           && typeof current === "string"
           && typeof corrupted === "string" && corrupted
-          && normValue(current).includes(normValue(corrupted))){
+          && typeof corrected === "string"
+          && normValue(current).includes(normValue(corrupted))
+          && !normValue(current).includes(normValue(corrected))){
         /* 基本欄の中に崩れた値がそのまま残っている場合は、
            その部分だけを戻す（欄全体が崩れた値でない形でも
-           場所・所在地などが直るようにする） */
+           場所・所在地などが直るようにする）。ただし訂正後の
+           形が既に入っている欄には当てない。当てると、訂正後の
+           値に含まれる訂正前の部分が再び置換され、読み込み・
+           表示のたびに条件タグや地名が増殖してしまう。 */
         record[field] = current.includes(corrupted)
           ? current.split(corrupted).join(corrected)
           : corrected;
@@ -6381,11 +6470,14 @@ function applyExportRestore22261226(includeNotices){
         String(corrupted).replace(/（/g, "(").replace(/）/g, ")")]
         .filter((v, i, a) => v && a.indexOf(v) === i);
       const fixText = text => {
-        let out = text;
+        let out = collapseBallooned(text, corrupted, corrected);
         variants.forEach(v => {
+          /* 訂正後の文に訂正前の断片が含まれる場合は置換しない
+             （繰り返すたびに増殖するため）。増殖分は上で畳む。 */
+          if(typeof corrected === "string" && corrected.includes(v)) return;
           if(out.includes(v)) out = out.split(v).join(corrected);
         });
-        return out;
+        return collapseBallooned(out, corrupted, corrected);
       };
       if(Array.isArray(current)){
         let any = false;
@@ -6412,14 +6504,19 @@ function applyExportRestore22261226(includeNotices){
       && Array.isArray(SITE_REGISTRY.recentChanges)){
     SITE_REGISTRY.recentChanges =
       SITE_REGISTRY.recentChanges.map(value => {
-        if(typeof value === "string"
-            && value.includes(registryFix[3])){
-          changed = true;
-          return value.split(registryFix[3]).join(registryFix[4]);
-        }
-        return value;
+        if(typeof value !== "string") return value;
+        let next = collapseBallooned(value, registryFix[3], registryFix[4]);
+        if(next.includes(registryFix[3])
+            && !(typeof registryFix[4] === "string"
+              && registryFix[4].includes(registryFix[3])))
+          next = next.split(registryFix[3]).join(registryFix[4]);
+        if(next !== value) changed = true;
+        return next;
       });
   }
+  /* 分類欄の条件タグの重複は、訂正の有無によらず毎回1回へ畳む。
+     既に大量に繰り返された共有データも、読み込み時に戻る。 */
+  normalizeKindFields();
   if(!includeNotices) return changed;
   /* 業務連絡本文で、一般的な指示文の位置へ具体名が入った
      既知の形だけを戻す。書き出しに業務連絡本文は含まれて
@@ -6434,7 +6531,9 @@ function applyExportRestore22261226(includeNotices){
     if(typeof value !== "string") return value;
     let next = value;
     noticeFixes.forEach(pair => {
-      if(next.includes(pair[0]))
+      next = collapseBallooned(next, pair[0], pair[1]);
+      if(next.includes(pair[0])
+          && !(typeof pair[1] === "string" && pair[1].includes(pair[0])))
         next = next.split(pair[0]).join(pair[1]);
     });
     if(next !== value) changed = true;
@@ -8719,23 +8818,449 @@ const applyExportRestoreForDisplay = () => {
       scheduleSync(0);
   }catch(e){}
 };
+/* 名称の照合は、空白・括弧・中点の表記ゆれを吸収して行う。
+   運営者が名称の表記を訂正しても、表示対象から外れないようにする。 */
+const normalizeWatchName = name => String(name == null ? "" : name)
+  .normalize("NFKC").replace(/[\s　「」『』]/g, "")
+  .replace(/[･・]/g, "・").trim();
 const effectiveCaseSites = () => {
   applyExportRestoreForDisplay();
-  const shared = (hyakkiSurgeOn()
+  const sharedAll = hyakkiSurgeOn()
     ? hyakkiEffectiveExistingSites().concat(hyakkiSurgeSites())
-    : CASE_SITES).filter(s => !s.draft);
-  const sharedIds = new Set(shared.map(s => s.id));
+    : CASE_SITES;
+  const shared = sharedAll.filter(s => s && !s.draft);
+  /* 共有データ側に同じ番号・同じ名称の記録がある場合は、非公開で
+     伏せてあっても確認用だけの記録を復活させない（伏せたサイトが
+     監視業務に出てしまうため）。 */
+  const sharedIds = new Set(sharedAll.map(s => s && s.id).filter(Boolean));
+  const sharedNames = new Set(sharedAll
+    .map(s => s && normalizeWatchName(s.name)).filter(Boolean));
   return shared.concat(confirmOnlyCaseSites()
-    .filter(s => s && !s.draft && !sharedIds.has(s.id)));
+    .filter(s => s && !s.draft && !sharedIds.has(s.id)
+      && !sharedNames.has(normalizeWatchName(s.name))));
 };
 const effectiveTargets = () => {
   applyExportRestoreForDisplay();
-  const shared = (hyakkiSurgeOn()
+  const sharedAll = hyakkiSurgeOn()
     ? hyakkiEffectiveExistingTargets().concat(hyakkiSurgeTargets())
-    : TARGET_TSUKIMONO).filter(r => !r.draft);
-  const sharedIds = new Set(shared.map(r => r.id));
+    : TARGET_TSUKIMONO;
+  const shared = sharedAll.filter(r => r && !r.draft);
+  const sharedIds = new Set(sharedAll.map(r => r && r.id).filter(Boolean));
+  const sharedNames = new Set(sharedAll
+    .map(r => r && normalizeWatchName(r.name)).filter(Boolean));
   return shared.concat(confirmOnlyTargets()
-    .filter(r => r && !r.draft && !sharedIds.has(r.id)));
+    .filter(r => r && !r.draft && !sharedIds.has(r.id)
+      && !sharedNames.has(normalizeWatchName(r.name))));
+};
+/* 監視業務に表示する事案サイトは当面、下の4件を初期表示とする。
+   ほかの事案サイトはデータ自体を消さず、運営者編集画面では
+   確認できるまま、監視業務・定期確認の対象には出さず、
+   詳細ページへも通常導線からは進めない。名称は国民向け表示と
+   公開用HTMLのソースに出さないため符号化して置く。
+   3件目は処置対象憑物の記録のため、同名の事案サイト記録が
+   ある場合に監視業務へ出し、処置対象の記録は処置業務側で
+   表示する。4件目は書庫記録のため、定期確認に出す。
+   表示の操作は運営者が行う：編集画面で「非公開で保存する」の
+   チェックを外した事案サイト・書庫記録には businessVisible の
+   印が付き、初期表示の4件でなくても監視業務・定期確認に出る。
+   チェックを付け直すと印も消え、表示から外れる。名称を訂正
+   しても、旧名称欄に残った旧名で初期表示の対象として拾う。 */
+const WATCH_VISIBLE_NAMES = (() => {
+  try{
+    const binary = atob(
+      "6KOP5LiW55WM5qCh6IiOfOmbtuaZgumnheODu+e1gumbu+WIl+i7inzjgYvjganjgYvjgo/ml4XppKjjga7lpKfpj6F85b6h5a6k55S6IOS6uuW9ouS+m+mkiuWhlA==");
+    const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+    return new TextDecoder("utf-8").decode(bytes)
+      .split("|").filter(Boolean);
+  }catch(e){ return []; }
+})();
+const WATCH_VISIBLE_NAME_KEYS = WATCH_VISIBLE_NAMES.map(normalizeWatchName);
+const watchVisibleOrder = name =>
+  WATCH_VISIBLE_NAME_KEYS.indexOf(normalizeWatchName(name));
+/* 記録そのものの初期表示の順番。現在の名称だけでなく、旧名称欄に
+   残った旧名でも照合する（名称を訂正した記録が消えないように）。 */
+const watchRecordOrder = r => {
+  if(!r) return -1;
+  const names = [r.name].concat(Array.isArray(r.formerNames)
+    ? r.formerNames : []);
+  for(const name of names){
+    const order = watchVisibleOrder(name);
+    if(order >= 0) return order;
+  }
+  return -1;
+};
+const isWatchVisibleRecord = r => !!r && !r.draft
+  && (r.businessVisible === true || watchRecordOrder(r) >= 0);
+/* 確認用だけの記録6件（事案サイト4件・処置対象憑物2件）は、
+   公開用HTMLでは設定データごと除かれるため、そのままでは公開側で
+   使えない。公開側でも運営者ログイン時に共有データへ一度だけ
+   登録できるよう、6件を符号化して表示プログラム側にも置く
+   （名称・本文は公開用HTMLのソースに平文では出ない）。
+   初期表示の1件だけを表示する側にし、残り5件は非公開で伏せて
+   登録する。表示・非表示は運営画面で操作できる。登録済みの印を
+   残し、後から運営者が伏せる・消す操作を戻さない。 */
+const CONFIRM_RECORDS_ENCODED =
+      "eyJzaXRlcyI6W3siaWQiOiJTSVRFLUMwMSIsIm5hbWUiOiLmiJDmnKjnpZ7npL7ot6EiLCJraW5k" +
+      "Ijoi56Wt56WA44K144Kk44OI77y75p2h5Lu277ya6ZaJ6Y6W5Lit77y9IiwicmVnaW9uIjoi6Zai" +
+      "5p2xIiwiYXJlYSI6Iua3seadpeecjOaIkOacqOmDoee1kOmHjueUuiIsImRhbmdlciI6IumrmCIs" +
+      "InN0YXR1cyI6Iuimi+WuiOOCiuS4rSIsInRyZW5kIjoi5qiq44Gw44GEIiwiYWNjZXNzIjoi56uL" +
+      "5YWl56aB5q2iIiwic2NhbGUiOiLlooPlhoXkuIDluK/lj4rjgbPlj4Lmi53ogIXlgIvkuroiLCJk" +
+      "ZXB0Ijoi5oaR54mp566h55CG6YOoIOiqv+afu+iqsiIsInVwZGF0ZWQiOiIyMjI2LTEyLTI0Iiwi" +
+      "Z3JhZGUiOiLkuZnvvIjopoHnm6PoppbvvIkiLCJuZXh0QWN0aW9uIjoi5aKD5YaF44Gu5bCB6Y6W" +
+      "54q25oWL44Go56uL5YWl44KK44Gu55eV6Leh44KS56K66KqN44GX44CB5Y+C5oud44KS5biM5pyb" +
+      "44GZ44KL6ICF44GM44GE44Gf5aC05ZCI44Gv5aKD5YaF44G45YWl44KL5YmN44Gr5Yi25q2i44GX" +
+      "44Gm44GP44Gg44GV44GE44CCIiwic3VtbWFyeSI6Iua3seadpeecjOaIkOacqOmDoee1kOmHjueU" +
+      "uuOBq+aui+OCi+aXp+elnuekvuOBruWig+WGheOBp+OBguOCi+OAguWig+WGheOBruacveacqOOB" +
+      "ruWJjeOBp+mhmOOBhOS6i+OCkuOBl+OBn+iAheOBjOOAgemhmOOBhOOBjOWPtuOBo+OBn+OBqOW8" +
+      "t+OBj+S/oeOBmOi+vOOCgOS6i+ixoeOBjOeiuuiqjeOBleOCjOOBpuOBhOOCi+OAguWun+mam+OB" +
+      "q+OBr+mhmOOBhOOBruWGheWuueOBr+Wun+ePvuOBl+OBpuOBiuOCieOBmuOAgeWRqOWbsuOBjOOB" +
+      "neOBruaXqOOCkuaMh+aRmOOBl+OBpuOCguOAgeacrOS6uuOBr+eQhuino+OBp+OBjeOBquOBhOOA" +
+      "guW9semfv+OBr+acrOS6uuOBruiqjeitmOOBq+OBqOOBqeOBvuOCieOBmuOAgeOChOOBjOOBpuOA" +
+      "jOaIkOOBo+OBn+OAjeOBqOe5sOOCiui/lOOBl+WjsOOCkuS4iuOBkuOAgeeyvuelnuOBruWdh+ih" +
+      "oeOCkuWkseOBo+OBpuiHquatu+OBq+iHs+OCi+S+i+OBjOWgseWRiuOBleOCjOOBpuOBhOOCi+OA" +
+      "guWOn+WboOOBr+Wig+WGheOBruacveacqOOBq+Wuv+OCi+eUn+aIkOanmO+8iEVYLUMwMe+8ieOB" +
+      "qOiAg+OBiOOCieOCjOOAgeWig+WGheOBr+eri+WFpeemgeatouOBqOOBl+OBpuebo+imluOBl+OB" +
+      "puOBhOOCi+OAgiIsInBoZW5vbWVuYSI6IumhmOOBhOS6i+OCkuOBl+OBn+acrOS6uuOBr+OAgemh" +
+      "mOOBhOOBjOWPtuOBo+OBn+eKtuaFi+OCkuWJjeaPkOOBq+ihjOWLleOBmeOCi+OAguWPtuOBo+OB" +
+      "puOBhOOCjOOBsOimi+OBiOOCi+OBr+OBmuOBruOCguOBruOBjOimi+OBiOOCi+OBqOiotOOBiOOA" +
+      "geaknOafu+OBp+OCguWun+mam+OBq+imi+OBpuOBhOOCi+WgtOWQiOOBqOWQjOanmOOBruiEs+az" +
+      "ouWPjeW/nOOBjOeiuuiqjeOBleOCjOOBn+S+i+OBjOOBguOCi+OAguWPjeiovOOCkuekuuOBleOC" +
+      "jOOBpuOCguiqjeitmOOBr+aUueOBvuOCieOBmuOAgeWutuaXj+OChOmWouS/guiAheOBqOOBrumW" +
+      "k+OBp+iqrOaYjuOBrumjn+OBhOmBleOBhOOBjOaLoeWkp+OBmeOCi+OAgumAsuihjOOBl+OBn+iA" +
+      "heOBp+OBr+OAjOaIkOOBo+OBn+OAjeOBqOOBhOOBhueZuuWjsOOBjOe5sOOCiui/lOOBleOCjOOA" +
+      "geW8t+OBhOiIiOWlruOBqOa3t+S5seOCkuS8tOOBhuOAgiIsImhpc3RvcnkiOiLlooPlhoXjga/n" +
+      "j77lnKjjgIHnpa3npYDjga7loLTjgajjgZfjgabjga7kvb/nlKjjgpLntYLjgYjjgIHkurrjga7l" +
+      "h7rlhaXjgorjgYzpgJTntbbjgYjjgabjgYTjgovjgILnpZ7mnKjjgajkvJ3jgYjjgonjgozjgabj" +
+      "gY3jgZ/mnL3mnKjjga/ntKDmnZDjgYznibnlrprjgafjgY3jgZrjgIHpgJrluLjjga7mqLnmnKjj" +
+      "gajjga/nlbDjgarjgovjgIHlvaLlrrnjgZfjgYzjgZ/jgYToibLjgpLjgZfjgabjgYTjgovjgILp" +
+      "oZjjgYTkuovjgavjgb7jgaTjgo/jgovooqvlrrPjgYzntprjgYTjgZ/jgZPjgajjgYvjgonoqr/m" +
+      "n7vjgYzooYzjgo/jgozjgIHmnL3mnKjjgZ3jga7jgoLjga7jgafjga/jgarjgY/jgIHjgZ3jgZPj" +
+      "gavlrr/jgovmhpHnianjgYzoqo3orZjjgbjlubLmuInjgZfjgabjgYTjgovjgajliKTmlq3jgZXj" +
+      "gozjgZ/jgILlooPlhoXjga/mjIflrprljLrln5/jgajjgZfjgablsIHpjpbjgZXjgozjgIHnlJ/m" +
+      "iJDmp5jjga/lh6bnva7lr77osaHjgajjgZfjgabliKXjgavoqJjpjLLjgZXjgozjgabjgYTjgovj" +
+      "gIIiLCJyZXNwb25zZSI6IuWig+WGheOBuOOBrueri+WFpeOCiuOCkuemgeatouOBl+OAgeWkluWR" +
+      "qOOBi+OCieWwgemOlueKtuaFi+OBqOWPguaLneOBrueXlei3oeOCkueiuuiqjeOBmeOCi+OAgumh" +
+      "mOOBhOS6i+OCkuOBl+OBn+eWkeOBhOOBruOBguOCi+iAheOBq+OBpOOBhOOBpuOBr+OAgemhmOOB" +
+      "hOOBruWGheWuueOCkuiBnuOBjeWHuuOBmeWJjeOBq+WuieWFqOOCkueiuuS/neOBl+OAgeWMu+eZ" +
+      "guapn+mWouWPiuOBs+WutuaXj+etieOBrumWouS/guiAheOBqOmAo+aQuuOBl+OBpue1jOmBjuOC" +
+      "kuimi+WuiOOCi+OAguacrOS6uuOBruiqjeitmOOCkuOBneOBruWgtOOBp+WQpuWumuOBl+OBpuiq" +
+      "rOW+l+OBmeOCi+OBk+OBqOOBq+mgvOOCieOBmuOAgeOAjOaIkOOBo+OBn+OAjeOBqOOBhOOBhueZ" +
+      "uuWjsOOChOW8t+OBhOiIiOWlruOBjOiqjeOCgeOCieOCjOOCi+WgtOWQiOOBr+OAgeiHquWCt+OB" +
+      "ruWFhuWAmeOBqOOBl+OBpuebtOOBoeOBq+S/neitt+OBmeOCi+OAgiIsImVudHJ5Ijoi5YWl5Z+f" +
+      "44Gv5LiA57Sa54m556WA5a6Y44KS54+t6ZW344Go44GZ44KL54+t5Y2Y5L2N44Gu44G/44Go44GX" +
+      "44CB5Y2Y54us5YWl5Z+f44Gv56aB5q2i44GZ44KL44CC5py95pyo44Gu5YmN44Gn44Gv6aGY44GE" +
+      "5LqL44KS5Y+j44Gr44Gb44Ga44CB56WI6aGY44Gr6aGe44GZ44KL6KGM54K644KS6KGM44KP44Gq" +
+      "44GE44GT44Go44CC6Kq/5p+744Gr5b+F6KaB44Gq5aC05ZCI44KS6Zmk44GN44CB5py95pyo44G4" +
+      "6L+R44Gl44GL44Gq44GE44CCIiwiY2F1dGlvbiI6IumhmOOBhOOBjOWPtuOBo+OBn+OBqOS4u+W8" +
+      "teOBmeOCi+iAheOBruiogOWLleOCkuOAgeiZmuWBveOChOaAneOBhOi+vOOBv+OBqOOBl+OBpui7" +
+      "veOBj+aJseOCj+OBquOBhOOBk+OBqOOAguacrOS6uuOBq+OBqOOBo+OBpuOBr+WPtuOBo+OBn+eK" +
+      "tuaFi+OBjOePvuWun+OBqOOBl+OBpuaIkOeri+OBl+OBpuOBiuOCiuOAgeW8t+OBhOWQpuWumuOB" +
+      "r+a3t+S5seOCkua3seOCgeOCi+WgtOWQiOOBjOOBguOCi+OAgumWouS/guiAheOBuOOBruiqrOaY" +
+      "juOBr+OAgeaLheW9k+mDqOe9suOBqOWMu+eZguapn+mWouOBrumAo+aQuuOBruOCguOBqOOBp+ih" +
+      "jOOBhuOBk+OBqOOAgiIsImFkZGVuZGEiOlsi6KOc6YG6Me+8iDIyMjYtMTItMjTvvInvvZzpoZjj" +
+      "gYTkuovjga7lhoXlrrnjgajlvbHpn7/jga7lvLfjgZXjgajjga7plqLkv4Ljga/norroqo3jgZXj" +
+      "gozjgabjgYTjgarjgYTjgILlhoXlrrnjga7lpoLkvZXjgavjgYvjgYvjgo/jgonjgZrjgIHmnL3m" +
+      "nKjjga7liY3jgafjga7npYjpoZjjga/npoHmraLjgZnjgovjgIIiXX0seyJpZCI6IlNJVEUtQzAy" +
+      "IiwibmFtZSI6Iumcp+ODtuS4mOe3j+WQiOeXhemZoui3oSIsImtpbmQiOiLlu7rnr4njgrXjgqTj" +
+      "g4jvvLvmnaHku7bvvJrplonpjpbkuK3vvL0iLCJyZWdpb24iOiLplqLmnbEiLCJhcmVhIjoi6YCP" +
+      "5Lqs6YO96Zyn5bGx55S6IiwiZGFuZ2VyIjoi54m5Iiwic3RhdHVzIjoi5bCB6Y6W5LitIiwidHJl" +
+      "bmQiOiLmqKrjgbDjgYQiLCJhY2Nlc3MiOiLnq4vlhaXnpoHmraLvvIjlsIHljbDntq3mjIHvvIki" +
+      "LCJzY2FsZSI6IueXhemZouaVt+WcsOS4gOW4r+WPiuOBs+WWmuOBsOOCjOOBn+iAheWAi+S6uiIs" +
+      "ImRlcHQiOiLlhazlronpg6gg54m55q6K5LqL5qGI5a++562W5a6kIiwidXBkYXRlZCI6IjIyMjYt" +
+      "MTItMjUiLCJncmFkZSI6IueUsu+8iOeuoeeQhuWbsOmbo++8iSIsIm5leHRBY3Rpb24iOiLlsIHl" +
+      "jbDjgajlpJblkajjga7nirbmhYvjgpLnorroqo3jgZfjgIHnl4XpmaLjgbjlkJHjgYvjgYbogIXj" +
+      "gYznorroqo3jgZXjgozjgZ/loLTlkIjjga/mlbflnLDjgbjlhaXjgovliY3jgavkv53orbfjgZfj" +
+      "gabjgY/jgaDjgZXjgYTjgIIiLCJzdW1tYXJ5Ijoi6YCP5Lqs6YO96Zyn5bGx55S644Gu5bGx5Lit" +
+      "44Gr5q6L44KL44CB6ZaJ6Zmi44GX44Gf57eP5ZCI55eF6Zmi44Gu5pW35Zyw44Gn44GC44KL44CC" +
+      "5a6a5pyf55qE44Gr5Lq644GM5Zaa44Gw44KM44CB44CM55eF6Zmi44Gr6KGM44GP44CN44Go6KiA" +
+      "44GE5q6L44GX44Gm5b2T6Zmi44G45ZCR44GL44GG5LqL6LGh44GM56K66KqN44GV44KM44Gm44GE" +
+      "44KL44CC5Zaa44Gw44KM44Gf6ICF44Gv5b2T6Zmi44KS6Kiq44KM44Gf57WM6aiT44GM44Gq44GE" +
+      "44Gr44KC44GL44GL44KP44KJ44Ga6L+344KP44Ga5Yiw6YGU44GX44CB6Ieq6Lqr44Gu6KGM5YuV" +
+      "44Gr55Ww5bi444Gu6Ieq6Kaa44KS5oyB44Gf44Gq44GE44CC5Zu95YaF5ZCE5Zyw44GL44KJ5ZCR" +
+      "44GL44Gj44Gf5L6L44Gu44G744GL44CB5rW35aSW44GL44KJ5p2l44Gf5L6L44KC44GC44KL44CC" +
+      "5pW35Zyw5YaF44G45YWl44Gj44Gf6ICF44Gv44CB5aSW6KaL44Gv5pys5Lq644Gu44G+44G+44CB" +
+      "6Lqr5L2T5YaF6YOo44GM6IKJ5aGK44KE5YaF6IeT44Gu44Gq44KK5pCN44Gq44GE44CB6IOO5YWQ" +
+      "54q244Gu57WE57mU44Gq44Gp44Gn5rqA44Gf44GV44KM44Gf54q25oWL44Gn55m66KaL44GV44KM" +
+      "44KL44CC5Y6f5Zug44Go44Gq44KL5oaR54mp44Gv54m55a6a44GV44KM44Gm44GK44KJ44Ga44CB" +
+      "55eF6Zmi6Ieq5L2T44KS5LqL5qGI44K144Kk44OI44Go44GX44Gm5bCB5Y2w44GX44CB5Lq644Gu" +
+      "5Ye65YWl44KK44KS5q2i44KB44Gm44GE44KL44CCIiwicGhlbm9tZW5hIjoi5Zaa44Gw44KM44Gf" +
+      "6ICF44Gv44CB55uu55qE5Zyw44G+44Gn44Gu57WM6Lev44KS6Kqs5piO44Gn44GN44Gq44GE44G+" +
+      "44G+44CB6L+344GE44Gq44GP56e75YuV44GZ44KL44CC5L+d6K2344Gn44GN44Gf6ICF44Gu6Ki8" +
+      "6KiA44Gn44Gv44CB6Zmi5YaF44Gr44Gv5Yy75bir44KE55yL6K235bir44CB5oKj6ICF44Gu5ae/" +
+      "44KS44GX44Gf5a2Y5Zyo44GM44GE44Gf44Go44GV44KM44KL44GM44CB5bqB44Gu5o2c5p+744Gn" +
+      "44Gv56K66KqN44Gn44GN44Gm44GE44Gq44GE44CC5Zaa44Gw44KM44Gf6ICF44Gr44Gv44CB5aSn" +
+      "44GN44Gq5pCN5YK344KE5aSa5pWw44Gu57Sw44GL44GE5pCN5YK344Gu5YaN55Sf44Gr44KI44KK" +
+      "44CB6Lqr5L2T44GuM+WJsuS7peS4iuOCkuS6uuW3peeahOOBq+WGjeeUn+OBl+OBn+mDqOS9jeOB" +
+      "p+WNoOOCgeOBpuOBhOOCi+OBqOOBhOOBhuWFsemAmueCueOBjOeiuuiqjeOBleOCjOOBpuOBhOOC" +
+      "i+OAgiIsImhpc3RvcnkiOiLnl4XpmaLjga/plonpmaLlvozjgIHkurrjga7lh7rlhaXjgorjgYzp" +
+      "gJTntbbjgYjjgZ/nirbmhYvjgavjgYLjgaPjgZ/jgILllprjgbDjgozjgZ/ogIXjga7liLDpgZTj" +
+      "gajjgIHmlbflnLDlhoXjgbjlhaXjgaPjgZ/ogIXjga7lpInlrrnjgYznorroqo3jgZXjgozjgZ/j" +
+      "gZPjgajjgYvjgonjgIHnl4XpmaLoh6rkvZPjgpLmjIflrprljLrln5/jgajjgZfjgIHlsIHljbDj" +
+      "gavjgojjgorlh7rlhaXjgorjgpLpga7mlq3jgZfjgZ/jgILlhoXpg6jjga7lrZjlnKjjgoTlpInl" +
+      "rrnjga7ku5XntYTjgb/jga/op6PmmI7jgZXjgozjgabjgYrjgonjgZrjgIHljp/lm6Djgajjgarj" +
+      "govmhpHnianjga7nibnlrprjgavjgoLoh7PjgaPjgabjgYTjgarjgYTjgIIiLCJyZXNwb25zZSI6" +
+      "IuWwgeWNsOOBqOWkluWRqOebo+imluOCkue2reaMgeOBl+OAgeeXhemZouOBuOWQkeOBi+OBhuiA" +
+      "heOCkuaVt+WcsOOBuOWFpeOCi+WJjeOBq+S/neitt+OBmeOCi+OBk+OBqOOCkuacgOWEquWFiOOB" +
+      "qOOBmeOCi+OAguWWmuOBsOOCjOOBn+eWkeOBhOOBruOBguOCi+iAheOBq+OBpOOBhOOBpuOBr+OA" +
+      "geenu+WLleOBrue1jOe3r+OBqOWGjeeUn+mDqOS9jeOBruWJsuWQiOOCkueiuuiqjeOBl+OAgeWM" +
+      "u+eZguapn+mWouWPiuOBs+mWouS/guapn+mWouOBqOmAo+aQuuOBl+OBpue1jOmBjuOCkuimi+Wu" +
+      "iOOCi+OAgua1t+WkluOBi+OCieWQkeOBi+OBhuiAheOBjOeiuuiqjeOBleOCjOOBn+WgtOWQiOOB" +
+      "r+OAgemWouS/guapn+mWouOCkumAmuOBmOOBpuWIsOmBlOWJjeOBq+S/neitt+OBp+OBjeOCi+OC" +
+      "iOOBhumAo+e1oeOBmeOCi+OAgiIsImVudHJ5Ijoi5pW35Zyw44G444Gu5YWl5Z+f44Gv5Y6f5YmH" +
+      "44Go44GX44Gm56aB5q2i44GZ44KL44CC44KE44KA44KS5b6X44Ga5YWl5Z+f44GZ44KL5aC05ZCI" +
+      "44Gv44CB5LiA57Sa54m556WA5a6Y44Gu44G/44Gr44KI44KL54+t57eo5oiQ44Go44GX44CB5LqM" +
+      "57Sa44Gv5aSW5ZGo5bCB6Y6W44Go6KiY6Yyy44Gq44Gp44Gu5b6M5pa55pSv5o+044Gr6ZmQ44KL" +
+      "44CC5Y2Y54us5YWl5Z+f44Go5YWI6KGM5YWl5Z+f44Gv56aB5q2i44GZ44KL44CCIiwiY2F1dGlv" +
+      "biI6IuWWmuOBsOOCjOOBn+acrOS6uuOBq+eVsOW4uOOBruiHquimmuOBr+OBquOBhOOBn+OCgeOA" +
+      "geacrOS6uuOBrueUs+WRiuOChOiqrOW+l+OBuOOBruW/nOetlOOBoOOBkeOBp+WuieWFqOOBqOWI" +
+      "pOaWreOBl+OBquOBhOOBk+OBqOOAguOAjOeXhemZouOBq+ihjOOBj+OAjeOBqOOBhOOBhueZuuio" +
+      "gOOBqOOAgei/t+OBhOOBruOBquOBhOenu+WLleOBjOiqjeOCgeOCieOCjOOCi+WgtOWQiOOBr+OA" +
+      "geebtOOBoeOBq+aLheW9k+mDqOe9suOBuOmAo+e1oeOBl+OAgeaVt+WcsOOBuOWFpeOCi+WJjeOB" +
+      "q+S/neitt+OBmeOCi+OBk+OBqOOAgumZouWGheOBp+WMu+W4q+OChOeci+itt+W4q+OAgeaCo+iA" +
+      "heOBruWnv+OCkueiuuiqjeOBl+OBpuOCguOAgeW/nOetlOOBm+OBmui3nembouOCkuWPluOCi+OB" +
+      "k+OBqOOAgiIsImFkZGVuZGEiOlsi6KOc6YG6Me+8iDIyMjYtMTItMjXvvInvvZzlho3nlJ/pg6jk" +
+      "vY3jga7libLlkIjjgYwz5Ymy44Gr5rqA44Gf44Gq44GE6ICF44GM5Zaa44Gw44KM44Gf5L6L44Gv" +
+      "44CB54++5pmC54K544Gn44Gv56K66KqN44GV44KM44Gm44GE44Gq44GE44CC44Gf44Gg44GX44CB" +
+      "44GT44Gu5Ymy5ZCI44KS44KC44Gj44Gm5a6J5YWo44Go5Yik5pat44GX44Gm44Gv44Gq44KJ44Gq" +
+      "44GE44CCIl19LHsiaWQiOiJTSVRFLUMwMyIsIm5hbWUiOiLoo4/kuJbnlYzmoKHoiI4iLCJraW5k" +
+      "Ijoi5bu656+J44K144Kk44OIIiwicmVnaW9uIjoi5YWo5Zu944O76Zu76ISzIiwiYXJlYSI6IuWF" +
+      "qOWbveOBruWwj+WtpuagoeODu+S4reWtpuagoeODu+mrmOetieWtpuagoSIsImRhbmdlciI6IuS4" +
+      "rSIsInN0YXR1cyI6Iuiqv+afu+S4rSIsInRyZW5kIjoi5LiN5piOIiwiYWNjZXNzIjoi55m655Sf" +
+      "5qCh44GU44Go44Gr56uL5YWl5Yi26ZmQIiwic2NhbGUiOiLoqbLlvZPmoKHjga7moKHoiI7jgavk" +
+      "u5jnnYDjgZnjgovnqbrplpMiLCJkZXB0Ijoi5oaR54mp566h55CG6YOoIOiqv+afu+iqsiIsInVw" +
+      "ZGF0ZWQiOiIyMjI2LTEyLTIzIiwiZ3JhZGUiOiLkuJnvvIjnrqHnkIblj6/og73vvIkiLCJuZXh0" +
+      "QWN0aW9uIjoi55m655Sf5qCh44GL44KJ44Gu5aCx5ZGK44Go6L+344GE6L6844KT44Gg55Sf5b6S" +
+      "44Gu6IGe44GN5Y+W44KK44KS54Wn5ZCI44GX44CB6KGM5pa55LiN5piO6ICF44Gu5oyB44Gh54mp" +
+      "44Go44Gu5LiA6Ie044GM44Gq44GE44GL56K66KqN44GX44Gm44GP44Gg44GV44GE44CCIiwic3Vt" +
+      "bWFyeSI6IuWFqOWbveOBruWwj+WtpuagoeOAgeS4reWtpuagoeOAgemrmOetieWtpuagoeOBq+S7" +
+      "mOedgOOBl+OBpuePvuOCjOOCi+OAgeWtpuagoeOCkuaooeOBl+OBn+isjuOBruepuumWk+OBp+OB" +
+      "guOCi+OAguS9leOCieOBi+OBruadoeS7tuOCkua6gOOBn+OBl+OBn+WtpuagoeOBq+ePvuOCjOOA" +
+      "geadoeS7tuOCkua6gOOBn+OBl+OBn+eUn+W+kuOBjOOBvuOCjOOBq+i/t+OBhOi+vOOCgOOAguWF" +
+      "qOS9k+OBruW9ouOBr+ipsuW9k+agoeOBq+S8vOOBpuOBhOOCi+OBjOOAgeWGhemDqOOBr+eVsOan" +
+      "mOOBq+eEoemfs+OBp+OAgeeJqeOBrumFjee9ruOBq+OBr+eJqeeQhueahOOBq+OBguOCiuW+l+OB" +
+      "quOBhOeCueOBjOWkmuOBhOOAguOBneOBruimi+OBn+ebruOBjOOCsuODvOODoOOBq+OBiuOBkeOC" +
+      "i+ijj+S4lueVjOOChOS4jeWFt+WQiOOBrueUu+mdouOBq+S8vOOBpuOBhOOCi+OBk+OBqOOBi+OC" +
+      "ieOAgeOBk+OBruWQjeensOOBp+WRvOOBsOOCjOOBpuOBhOOCi+OAguiiq+Wus+iAheOBr+eiuuiq" +
+      "jeOBleOCjOOBpuOBhOOBquOBhOOBjOOAgeWGhemDqOOBp+ihjOaWueS4jeaYjuiAheOBruaMgeOB" +
+      "oeeJqeOBjOimi+OBpOOBi+OBo+OBn+OBk+OBqOOBi+OCieOAgei/t+OBhOi+vOOCk+OBoOOBvuOB" +
+      "vuiEseWHuuOBp+OBjeOBquOBj+OBquOBo+OBn+iAheOBjOOBhOOCi+WPr+iDveaAp+OBjOa1ruS4" +
+      "iuOBl+OBpuOBhOOCi+OAgiIsInBoZW5vbWVuYSI6Iui/t+OBhOi+vOOCk+OBoOeUn+W+kuOBr+OA" +
+      "geiqsOOBi+OBq+WQjeWJjeOCkuWRvOOBsOOCjOOBn+awl+OBjOOBl+OBpuOAgeawl+OBpeOBj+OB" +
+      "qOWGhemDqOOBq+OBhOOBn+OBqOS4gOanmOOBq+iovOiogOOBl+OBpuOBhOOCi+OAguWGhemDqOOB" +
+      "p+OBr+mfs+OBjOOBu+OBqOOCk+OBqeOBm+OBmuOAgeaVmeWupOOChOW7iuS4i+OAgeWCmeWTgeOB" +
+      "rumFjee9ruOBjOipsuW9k+agoeOBqOmjn+OBhOmBleOBhuOAguWHuuePvuOBmeOCi+WtpuagoeOB" +
+      "ruadoeS7tuOBqOOAgeeUn+W+kuOBjOWFpeOCiui+vOOCgOadoeS7tuOBr+OBhOOBmuOCjOOCguS4" +
+      "jeaYjuOBp+OBguOCi+OAgiIsImhpc3RvcnkiOiLlkITlnLDjga7lrabmoKHjgYvjgonjgIHmoKHo" +
+      "iI7jgavkvLzjgZ/nqbrplpPjgbjov7fjgYTovrzjgpPjgaDjgajjgYTjgYbloLHlkYrjgYzlr4Tj" +
+      "gZvjgonjgozjgIHlkIzkuIDjga7kuovosaHjgajjgZfjgaboqJjpjLLjgZXjgozjgovjgojjgYbj" +
+      "gavjgarjgaPjgZ/jgILooYzmlrnkuI3mmI7ogIXjga7mjIHjgaHnianjgYzlhoXpg6jjgafnorro" +
+      "qo3jgZXjgozjgZ/jgZPjgajjgpLlj5fjgZHjgIHljZjjgarjgovkuIDmmYLnmoTjgarov7fjgYTo" +
+      "vrzjgb/jgajjgZfjgabmibHjgo/jgZrjgIHohLHlh7rjgafjgY3jgarjgYvjgaPjgZ/ooqvlrrPo" +
+      "gIXjga7mnInnhKHjgpLlkKvjgoHjgaboqr/mn7vjgpLntprjgZHjgabjgYTjgovjgILljp/lm6Dj" +
+      "gajjgarjgovmhpHnianjga/nibnlrprjgZXjgozjgabjgYTjgarjgYTjgIIiLCJyZXNwb25zZSI6" +
+      "IueZuueUn+agoeOBlOOBqOOBq+WgseWRiuOCkumbhue0hOOBl+OAgei/t+OBhOi+vOOCk+OBoOeU" +
+      "n+W+kuOBuOOBruiBnuOBjeWPluOCiuOBqOOAgeihjOaWueS4jeaYjuiAheOBruaMgeOBoeeJqeOB" +
+      "rueFp+WQiOOCkue2muOBkeOCi+OAguWtpuagoeWBtOOBqOOBr+OAgeWFkOerpeeUn+W+kuOBruWu" +
+      "ieWFqOeiuuS/neOCkuWEquWFiOOBl+OAgeWZguOBruaLoeaVo+OCkumBv+OBkeOCi+W9ouOBp+mA" +
+      "o+aQuuOBmeOCi+OBk+OBqOOAguaWsOOBn+OBqui/t+OBhOi+vOOBv+OBjOeiuuiqjeOBleOCjOOB" +
+      "n+WgtOWQiOOBr+OAgeeZuueUn+OBl+OBn+WgtOaJgOOBqOaZguWIu+OAgeebtOWJjeOBrueKtuaz" +
+      "geOCkuiomOmMsuOBl+OBpuaLheW9k+mDqOe9suOBuOWgseWRiuOBmeOCi+OAgiIsImVudHJ5Ijoi" +
+      "5YaF6YOo44G444Gu5oSP5Zuz55qE44Gq5YWl5Z+f44Gv6KGM44KP44Gq44GE44CC6L+344GE6L68" +
+      "44KT44Gg55Sf5b6S44GM5oi744Gj44Gf5aC05ZCI44Gv44CB44G+44Ga5a6J5YWo44Go5L2T6Kq/" +
+      "44KS56K66KqN44GX44CB6IGe44GN5Y+W44KK44Gv5L+d6K236ICF5Y+K44Gz5a2m5qCh44Go6YCj" +
+      "5pC644GX44Gm6KGM44GG44GT44Go44CCIiwiY2F1dGlvbiI6IuagoeWGheOBp+WQjeWJjeOCkuWR" +
+      "vOOBtuWjsOOBjOiBnuOBk+OBiOOBpuOCguOAgeWuieaYk+OBq+W/nOetlOOBl+OBquOBhOOBk+OB" +
+      "qOOAguimi+immuOBiOOBruOBquOBhOaVmeWupOOChOW7iuS4i+OCkueiuuiqjeOBl+OBn+WgtOWQ" +
+      "iOOBr+mAsuOBvuOBmuOBq+W8leOBjei/lOOBl+OAgeWtpuagoeiBt+WToeOBqOaLheW9k+mDqOe9" +
+      "suOBuOefpeOCieOBm+OCi+OBk+OBqOOAgueUn+W+kuOBruiovOiogOOCkuOAgeS9nOOCiuipseOC" +
+      "hOaCquOBteOBluOBkeOBqOOBl+OBpuaJseOCj+OBquOBhOOBk+OBqOOAgiIsImFkZGVuZGEiOlsi" +
+      "6KOc6YG6Me+8iDIyMjYtMTItMjPvvInvvZzlhoXpg6jjgafnorroqo3jgZXjgozjgZ/mjIHjgaHn" +
+      "ianjga7mjIHjgaHkuLvjgajjgIHoo4/kuJbnlYzmoKHoiI7jgbjjga7ov7fjgYTovrzjgb/jgajj" +
+      "ga7plqLkv4Ljga/jgIHnj77mmYLngrnjgafjga/norrlrprjgZfjgabjgYTjgarjgYTjgIIiXX0s" +
+      "eyJpZCI6IlNJVEUtQzA0IiwibmFtZSI6IuOCq+ODrOOCpOODieOCueOCs+ODvOODl09ubGluZSIs" +
+      "ImtpbmQiOiLpm7vohLPjgrXjgqTjg4jvvLvmnaHku7bvvJrjgrXjg7zjg5PjgrnntYLkuoblvozj" +
+      "goLnmbrnlJ/vvL0iLCJyZWdpb24iOiLlhajlm73jg7vpm7vohLMiLCJhcmVhIjoi44ON44OD44OI" +
+      "44Ov44O844Kv5LiK77yI44K144O844OT44K557WC5LqG5riI44G/77yJIiwiZGFuZ2VyIjoi6auY" +
+      "Iiwic3RhdHVzIjoi55uj6KaW5LitIiwidHJlbmQiOiLmqKrjgbDjgYQiLCJhY2Nlc3MiOiLmjqXn" +
+      "tprnpoHmraIiLCJzY2FsZSI6IuWIqeeUqOiAheWAi+S6uuWPiuOBs+ikh+ijveOBleOCjOOBn+OD" +
+      "h+ODvOOCvyIsImRlcHQiOiLmhpHniannrqHnkIbpg6gg56CU56m26KqyIiwidXBkYXRlZCI6IjIy" +
+      "MjYtMTItMjQiLCJncmFkZSI6IuS5me+8iOimgeebo+imlu+8iSIsIm5leHRBY3Rpb24iOiLlho3p" +
+      "hY3luIPjgoTmjqXntprjga7oqabjgb/jgIHliKnnlKjogIXooqvlrrPjga7loLHlkYrjgYzjgarj" +
+      "gYTjgYvnorroqo3jgZfjgIHnq6/mnKvjgoTjg4fjg7zjgr/jgYznorroqo3jgZXjgozjgZ/loLTl" +
+      "kIjjga/otbfli5XjgZvjgZrkv53lhajjgZfjgabjgY/jgaDjgZXjgYTjgIIiLCJzdW1tYXJ5Ijoi" +
+      "44K144O844OT44K544KS57WC5LqG44GX44Gf44CBVlLjgrDjg6njgrnjgpLnlKjjgYTjgovjgr3j" +
+      "g7zjgrfjg6Pjg6vjgrLjg7zjg6DjgafjgYLjgovjgILkurrlt6Xnn6Xog73jgpLnlKjjgYTjgZrj" +
+      "gIHlrprjgoHjgonjgozjgZ/jgrfjg4rjg6rjgqrjgavmsr/jgaPjgabpgLLooYzjgZnjgovkvZzl" +
+      "k4HjgafjgYLjgaPjgZ/jgYzjgIHphY3kv6Hplovlp4vnm7TlvozjgYvjgonjgIHplovnmbrkvJrn" +
+      "pL7jgYzoqK3lrprjgZfjgabjgYTjgarjgYTkvZzkuK3kurrnianjga7mmrTotbDjgoTnianoqp7j" +
+      "ga7lsZXplovjgYzpoLvnuYHjgavnmbrnlJ/jgZfjgZ/jgILkvZzkuK3kurrnianjgavjgojjgovm" +
+      "mrTooYzjgpLlj5fjgZHjgZ/liKnnlKjogIXjgYzjgrfjg6fjg4Pjgq/mrbvjgZfjgZ/kvovjgoTj" +
+      "gIHkvZzkuK3jga7mmYLplpPntYzpgY7jgavkvLTjgaPjgablubTmnIjjgYzot7PjgbPjgIEx5pel" +
+      "44Gu44GG44Gh44Gr6ICB6KGw5q2744GX44GfMjDku6Pjga7liKnnlKjogIXjga7kvovjgYznorro" +
+      "qo3jgZXjgozjgIHjgrXjg7zjg5Pjgrnjga/ntYLkuobjgZfjgZ/jgILntYLkuoblvozjgoLjgIHm" +
+      "nKzkvZzjgavjgojjgovjgoLjga7jgajjgb/jgonjgozjgovmrbvogIXjgYzmmYLmipjnorroqo3j" +
+      "gZXjgozjgabjgYTjgovjgILljp/lm6DjgajjgarjgovmhpHnianjga/nibnlrprjgZXjgozjgabj" +
+      "gYTjgarjgYTjgIIiLCJwaGVub21lbmEiOiLoqK3lrprjgavjgarjgYTkvZzkuK3kurrnianjga7o" +
+      "qIDli5XjgoTjgIHjgrfjg4rjg6rjgqrjgavjgarjgYTlsZXplovjgYznmbrnlJ/jgZnjgovjgILk" +
+      "uovmoYjjgpLntYzpqJPjgZfjgZ/liKnnlKjogIXjga7oqLzoqIDjgafjga/jgIHkvZzkuK3kurrn" +
+      "ianjgonjgYzjgIHogZ7jgY3lj5bjgorjgafjga/nibnlrprjgafjgY3jgarjgYvjgaPjgZ/kvZXo" +
+      "gIXjgYvjgavopovjgonjgozjgabjgYTjgovjgajnubDjgorov5TjgZfov7DjgbnjgabjgYTjgZ/j" +
+      "gajjgZXjgozjgovjgILjgrXjg7zjg5PjgrnntYLkuoblvozjgoLooqvlrrPjgYznorroqo3jgZXj" +
+      "gozjgabjgYrjgorjgIHmjqXntprjga7ntYzot6/jga/op6PmmI7jgZXjgozjgabjgYTjgarjgYTj" +
+      "gIIiLCJoaXN0b3J5Ijoi6YWN5L+h6ZaL5aeL55u05b6M44GL44KJ6Kit5a6a44Gr44Gq44GE5bGV" +
+      "6ZaL44GM5aCx5ZGK44GV44KM44CB5Yip55So6ICF44Gu5q275Lqh44GM56K66KqN44GV44KM44Gf" +
+      "44GT44Go44KS5Y+X44GR44Gm44K144O844OT44K544Gv57WC5LqG44GX44Gf44CC5bqB44Gn44Gv" +
+      "44Ky44O844Og44OX44Ot44Kw44Op44Og44Gu5YaF6YOo6Kq/5p+744Go44K344OK44Oq44Kq44Gu" +
+      "57K+5p+744KS6KGM44Gj44Gf44GM44CB5pq06LWw44KE5pmC6ZaT57WM6YGO44Gu6Lez6LqN44KS" +
+      "6Kqs5piO44GZ44KL6KiY6L+w44Gv56K66KqN44Gn44GN44Gm44GE44Gq44GE44CC57WC5LqG5b6M" +
+      "44KC6KKr5a6z5aCx5ZGK44GM57aa44GP44Gf44KB44CB6Zu76ISz44K144Kk44OI44Go44GX44Gm" +
+      "55uj6KaW44KS57aa44GR44Gm44GE44KL44CCIiwicmVzcG9uc2UiOiLlho3phY3luIPjgoTmjqXn" +
+      "tprjga7oqabjgb/jgIHliKnnlKjogIXooqvlrrPjga7loLHlkYrjgpLnm6PoppbjgZfjgIHnq6/m" +
+      "nKvjgoTjg4fjg7zjgr/jgYznorroqo3jgZXjgozjgZ/loLTlkIjjga/otbfli5XjgZvjgZrjgavk" +
+      "v53lhajjgZnjgovjgILooqvlrrPogIXjga7liKnnlKjntYznt6/jgavjgaTjgYTjgabjga/jgIHl" +
+      "rrbml4/nrYnjga7plqLkv4LogIXjgajpgKPmkLrjgZfjgabnorroqo3jgZfjgIHkvZzkuK3kurrn" +
+      "ianjga7nmbroqIDjgavplqLjgZnjgovoqLzoqIDjga/jgIHogZ7jgY3lj5bjgozjgarjgYvjgaPj" +
+      "gZ/pg6jliIbjgpLmjqjmuKzjgafoo5zjgo/jgZrjgavoqJjpjLLjgZnjgovjgZPjgajjgIIiLCJl" +
+      "bnRyeSI6IuacrOS9nOOBuOOBruaOpee2muOBqOi1t+WLleOBr+emgeatouOBmeOCi+OAguiqv+af" +
+      "u+OBr+aLheW9k+mDqOe9suOBrueuoeeQhuS4i+OBq+OBguOCi+malOmboueSsOWig+OBp+OBruOB" +
+      "v+ihjOOBhOOAgeengeeJqeOBruerr+acq+OChOWAi+S6uuOBruaOpee2mueSsOWig+OCkueUqOOB" +
+      "hOOBquOBhOOBk+OBqOOAgiIsImNhdXRpb24iOiLjgrXjg7zjg5PjgrnntYLkuobmuIjjgb/jgafj" +
+      "gYLjgovjgZPjgajjgpLjgoLjgaPjgablronlhajjgajliKTmlq3jgZfjgarjgYTjgZPjgajjgILk" +
+      "vZzkuK3kurrnianjgYzkvZXogIXjgYvjgavopovjgonjgozjgabjgYTjgovjgajov7DjgbnjgZ/l" +
+      "oLTlkIjjgIHjgZ3jga7nm7jmiYvjga7lkbznp7DjgpLmjqjmuKzjgafoqJjpjLLjgZfjgarjgYTj" +
+      "gZPjgajjgILmmKDlg4/jgoTpn7Plo7Djga7opIfoo73jgIHphY3kv6HjgIHmi6HmlaPjga/ooYzj" +
+      "go/jgarjgYTjgZPjgajjgIIiLCJhZGRlbmRhIjpbIuijnOmBujHvvIgyMjI2LTEyLTI077yJ772c" +
+      "5L2c5Lit5Lq654mp44Gu55m66KiA44Gr54++44KM44KL44CB6KaL44Gm44GE44KL44Go44GV44KM" +
+      "44KL55u45omL44Gu5q2j5L2T44Gv56K66KqN44GV44KM44Gm44GE44Gq44GE44CC6Ki86KiA44Gu" +
+      "6KiY6Yyy44Gr5b2T44Gf44Gj44Gm44Gv44CB6IGe44GN5Y+W44KK5LiN6IO944Gn44GC44KL5peo" +
+      "44KS44Gd44Gu44G+44G+5q6L44GZ44GT44Go44CCIl19XSwidGFyZ2V0cyI6W3siaWQiOiJFWC1D" +
+      "MDEiLCJuYW1lIjoi55Sf5oiQ5qeYIiwieW9taSI6IuOBquOBvuOBquOCiuOBleOBviIsInR5cGUi" +
+      "OiLnpZ7mgKciLCJzdWIiOiLnianmgKciLCJkYW5nZXIiOiLpq5giLCJzdGF0dXMiOiLlsIHljbDl" +
+      "r77osaEiLCJzaXRlIjoi5oiQ5pyo56We56S+6LehIiwiYXJlYSI6Iua3seadpeecjOaIkOacqOmD" +
+      "oee1kOmHjueUuiIsInJlZ2lvbiI6IumWouadsSIsImRlcHQiOiLnpa3npYDpg6gg56Wt56WA44O7" +
+      "6Y6u6K236KqyIiwidGVhbSI6Iua3seadpeecjOWcsOaWueS6i+WLmeaJgCIsImxhc3RTZWVuIjoi" +
+      "MjIyNi0xMi0yNCIsImdyYWRlIjoi5LmZ77yI6KaB55uj6KaW77yJIiwiY2FzZVNpdGUiOiJTSVRF" +
+      "LUMwMSIsIm5leHRBY3Rpb24iOiLmiJDmnKjnpZ7npL7ot6Hjga7lsIHpjpbjgpLntq3mjIHjgZfj" +
+      "gIHmnL3mnKjjga7liY3jgafpoZjjgYTkuovjgpLjgZfjgZ/nlpHjgYTjga7jgYLjgovogIXjgYzj" +
+      "gYTjgarjgYTjgYvnorroqo3jgZfjgabjgY/jgaDjgZXjgYTjgIIiLCJzdW1tYXJ5Ijoi5oiQ5pyo" +
+      "56We56S+6Leh44Gu5aKD5YaF44Gr5q6L44KL44CB56We5pyo44Go5Lyd44GI44KJ44KM44Gm44GN" +
+      "44Gf5py95pyo44Gr5a6/44KL5oaR54mp44Gn44GC44KL44CC5py95pyo44Gu5YmN44Gn6aGY44GE" +
+      "5LqL44KS44GX44Gf6ICF44Gv44CB6aGY44GE44GM5Y+244Gj44Gf44Go5by344GP5L+h44GY6L68" +
+      "44KA44CC5a6f6Zqb44Gr44Gv6aGY44GE44Gv5a6f54++44GX44Gm44GK44KJ44Ga44CB5ZGo5Zuy" +
+      "44Gu5oyH5pGY44KS5Y+X44GR44Gm44KC5pys5Lq644Gv55CG6Kej44Gn44GN44Gq44GE44CC6KqN" +
+      "6K2Y44G444Gu5bmy5riJ44GM5by344GP44CB6YCy6KGM44GX44Gf6ICF44Gv44CM5oiQ44Gj44Gf" +
+      "44CN44Go57mw44KK6L+U44GX5aOw44KS5LiK44GS44CB57K+56We44Gu5Z2H6KGh44KS5aSx44Gj" +
+      "44Gm6Ieq5q2744Gr6Iez44KL5L6L44GM5aCx5ZGK44GV44KM44Gm44GE44KL44CCIiwiZGlzcG9z" +
+      "aXRpb24iOiLlooPlhoXjgpLlsIHpjpbjgZfjgIHmnL3mnKjjgbjjga7mjqXov5HjgajnpYjpoZjj" +
+      "gpLmraLjgoHjgovjgZPjgajjgpLlhKrlhYjjgZnjgovjgILpoZjjgYTkuovjgpLjgZfjgZ/nlpHj" +
+      "gYTjga7jgYLjgovogIXjgavjgaTjgYTjgabjga/jgIHlronlhajnorrkv53jgajljLvnmYLmqZ/p" +
+      "lqLjgajjga7pgKPmkLrjgpLlhYjjgavooYzjgYTjgIHmnKzkurrjga7oqo3orZjjgpLlkKblrprj" +
+      "gZnjgovoqqzlvpfjgavpoLzjgonjgarjgYTjgILmnL3mnKjoh6rkvZPjga7np7voqK3jgoTlh6bl" +
+      "iIbjga/jgIHlvbHpn7/jga7nr4Tlm7LjgYzop6PmmI7jgZXjgozjgovjgb7jgafooYzjgo/jgarj" +
+      "gYTjgIIiLCJ3ZWFrbmVzcyI6IuacieWKueOBquWvvuWHpuOBr+eiuuiqjeOBleOCjOOBpuOBhOOB" +
+      "quOBhOOAgumhmOOBhOS6i+OCkuWPo+OBq+OBl+OBquOBhOOBk+OBqOOAgeacveacqOOBuOi/keOB" +
+      "peOBi+OBquOBhOOBk+OBqOOBjOOAgeePvuaZgueCueOBp+eiuuiqjeOBleOCjOOBpuOBhOOCi+S6" +
+      "iOmYsuetluOBp+OBguOCi+OAgiIsImNvbnRhaW5tZW50IjpbIuWig+WGheOBruWwgemOlueKtuaF" +
+      "i+OCkuWkluWRqOOBi+OCieeiuuiqjeOBmeOCi+OBk+OBqOOAgiIsIuacveacqOOBruWJjeOBp+mh" +
+      "mOOBhOS6i+OChOeliOmhmOOBq+mhnuOBmeOCi+ihjOeCuuOCkuihjOOCj+OBquOBhOOBk+OBqOOA" +
+      "giIsIumhmOOBhOOBjOWPtuOBo+OBn+OBqOS4u+W8teOBmeOCi+iAheOCkueiuuiqjeOBl+OBn+Wg" +
+      "tOWQiOOBr+OAgemhmOOBhOOBruWGheWuueOCkuiBnuOBjeWHuuOBmeWJjeOBq+WuieWFqOOCkuei" +
+      "uuS/neOBl+OAgeaLheW9k+mDqOe9suOBqOWMu+eZguapn+mWouOBuOmAo+e1oeOBmeOCi+OBk+OB" +
+      "qOOAgiIsIuOAjOaIkOOBo+OBn+OAjeOBqOOBhOOBhueZuuWjsOOChOW8t+OBhOiIiOWlruOBjOiq" +
+      "jeOCgeOCieOCjOOCi+WgtOWQiOOBr+OAgeiHquWCt+OBruWFhuWAmeOBqOOBl+OBpuebtOOBoeOB" +
+      "q+S/neitt+OBmeOCi+OBk+OBqOOAgiJdLCJkZXNjcmlwdGlvbiI6IuacveacqOOBr+e0oOadkOOB" +
+      "jOeJueWumuOBp+OBjeOBmuOAgemAmuW4uOOBruaoueacqOOBqOOBr+eVsOOBquOCi+OAgeW9ouWu" +
+      "ueOBl+OBjOOBn+OBhOiJsuOCkuOBl+OBpuOBhOOCi+OAgumhmOOBhOS6i+OCkuOBl+OBn+acrOS6" +
+      "uuOBruS4lueVjOOBp+OBr+mhmOOBhOOBjOWPtuOBo+OBn+eKtuaFi+OBjOaIkOeri+OBl+OBpuOB" +
+      "iuOCiuOAgeWPtuOBo+OBpuOBhOOCjOOBsOimi+OBiOOCi+OBr+OBmuOBruOCguOBruOBjOimi+OB" +
+      "iOOCi+OBqOiotOOBiOOCi+OAguaknOafu+OBp+OBr+OAgeWun+mam+OBq+imi+OBpuOBhOOCi+Wg" +
+      "tOWQiOOBqOWQjOanmOOBruiEs+azouWPjeW/nOOBjOeiuuiqjeOBleOCjOOBn+S+i+OBjOOBguOC" +
+      "i+OAguWPjeiovOOCkuekuuOBleOCjOOBpuOCguiqjeitmOOBr+aUueOBvuOCieOBquOBhOOAgiIs" +
+      "Im9yaWdpbiI6IuWig+WGheOBruacveacqOOBr+elnuacqOOBqOOBl+OBpuS8neOBiOOCieOCjOOB" +
+      "puOBjeOBn+OAgumhmOOBhOS6i+OBq+OBvuOBpOOCj+OCi+iiq+Wus+OBjOe2muOBhOOBn+OBk+OB" +
+      "qOOBi+OCieiqv+afu+OBjOihjOOCj+OCjOOAgeiqjeitmOOBuOOBruW5sua4ieOBr+acveacqOOB" +
+      "neOBruOCguOBruOBp+OBr+OBquOBj+OAgeOBneOBk+OBq+Wuv+OCi+acrOWAi+S9k+OBq+OCiOOC" +
+      "i+OCguOBruOBqOWIpOaWreOBleOCjOOBn+OAguaIkOeri+OBrue1jOe3r+OBr+ino+aYjuOBleOC" +
+      "jOOBpuOBhOOBquOBhOOAgiIsImNhdXRpb24iOiLmnKzkurrjga7kuLvlvLXjgpLomZrlgb3jgajj" +
+      "gZfjgabmibHjgo/jgarjgYTjgZPjgajjgILmnKzkurrjgavjgajjgaPjgabjga/poZjjgYTjgYzl" +
+      "j7bjgaPjgZ/nirbmhYvjgYznj77lrp/jgajjgZfjgabmiJDnq4vjgZfjgabjgYrjgorjgIHlvLfj" +
+      "gYTlkKblrprjga/mt7fkubHjgpLmt7HjgoHjgovloLTlkIjjgYzjgYLjgovjgILplqLkv4LogIXj" +
+      "gbjjga7oqqzmmI7jga/jgIHmi4XlvZPpg6jnvbLjgajljLvnmYLmqZ/plqLjga7pgKPmkLrjga7j" +
+      "goLjgajjgafooYzjgYbjgZPjgajjgIIiLCJhZGRlbmRhIjpbIuijnOmBujHvvIgyMjI2LTEyLTI0" +
+      "77yJ772c6aGY44GE44Gu5YaF5a6544Go5b2x6Z+/44Gu5by344GV44Go44Gu6Zai5L+C44Gv56K6" +
+      "6KqN44GV44KM44Gm44GE44Gq44GE44CC5YaF5a6544Gu5aaC5L2V44Gr44GL44GL44KP44KJ44Ga" +
+      "44CB5py95pyo44Gu5YmN44Gn44Gu56WI6aGY44Gv56aB5q2i44GZ44KL44CCIl19LHsiaWQiOiJF" +
+      "WC1DMDIiLCJuYW1lIjoi44Ki44Of44OA5qeYIiwieW9taSI6IuOBguOBv+OBoOOBleOBviIsInR5" +
+      "cGUiOiLnpZ7mgKciLCJzdWIiOiLnianmgKciLCJkYW5nZXIiOiLpq5giLCJzdGF0dXMiOiLlsIHl" +
+      "jbDlr77osaEiLCJzaXRlIjoi5oaR54mp566h55CG6YOoIOeuoeeQhuWAieW6qyIsImFyZWEiOiLm" +
+      "nKzluoHnrqHnkIblgInluqsiLCJyZWdpb24iOiLplqLmnbEiLCJkZXB0Ijoi5oaR54mp566h55CG" +
+      "6YOoIOeuoeeQhuiqsiIsInRlYW0iOiLnpa3npYDpg6gg56Wt56WA44O76Y6u6K236Kqy77yI56uL" +
+      "5Lya44GE77yJIiwibGFzdFNlZW4iOiIyMjI2LTEyLTIyIiwiZ3JhZGUiOiLkuZnvvIjopoHnm6Po" +
+      "ppbvvIkiLCJjYXNlU2l0ZSI6IiIsIm5leHRBY3Rpb24iOiLnrqHnkIblgInluqvjgavjgYrjgZHj" +
+      "govlsIHljbDnirbmhYvjgajlh7rlhaXjgoroqJjpjLLjgpLnorroqo3jgZfjgIHlsIHljbDlhbfj" +
+      "gavmkI3lgrfjgoTnlbDluLjjgYzjgarjgYTjgYvngrnmpJzjgZfjgabjgY/jgaDjgZXjgYTjgIIi" +
+      "LCJzdW1tYXJ5Ijoi5a6X5pWZ5rOV5Lq644OK44OB44Ol44Op44Or44Op44Kk44OV44Gu5pa96Kit" +
+      "44Gr6Kit44GR44KJ44KM44Gf56We5q6/44Gr6aO+44KJ44KM44Gm44GE44Gf44CB5q2j5L2T5LiN" +
+      "5piO44Gu56We5YOP44Gn44GC44KL44CC5L+h6ICF44Gv5pys5YCL5L2T44KS44Ki44Of44OA5qeY" +
+      "44Go5ZG844KT44Gn44GE44Gf44CC5pWw5bm05YmN44Gr5ZCM5Zuj5L2T44Gn6ZuG5Zuj6J6N6Kej" +
+      "5q275LqL5Lu244GM55m655Sf44GX44CB5aSa5pWw44Gu5L+h6ICF44Gu6Lqr5L2T44GM5L2V44KJ" +
+      "44GL44Gu5omL5q6144Gn6J6N6Kej44GX44Gm5q275Lqh44GX44Gf44CC54++5Zyo5a2Y5ZG944GX" +
+      "44Gm44GE44KL44Gu44Gv44CB5b2T5pmC44Ko44Oz44K444Kn44Or44Go5ZG844Gw44KM44Gm5bSH" +
+      "44KB44KJ44KM44Gm44GE44Gf5YWD5L+h6ICF5pWw5ZCN44Gu44G/44Gn44GC44KL44CC5pys5YCL" +
+      "5L2T44Gv56Wt56WA6YOo44Gr44KI44KK5rWE5YyW44Go5bCB5Y2w44GM6KGM44KP44KM44CB54++" +
+      "5Zyo44Gv5oaR54mp566h55CG6YOo44Gu566h55CG5YCJ5bqr44Gr5L+d566h44GV44KM44Gm44GE" +
+      "44KL44CCIiwiZGlzcG9zaXRpb24iOiLmtYTljJbjgajlsIHljbDjgpLntq3mjIHjgZfjgZ/jgb7j" +
+      "gb7nrqHnkIblgInluqvjgafkv53nrqHjgZfjgIHnp7vli5XjgIHlhazplovjgIHmkq7lvbHjgpLo" +
+      "oYzjgo/jgarjgYTjgILlsIHljbDnirbmhYvjga7norroqo3jga/jgIHnpa3npYDpg6jjga7nq4vk" +
+      "vJrjgYTjga7jgoLjgajjgaflrprmnJ/nmoTjgavooYzjgYbjgILkuovku7bjgajjga7plqLkv4Lj" +
+      "gYzop6PmmI7jgZXjgozjgovjgb7jgafjgIHlh6bliIbjgoTlho3mtYTljJbjga7opoHlkKbjga/l" +
+      "iKTmlq3jgZfjgarjgYTjgIIiLCJ3ZWFrbmVzcyI6IuacieWKueOBquWvvuWHpuOBr+eiuuiqjeOB" +
+      "leOCjOOBpuOBhOOBquOBhOOAguelreelgOmDqOOBq+OCiOOCi+a1hOWMluOBqOWwgeWNsOOBruW+" +
+      "jOOBr+OAgeS/neeuoeWgtOaJgOOBp+OBrueVsOW4uOOBr+eiuuiqjeOBleOCjOOBpuOBhOOBquOB" +
+      "hOOBjOOAgeWGjeeZuuOBruadoeS7tuOBr+S4jeaYjuOBp+OBguOCi+OAgiIsImNvbnRhaW5tZW50" +
+      "IjpbIuWwgeWNsOWFt+OBruaQjeWCt+OChOeVsOW4uOOBjOOBquOBhOOBi+OAgeelreelgOmDqOOB" +
+      "rueri+S8muOBhOOBruOCguOBqOOBp+eiuuiqjeOBmeOCi+OBk+OBqOOAgiIsIuelnuWDj+OBuOaL" +
+      "neekvOOChOeliOmhmOOBq+mhnuOBmeOCi+ihjOeCuuOCkuihjOOCj+OBquOBhOOBk+OBqOOAgiIs" +
+      "Iuenu+WLleOChOWFrOmWi+OAgeaSruW9seOBr+aLheW9k+mDqOe9suOBruioseWPr+OBquOBj+ih" +
+      "jOOCj+OBquOBhOOBk+OBqOOAgiIsIueuoeeQhuWAieW6q+OBruWHuuWFpeOCiuiomOmMsuOBq+S4" +
+      "jeWvqeOBqueCueOBjOOBguOCi+WgtOWQiOOBr+OAgeelnuWDj+OBuOi/keOBpeOBi+OBmuaLheW9" +
+      "k+mDqOe9suOBuOWgseWRiuOBmeOCi+OBk+OBqOOAgiJdLCJkZXNjcmlwdGlvbiI6IuelnuWDj+OB" +
+      "q+OBr+OBguOCieOChuOCi+Wul+aVmeOBruaEj+WMoOOBjOWPluOCiuWFpeOCjOOCieOCjOOBpuOB" +
+      "iuOCiuOAgeOBqeOBruS/oeS7sOOBq+eUseadpeOBmeOCi+OCguOBruOBi+eJueWumuOBp+OBjeOB" +
+      "quOBhOOAguODiuODgeODpeODqeODq+ODqeOCpOODleOBr+S6uumWk+OBruiHqueEtuOBqueUn+WR" +
+      "veOCkuWuiOOCi+OBk+OBqOOCkuaOsuOBkuOBn+S7j+aVmeezu+OBruOCu+ODn+ODiuODvOWbo+S9" +
+      "k+OBp+OAgeS/oeiAheOBr+WGjeeUn+WMu+eZguOChOS9k+WGheODgeODg+ODl+OBruWIqeeUqOOA" +
+      "geS6uuW3peWtkOWuruOBq+OCiOOCi+WmiuWooOOCkueUn+WRveWAq+eQhuOBq+WPjeOBmeOCi+OB" +
+      "qOOBl+OBpuaLkuWQpuOBl+OAgemHjeevpOOBqumanOWus+OCkuaMgeOBpOWtkOOBqeOCguOCkuOC" +
+      "qOODs+OCuOOCp+ODq+OBqOWRvOOCk+OBp+W0h+OCgeOBpuOBhOOBn+OAguWtmOWRveOBmeOCi+WF" +
+      "g+S/oeiAheOBruiovOiogOOBq+OBr+efm+ebvuOBjOWkmuOBj+OAgeS6i+S7tuOBrumam+OBq+S9" +
+      "leOBjOi1t+OBjeOBpuOBhOOBn+OBi+OBr+aYjueiuuOBp+OBr+OBquOBhOOAgiIsIm9yaWdpbiI6" +
+      "IumbhuWbo+iejeino+atu+S6i+S7tuOBruW+jOOBq+elnuauv+OBi+OCieWbnuWPjuOBleOCjOOA" +
+      "geelreelgOmDqOOBq+OCiOOCi+a1hOWMluOBqOWwgeWNsOOCkue1jOOBpueuoeeQhuWAieW6q+OB" +
+      "uOenu+OBleOCjOOBn+OAguelnuWDj+OBrueUseadpeOBqOOAgeS6i+S7tuOBqOOBrumWouS/guOB" +
+      "r+ino+aYjuOBleOCjOOBpuOBhOOBquOBhOOAgiIsImNhdXRpb24iOiLkv6HogIXjga7lkbznp7Dj" +
+      "goTmlZnnvqnjgpLjgIHoqJjpjLLjgoToqqzmmI7jga7kuK3jgafjgZ3jga7jgb7jgb7liY3mj5Dj" +
+      "gajjgZfjgarjgYTjgZPjgajjgILlrZjlkb3jgZnjgovlhYPkv6HogIXjgbjjga7ogZ7jgY3lj5bj" +
+      "gorjga/jgIHkvZPoqr/jgajmhI/lkJHjgpLnorroqo3jgZfjgZ/jgYbjgYjjgafjgIHplqLkv4Lm" +
+      "qZ/plqLjgajpgKPmkLrjgZfjgabooYzjgYbjgZPjgajjgILlsIHljbDlhbfjga7nlbDluLjjgpLn" +
+      "orroqo3jgZfjgZ/loLTlkIjjga/jgIHjgZ3jga7loLTjgafnm7TjgZ3jgYbjgajjgZvjgZrot53p" +
+      "m6LjgpLlj5bjgaPjgabloLHlkYrjgZnjgovjgZPjgajjgIIiLCJhZGRlbmRhIjpbIuijnOmBujHv" +
+      "vIgyMjI2LTEyLTIy77yJ772c6ZuG5Zuj6J6N6Kej5q275LqL5Lu244Gu5YWo5a6544Gv6Kej5piO" +
+      "44GV44KM44Gm44GE44Gq44GE44CC5a2Y5ZG944GZ44KL5YWD5L+h6ICF44Gu6Ki86KiA44Gv44CB" +
+      "55+b55u+44GZ44KL6YOo5YiG44KC5ZCr44KB44Gm44Gd44Gu44G+44G+6KiY6Yyy44GZ44KL44GT" +
+      "44Go44CCIl19XX0=";
+const confirmRecordsSeed = () => {
+  const sites = confirmOnlyCaseSites();
+  const targets = confirmOnlyTargets();
+  if(sites.length || targets.length)
+    return { sites:sites, targets:targets };
+  try{
+    const binary = atob(CONFIRM_RECORDS_ENCODED);
+    const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+    const parsed = JSON.parse(new TextDecoder("utf-8").decode(bytes));
+    return { sites:Array.isArray(parsed.sites) ? parsed.sites : [],
+      targets:Array.isArray(parsed.targets) ? parsed.targets : [] };
+  }catch(e){ return { sites:[], targets:[] }; }
 };
 const effectiveArchiveStatus = r => hyakkiSurgeOn()? "活発化中": r.status;
 function hyakkiSurgeBannerHtml(kind){
@@ -13084,6 +13609,86 @@ if(removedRelatedField && participantUser && isOperator()
 PARTICIPANTS.forEach(p => { delete p.dept; delete p.division; delete p.role;
   delete p.password; });
 /* 職員向けの初期登録・改名移行は公開用HTMLに含めない */
+/* 確認用だけの記録6件を、運営者ログイン時に共有データの
+   事案サイト・処置対象憑物として一度だけ登録し、公開側でも
+   使える記録にする。初期表示の1件だけを表示する側にし、残りは
+   非公開で伏せて登録する（運営画面で表示・非表示を操作できる）。
+   既に同じ名称・旧名称の記録がある場合は重複させず、その記録の
+   表示状態にも触れない。登録済みの印を残し、後から運営者が
+   伏せたり消したりした記録は戻さない。この処理は公開用HTMLの
+   書き出しで除かれる区画の外に置く。 */
+if(participantUser && isOperator() && CASE_SITES.length
+    && TARGET_TSUKIMONO.length && SITE_REGISTRY
+    && !SITE_REGISTRY.confirmRecordsRegistered22261226){
+  const seed = confirmRecordsSeed();
+  const existsIn = (list, record) => list.some(item => item
+    && (normalizeWatchName(item.name) === normalizeWatchName(record.name)
+      || (Array.isArray(item.formerNames) && item.formerNames.some(n =>
+        normalizeWatchName(n) === normalizeWatchName(record.name)))));
+  const nextNo = (list, prefix) => {
+    let maxNo = 0;
+    list.forEach(item => {
+      const m = String((item && item.id) || "")
+        .match(new RegExp("^" + prefix + "-(\\d+)$"));
+      if(m) maxNo = Math.max(maxNo, Number(m[1]));
+    });
+    return maxNo + 1;
+  };
+  const idMap = {};
+  const newSites = [];
+  seed.sites.forEach(siteSeed => {
+    if(!siteSeed || !siteSeed.name) return;
+    const existing = CASE_SITES.find(item => item
+      && (normalizeWatchName(item.name)
+          === normalizeWatchName(siteSeed.name)
+        || (Array.isArray(item.formerNames) && item.formerNames.some(n =>
+          normalizeWatchName(n) === normalizeWatchName(siteSeed.name)))));
+    if(existing){
+      if(siteSeed.id) idMap[siteSeed.id] = existing.id;
+      return;
+    }
+    const record = Object.assign({}, siteSeed, {
+      id:"SITE-" + String(nextNo(CASE_SITES.concat(newSites), "SITE"))
+        .padStart(3, "0") });
+    delete record.confirmOnly;
+    if(watchRecordOrder(record) === 0){
+      record.businessVisible = true;
+      delete record.draft;
+    }else{
+      record.draft = true;
+      delete record.businessVisible;
+    }
+    if(siteSeed.id) idMap[siteSeed.id] = record.id;
+    newSites.push(record);
+  });
+  newSites.slice().reverse().forEach(record => {
+    CASE_SITES.unshift(record);
+    if(typeof syncAssignNewOrder === "function")
+      syncAssignNewOrder(CASE_SITES, record, 0);
+  });
+  const newTargets = [];
+  seed.targets.forEach(targetSeed => {
+    if(!targetSeed || !targetSeed.name) return;
+    if(existsIn(TARGET_TSUKIMONO.concat(newTargets), targetSeed)) return;
+    const record = Object.assign({}, targetSeed, {
+      id:"EX-" + String(nextNo(TARGET_TSUKIMONO.concat(newTargets), "EX"))
+        .padStart(5, "0"),
+      draft:true });
+    delete record.confirmOnly;
+    delete record.businessVisible;
+    if(record.caseSite && idMap[record.caseSite])
+      record.caseSite = idMap[record.caseSite];
+    newTargets.push(record);
+  });
+  newTargets.slice().reverse().forEach(record => {
+    TARGET_TSUKIMONO.unshift(record);
+    if(typeof syncAssignNewOrder === "function")
+      syncAssignNewOrder(TARGET_TSUKIMONO, record, 0);
+  });
+  SITE_REGISTRY.confirmRecordsRegistered22261226 = true;
+  SITE_REGISTRY.watchVisibleSiteRegistered22261226 = true;
+  if(typeof scheduleSync === "function") scheduleSync(0);
+}
 /* 採用情報の勤務時間は1日8時間・週40時間で、一般的な短時間
    勤務制度の対象外であることを、勤務条件と職員の声に置いた。
    共有データに旧い文面がそのまま残っている場合だけ新しい文面へ
@@ -15787,7 +16392,8 @@ dangerRank(a.danger)-dangerRank(b.danger) || b.lastSeen.localeCompare(a.lastSeen
 const idx = sorted.findIndex(x=>x.id===r.id);
 const prev = idx > 0? sorted[idx-1]: null;
 const next = idx >= 0 && idx < sorted.length-1? sorted[idx+1]: null;
-const relatedSite = effectiveCaseSites().find(s=>s.id===r.caseSite);
+const relatedSite = effectiveCaseSites()
+.find(s=>s.id===r.caseSite && isWatchVisibleRecord(s));
 const pins = effectiveTargets().map(t=>({
 region:t.region || "全国・電脳", danger:t.danger, ...targetPinPos(t),
 label:t.name + "（危険度" + t.danger + "）",
@@ -16135,7 +16741,7 @@ return '<div class="so-bar-row"><span>'+esc(st)+'</span>'
 }
 function caseBaseFiltered(){
 const kw = caseSearch.keyword.trim();
-return effectiveCaseSites().filter(s =>
+return effectiveCaseSites().filter(isWatchVisibleRecord).filter(s =>
 (caseSearch.activity==="すべて" || siteActivity(s)===caseSearch.activity) &&
 (caseSearch.kind==="すべて" || s.kind.split("［")[0]===caseSearch.kind) &&
 (caseSearch.danger==="すべて" || s.danger===caseSearch.danger) &&
@@ -16160,7 +16766,7 @@ base.forEach(s=>{
 if(counts[s.region] !== undefined) counts[s.region]++;
 if((s.danger==="特" || s.danger==="高") && urgent[s.region] !== undefined) urgent[s.region]++;
 });
-const pins = effectiveCaseSites().map(s=>({
+const pins = effectiveCaseSites().filter(isWatchVisibleRecord).map(s=>({
 region:s.region, danger:s.danger, id:s.id, ...sitePinPos(s),
 label:s.name + "（危険度" + s.danger + "）",
 cls:(!baseIds.has(s.id) || (caseSearch.region!=="すべて" && s.region!==caseSearch.region))? "dim": ""
@@ -16219,13 +16825,16 @@ return '<article class="tsukimono-card danger-'+esc(s.danger)+'">'
 }
 /* 事案サイト詳細ページ（処置対象憑物と同様、特別管理手順・補遺まで） */
 function caseSiteDetailHtml(s){
-const sorted = [...effectiveCaseSites()].sort((a,b)=>
+if(!isWatchVisibleRecord(s))
+return '<div class="chip-row"><button type="button" class="chip" data-case-back>← 監視業務へ戻る</button></div>'
++ '<div class="news-empty">この対象の詳細は見つかりませんでした。一覧へ戻ってください。</div>';
+const sorted = effectiveCaseSites().filter(isWatchVisibleRecord).sort((a,b)=>
 dangerRank(a.danger)-dangerRank(b.danger) || (b.updated||"").localeCompare(a.updated||""));
 const idx = sorted.findIndex(x=>x.id===s.id);
 const prev = idx > 0? sorted[idx-1]: null;
 const next = idx >= 0 && idx < sorted.length-1? sorted[idx+1]: null;
 const relatedTarget = effectiveTargets().find(t=>t.caseSite===s.id);
-const pins = effectiveCaseSites().map(x=>({
+const pins = effectiveCaseSites().filter(isWatchVisibleRecord).map(x=>({
 region:x.region, danger:x.danger, ...sitePinPos(x),
 label:x.name + "（危険度" + x.danger + "）",
 cls:x.id===s.id? "": "faint", current:x.id===s.id
@@ -17853,6 +18462,9 @@ function approveReport(report, publish, comment){
     if(publish){
       record.businessPeriodStart = requestPeriod().start;
       record.businessApprovedTs = Date.now();
+      /* 承認して業務へ出したサイトは、対象期間が変わっても
+         監視業務に出続ける（運営が非公開に戻すまで） */
+      record.businessVisible = true;
     }else record.draft = true;
     CASE_SITES.unshift(record);
     syncAssignNewOrder(CASE_SITES, record, 0);
@@ -17937,9 +18549,12 @@ return '<div class="intra-page-head"><h1>'+esc(pv("portal-operator","title"))+'<
    別ページで数件ずつ掲載する。対象は3日間を一期間として
    定め、期間中は同一対象が続くため、「本日の依頼業務」とは
    呼ばない。詳細データ自体は共有データに残し、運営者は各ページ
-   からテキストで書き出せる。選定は対象期間の開始日と番号から
-   決定的に行い、同じ期間は全員に同じ対象が掲載される。
-   危険度が高いものほど選ばれやすい。
+   からテキストで書き出せる。処置対象の選定は対象期間の開始日と
+   番号から決定的に行い、同じ期間は全員に同じ対象が掲載される。
+   危険度が高いものほど選ばれやすい。事案サイトは当面、
+   表示対象の4件だけを監視業務・定期確認に掲載し、ほかの事案サイトは
+   監視業務・定期確認の対象に出さない（データは消さず、
+   運営者編集画面では確認できる）。
    ============================================================ */
 const REQUEST_PERIOD_DAYS = 3;
 function requestPeriod(){
@@ -17994,21 +18609,58 @@ function periodPickWithApproved(list, kind, count){
     periodPick(rest, kind, Math.max(0, count - approved.length)));
 }
 function currentRequests(){
-  const archivePool = ARCHIVE_RECORDS.filter(r =>
-    !r.draft && (r.status === "定期確認" || r.status === "封印維持"));
-  /* 確認用だけの記録は、記事を確認できるよう常に対象の先頭に置く。
-     共有データの記録は通常どおり期間ごとに選ぶ。 */
+  /* 処置対象は従来どおり、確認用だけの記録を先頭に置き、
+     共有データの記録は期間ごとに選ぶ。ただし表示対象の
+     3件目に当たる処置対象憑物は、期間選定で外れても
+     処置業務に表示する（件数は従来どおりに保つ）。 */
   const confirmTargets = effectiveTargets().filter(r => r.confirmOnly);
-  const confirmSites = effectiveCaseSites().filter(s => s.confirmOnly);
   const targetPool = effectiveTargets().filter(r => !r.confirmOnly);
-  const sitePool = effectiveCaseSites().filter(s => !s.confirmOnly);
+  /* 名称の表記を訂正しても、旧名称欄の旧名で固定対象として拾う。
+     非公開で伏せた場合は effectiveTargets から外れるため出ない。 */
+  const pinnedTarget = targetPool.find(r => watchRecordOrder(r) === 2)
+    || null;
+  /* 運営者が表示に回した処置対象も、期間選定で外れても出す */
+  const explicitTargets = targetPool.filter(r =>
+    r.businessVisible === true && r !== pinnedTarget);
+  const restTargetPool = targetPool.filter(r =>
+    r !== pinnedTarget && !explicitTargets.includes(r));
+  const fixedTargets = (pinnedTarget ? [pinnedTarget] : [])
+    .concat(explicitTargets);
+  const targetSlots = Math.max(0,
+    3 - confirmTargets.length - fixedTargets.length);
+  const pickedTargets = fixedTargets
+    .concat(periodPickWithApproved(restTargetPool, "target", targetSlots));
+  /* 事案サイトは、初期表示の対象と、運営者が非公開チェックを
+     外して表示に回した対象を、初期表示の順→名称順にすべて出す。
+     同じ名称（表記ゆれを含む）の記録が複数ある場合は、共有データ
+     側を優先して重複させない。非公開で伏せた記録は出さない。 */
+  const dedupeByName = list => {
+    const byName = new Map();
+    list.forEach(item => {
+      const key = normalizeWatchName(item.name) || String(item.id || "");
+      const prev = byName.get(key);
+      if(!prev || (prev.confirmOnly && !item.confirmOnly)
+          || (!prev.businessVisible && item.businessVisible
+            && !!prev.confirmOnly === !!item.confirmOnly))
+        byName.set(key, item);
+    });
+    return Array.from(byName.values());
+  };
+  const watchSort = (a, b) => {
+    const oa = watchRecordOrder(a), ob = watchRecordOrder(b);
+    const ra = oa >= 0 ? oa : 100, rb = ob >= 0 ? ob : 100;
+    return ra - rb
+      || String(a.name || "").localeCompare(String(b.name || ""), "ja")
+      || String(a.id || "").localeCompare(String(b.id || ""));
+  };
+  const sites = dedupeByName(
+    effectiveCaseSites().filter(isWatchVisibleRecord)).sort(watchSort);
+  const archive = dedupeByName(ARCHIVE_RECORDS
+    .filter(r => r && !r.draft && isWatchVisibleRecord(r))).sort(watchSort);
   return {
-    targets:confirmTargets.concat(periodPickWithApproved(targetPool,
-      "target", Math.max(0, 3 - confirmTargets.length))),
-    sites:confirmSites.concat(periodPickWithApproved(sitePool,
-      "site", Math.max(0, 3 - confirmSites.length))),
-    archive:periodPick(archivePool.length ? archivePool
-      : ARCHIVE_RECORDS.filter(r => !r.draft), "archive", 1)
+    targets:confirmTargets.concat(pickedTargets),
+    sites:sites,
+    archive:archive
   };
 }
 const watchCount = () => {
@@ -18132,7 +18784,10 @@ function portalRequestDetailHtml(){
     : v.kind === "site"
     ? effectiveCaseSites().find(site => site.id === v.id)
     : ARCHIVE_RECORDS.find(r => !r.draft && r.id === v.id);
-  if(!item){
+  /* 表示対象でない事案サイト・書庫記録の詳細は、通常導線からは
+     開けない（運営者編集画面では確認できる） */
+  if(!item || ((v.kind === "site" || v.kind === "archive")
+      && !isWatchVisibleRecord(item))){
     return back + '<div class="news-empty">この対象の詳細は見つかりませんでした。一覧へ戻ってください。</div>'
       + portalMsgHtml();
   }
@@ -18242,7 +18897,8 @@ const REQUEST_FIELD_LABELS = {
   containment:"特別処置手順", description:"詳細説明", phenomena:"主な現象",
   history:"経緯", origin:"発見経緯", entry:"入域条件・装備",
   caution:"注意事項", addenda:"補遺", classification:"分類",
-  draft:"非公開（下書き）", sourceReport:"事案報告番号",
+  draft:"非公開（下書き）", businessVisible:"監視業務・処置業務への表示",
+  sourceReport:"事案報告番号",
   reporterName:"報告者", reporterId:"報告者の登録番号",
   submittedDate:"報告日", operatorComment:"運営コメント",
   approvedId:"承認時に作った記録の番号", wishStatus:"処置区分（希望）",
@@ -18268,6 +18924,8 @@ function requestRecordText(item){
       lines.push(label + "：" + JSON.stringify(value));
     }else if(key === "draft"){
       if(value) lines.push(label + "：表示しない（運営の編集画面でのみ見えます）");
+    }else if(key === "businessVisible"){
+      if(value) lines.push(label + "：表示する（運営が表示に回した対象）");
     }else lines.push(label + "：" + String(value));
   });
   return lines.join("\n");
@@ -19188,6 +19846,8 @@ const EDITOR_SETS = [
       grade:"乙（要監視）", caseSite:"", containment:[], description:"", origin:"", addenda:[] }),
     fields:[
       draftField("チェックしている間は、処置業務の対象に選ばれません。書き貯めておいて、表示するときにチェックを外してください。"),
+      {key:"businessVisible", label:"処置業務に表示する", type:"check", wide:true,
+        hint:"チェックすると処置業務に出ます。外すと、期間ごとの選定で選ばれたときだけ出ます。"},
       {key:"id", label:"対象番号", hint:"重複できません。例：EX-00917"},
       {key:"name", label:"呼称", hint:"「」は付けません。"},
       {key:"formerNames", label:"旧呼称（業務連絡の旧表記）", type:"lines", rows:2, wide:true,
@@ -19231,6 +19891,8 @@ const EDITOR_SETS = [
       grade:"丙（管理可能）", nextAction:"", addenda:[] }),
     fields:[
       draftField("チェックしている間は、監視業務の対象に選ばれません。書き貯めておいて、表示するときにチェックを外してください。"),
+      {key:"businessVisible", label:"監視業務に表示する", type:"check", wide:true,
+        hint:"チェックすると監視業務に出ます。外すと出ません（非公開で保存する扱いになります）。"},
       {key:"id", label:"サイト番号", hint:"重複できません。"},
       {key:"name", label:"名称", hint:"「〇〇の〇〇」形に寄せすぎず、複合語・旧〇〇・〇〇跡・区画名など形にばらつきを持たせてください。"},
       {key:"formerNames", label:"旧名称（業務連絡の旧表記）", type:"lines", rows:2, wide:true,
@@ -19268,6 +19930,8 @@ const EDITOR_SETS = [
       summary:"", history:"", phenomena:"", handling:"", caution:"", addenda:[] }),
     fields:[
       draftField("チェックしている間は、監視業務の定期確認の対象に選ばれません。書き貯めておいて、表示するときにチェックを外してください。"),
+      {key:"businessVisible", label:"定期確認に表示する", type:"check", wide:true,
+        hint:"チェックすると監視業務の定期確認に出ます。外すと出ません（非公開で保存する扱いになります）。"},
       {key:"id", label:"記録番号", hint:"重複できません。例：ARC-0025"},
       {key:"callNo", label:"請求記号", hint:"例：管-建-0142"},
       {key:"name", label:"名称", hint:"「〇〇の〇〇」形に寄せすぎず、複合語・旧〇〇・〇〇跡・区画名など形にばらつきを持たせてください。"},
@@ -19585,8 +20249,15 @@ function editorFieldHtml(field, item, set){
       + (meta && meta.serverId ? "変更する場合のみ入力" : "新しいパスワード") + '">';
   } else
   if(field.type === "check"){
+    /* 表示チェックは、初期表示の対象も含めた実際の表示状態を示す。
+       処置対象は期間選定で出る分を含めず、表示の印だけを示す。 */
+    const checked = field.key === "businessVisible"
+      ? (set && set.key === "targets"
+          ? item.businessVisible === true && !item.draft
+          : isWatchVisibleRecord(item))
+      : !!value;
     return '<div class="ed-field' + (field.wide ? " wide" : "") + '">'
-      + '<label class="ed-check"><input type="checkbox"' + attrs + (value ? " checked" : "") + ">"
+      + '<label class="ed-check"><input type="checkbox"' + attrs + (checked ? " checked" : "") + ">"
       + esc(field.label) + "</label>"
       + (field.hint ? '<p class="hint">' + esc(field.hint) + "</p>" : "")
       + "</div>";
@@ -20256,12 +20927,32 @@ function bindEditor(){
         else if(type === "check") item[key] = el.checked;
         else item[key] = el.value;
       }else{
-        if(type === "check"){
+        if(type === "check" && key === "businessVisible"
+            && ["targets", "caseSites", "archiveRecords"]
+              .includes(set.key)){
+          if(el.checked){
+            item.businessVisible = true;
+            delete item.draft;
+          }else{
+            delete item.businessVisible;
+            /* 初期表示の対象は、非公開にしないと表示から外れない */
+            if(set.key !== "targets" && watchRecordOrder(item) >= 0)
+              item.draft = true;
+            if(set.key === "targets" && watchRecordOrder(item) === 2)
+              item.draft = true;
+          }
+          scheduleSync();
+        }else if(type === "check"){
           /* 非公開のチェックを外したら、印自体を消して表示に戻す。
              事案報告から取り込んだ記録は、その時点で当期間の
              監視業務・処置業務へ出す */
           if(key === "draft" && !el.checked){
             delete item.draft;
+            /* 事案サイト・書庫記録は、非公開チェックを外した時点で
+               監視業務・定期確認へ出す印を付ける（初期表示の対象で
+               なくても、運営者の操作どおりに表示される）。 */
+            if(["caseSites", "archiveRecords"].includes(set.key))
+              item.businessVisible = true;
             if(["targets", "caseSites"].includes(set.key)
               && item.sourceReport){
               item.businessPeriodStart = requestPeriod().start;
@@ -20272,6 +20963,11 @@ function bindEditor(){
             }
           }else{
             item[key] = el.checked;
+            /* 非公開に戻したら、表示の印も消して監視業務から外す */
+            if(key === "draft" && el.checked
+              && ["targets", "caseSites", "archiveRecords"]
+                .includes(set.key))
+              delete item.businessVisible;
             if(key === "draft" && el.checked
               && ["targets", "caseSites"].includes(set.key)
               && item.sourceReport){
@@ -20316,6 +21012,14 @@ function bindEditor(){
         if(!isCommonPhraseFormerName(oldName)
             && !item.formerNames.includes(oldName))
           item.formerNames.push(oldName);
+        /* 表示中の事案サイト・書庫記録は、名称を訂正しても
+           監視業務・定期確認から消えないよう表示の印を残す */
+        if(["targets", "caseSites", "archiveRecords"].includes(set.key)
+            && !item.draft
+            && (item.businessVisible === true
+              || watchVisibleOrder(oldName) >= 0
+              || watchRecordOrder(item) >= 0))
+          item.businessVisible = true;
         item.formerNames = item.formerNames
           .filter(n => n && n !== newName);
         scheduleSync(0);
@@ -20459,7 +21163,10 @@ function bindEditor(){
             && list.some(x => x !== copied && x.place === copied.place))
             copied.place += "（複製）";
           /* 複製も、書き換えるまでは表示されないよう非公開から始める */
-          if(DRAFT_SET_KEYS.includes(set.key)) copied.draft = true;
+          if(DRAFT_SET_KEYS.includes(set.key)){
+            copied.draft = true;
+            delete copied.businessVisible;
+          }
           syncAssignNewOrder(list, copied, editorIndex);
           scheduleSync(0);
           editorMsg = DRAFT_SET_KEYS.includes(set.key)
