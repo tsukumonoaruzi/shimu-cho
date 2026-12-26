@@ -8800,7 +8800,16 @@ const NOTICE_NAME_GENERIC = ["番号","一覧","詳細","業務","連絡","対�
   "空き家","廃墟","古民家","閉鎖","施設","建築物","建物","学校",
   "病院","神社","温泉","宿泊","雪山","廃校","避難","誘導","窓口",
   "参道","鳥居","階段","廊下","異常","兆候","周辺","付近","一帯",
-  "全域","内部","外部","入口","出口","安全","跡地"];
+  "全域","内部","外部","入口","出口","安全","跡地","空間","事案",
+  "状態","管理","倉庫","保管庫","結界","標識","災害","帰省","建築",
+  "市街","交通","水辺","森林","山岳","祭祀","電脳","情報性","神性",
+  "霊性","妖性","物性","獣性","異界性","複合性","対策","職員","住民",
+  "関係者","利用者","参拝","祈願","供物","棚卸し","点検","会議",
+  "見直し","体制","方針","注意事項","概要","現象","経緯","所在地",
+  "担当部署","警戒区域","封鎖状態","外周監視","定期巡回","立入禁止",
+  "封印維持","定期確認","記録保存","処置待ち","討伐対象","封印対象",
+  "制圧対象","所在不明","見守り中","封鎖中","調査中","監視中","静穏",
+  "休眠","許可制","閲覧制限","影響範囲","対応班","書架位置"];
 const NOTICE_NAME_GENERIC_EXACT = ["以上","以下","以内","以外","以前",
   "以後","以降","今回","前回","今後","現在","当該","何か","誰か",
   "これ","それ","あれ","こちら","そちら","あちら","ここ","そこ",
@@ -8874,6 +8883,20 @@ function isCommonPhraseFormerName(phrase){
       .test(p)) return true;
   if(p.length >= 8 && /(として|における|に関する|について)/.test(p))
     return true;
+  /* 分類・状態・区域などの行政的な一般名詞の複合語は旧名称ではない。
+     引用された題名（『…』）を含む形は固有名として扱う */
+  if(!/[『「]/.test(p)){
+    if(/サイト/.test(p) && p.length <= 14) return true;
+    if(/(対策官|職員|担当者|関係者|住民|利用者|参拝者)$/.test(p))
+      return true;
+    if(/(状態|区域|空間|施設|事案|体制|手順|方針|注意事項|概要|現象|経緯|所在地|担当部署|影響範囲|対応班|書架位置)$/
+        .test(p) && p.length <= 12) return true;
+    if(/^(各|全国の|管内の|見覚えのない|普段と異なる|存在しないはずの|その他の|新たな|別の)/
+        .test(p)) return true;
+    if(/(や|など|・)/.test(p)
+      && /(空き家|閉鎖|建築|市街|交通|水辺|森林|山岳|祭祀|電脳)/
+        .test(p) && p.length <= 16) return true;
+  }
   /* 部署名（管理課・調査課・特殊事案対策室など） */
   if(p.length <= 10 && /(課|室|部|局|庁)$/.test(p)
     && !/[0-9０-９]/.test(p)) return true;
@@ -8908,9 +8931,14 @@ function propagateNameToNotices(oldName, newName){
      formerNames に残す）。国民向けの報道発表・指定区域・固定文は
      書き換えない。談話室の発言は、その時点の発言として
      書き換えない */
+  /* 分類・担当部署などの欄は、旧名称が入っていても新しい名称へ
+     置き換えず、元の形へ戻す処理に任せる（欄の値が具体名になるため） */
   const skipKeys = ["name","formerNames","id","callNo","caseSite",
     "ownerId","date","updated","lastSeen","lastActivity","designated",
-    "photo","image","icon","avatar"];
+    "photo","image","icon","avatar","dept","department","kind",
+    "siteKind","type","sub","status","access","scale","team","region",
+    "grade","danger","trend","yomi","reading","shelf","cat","priority",
+    "classification","wishStatus","affiliation","manager"];
   const walk = (value, key) => {
     if(skipKeys.includes(key)) return { value:value, count:0 };
     if(typeof value === "string"){
@@ -9061,7 +9089,8 @@ function restoreCorruptedNoticeTexts(){
         && isCommonPhraseFormerName(phrase)){
         badPairs.push({ phrase:phrase, name:record.name, record:record });
         removedFormerNames++;
-      }else if(old) kept.push(old);
+      }else if(old && phrase !== record.name
+        && !kept.includes(old)) kept.push(old);
     });
     if(kept.length !== record.formerNames.length)
       record.formerNames = kept;
@@ -9169,6 +9198,147 @@ function restoreCorruptedNoticeTexts(){
      混入も戻す。混入のない欄の運営者の編集はそのまま残す。
      件名自体が崩れている場合は、日付・種別・発出部署などが
      控えと一致する連絡を同じ連絡として照合する */
+  /* 監視業務・処置業務・定期確認の記録と、業務連絡・登録票など
+     職員側の文面に混ざった具体名を戻すための共通部品。
+     旧名称欄の一般的な言い回しとの対応がすでに消えた後でも、
+     具体名の重複、具体名＋一般語、一般語の位置にある具体名、
+     担当課名への具体名混入といった構造的に明らかな混入は、
+     欄や前後に合う一般的な言い回しへ戻す。具体名が正しく
+     使われている箇所（概要での自称、関係するサイト名など）と、
+     現在の名称自体は書き換えない。戻した件数や具体名は
+     表示も記録もしない */
+  const recordLists = [
+    { list:TARGET_TSUKIMONO, kind:"target" },
+    { list:CASE_SITES, kind:"site" },
+    { list:ARCHIVE_RECORDS, kind:"archive" },
+    { list:(typeof CASE_REPORTS !== "undefined" ? CASE_REPORTS : []),
+      kind:"report" }
+  ];
+  const nameKind = new Map();
+  recordLists.forEach(({list, kind}) => (list || []).forEach(r => {
+    if(r && r.name && !nameKind.has(r.name))
+      nameKind.set(r.name, kind === "report"
+        ? (r.kind === "site" ? "site" : "target") : kind);
+  }));
+  const sortedNames = [...nameKind.keys()]
+    .sort((a, b) => b.length - a.length);
+  const genericForName = name =>
+    nameKind.get(name) === "target" ? "憑物" : "閉鎖施設";
+  const classForName = name =>
+    nameKind.get(name) === "target" ? "憑物" : "建築サイト";
+  const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const structuralProse = (record, text) => {
+    let out = text;
+    /* 別の具体名同士が一般的な列挙の位置に並んでいる形
+       （空き家や閉鎖施設等 → 具体名や具体名等） */
+    sortedNames.forEach(a => {
+      if(!out.includes(a)) return;
+      sortedNames.forEach(b => {
+        if(a === b || !out.includes(b)) return;
+        out = out.replace(new RegExp(
+          escRe(a) + "([や、・])" + escRe(b)
+          + "(?=(等|など|での|への|周辺|付近|一帯|全域|化))", "g"),
+          "空き家や閉鎖施設");
+      });
+    });
+    sortedNames.forEach(name => {
+      if(!out.includes(name)) return;
+      const generic = genericForName(name);
+      const escName = escRe(name);
+      const pairGeneric = nameKind.get(name) === "target"
+        ? "憑物や異常現象" : "空き家や閉鎖施設";
+      out = out.replace(new RegExp(
+        escName + "[や、・と／/]" + escName, "g"), pairGeneric);
+      out = out.replace(
+        new RegExp(escName + "(?:[\\s　・]+)" + escName, "g"), name);
+      out = out.replace(new RegExp(escName + escName, "g"), name);
+      const seg = name.split(/[\s　・]+/)[0];
+      if(seg && seg !== name){
+        out = out.replace(new RegExp(
+          escRe(seg) + "[\\s　・]+" + escName, "g"), name);
+        out = out.replace(new RegExp(
+          escName + "[\\s　・]+" + escRe(seg) + "(?=$|[\\s　・、。])",
+          "g"), name);
+      }
+      /* 一般語の位置にある具体名（各○○、見覚えのない○○など） */
+      out = out.replace(new RegExp(
+        "(各|全国の|管内の|見覚えのない|普段と異なる|存在しないはずの|その他の|新たな|別の|同様の|こうした|そうした|あらゆる|すべての|全ての)"
+          + escName, "g"), "$1" + generic);
+      /* 分類語の後半が具体名になっている形
+         （建築○○→建築サイト、情報性○○→情報性憑物） */
+      out = out.replace(new RegExp(
+        "(建築|市街|交通|水辺|森林|山岳|祭祀|電脳)" + escName, "g"),
+        "$1サイト");
+      out = out.replace(new RegExp(
+        "(情報性|神性|霊性|妖性|物性|獣性|異界性|複合性)" + escName,
+        "g"), "$1憑物");
+      out = out.replace(new RegExp("(閉鎖)" + escName, "g"),
+        "$1施設");
+      /* 担当部署名への具体名混入（憑物管理部 ○○、○○管理課） */
+      out = out.replace(new RegExp(
+        "(憑物管理部|公安部|祭祀部|総務部)[\\s　]+" + escName, "g"),
+        (m, dept) => dept + " " + (dept === "公安部"
+          ? "特殊事案対策室" : dept === "祭祀部" ? "祭祀・鎮護課"
+          : dept === "総務部" ? "総務課" : "管理課"));
+      out = out.replace(new RegExp(
+        escName + "(管理課|調査課|研究課|鎮定課|鎮護課|総務課|対策室)",
+        "g"), "$1");
+      /* 職名・役割の一般語が具体名に置き換わっている形 */
+      out = out.replace(new RegExp(escName + "対策官", "g"),
+        "祀事特殊事案対策官");
+      out = out.replace(new RegExp(
+        escName + "(職員|担当者|関係者)(?=[はがをにの、。])", "g"),
+        "$1");
+      out = out.replace(new RegExp(
+        escName + "化(?=[したするされ]|$|[^一-龯])", "g"),
+        classForName(name) + "化");
+      out = out.replace(new RegExp(
+        escName + "(等|など)(?=で|へ|に|を|が|は|の|、|。|$)", "g"),
+        generic + "$1");
+      out = out.replace(new RegExp(
+        escName + "の(手順|分担|経路|体制|当番|窓口|役割|所管)",
+        "g"), "対応の$1");
+      /* 分類として指定・該当する位置にある具体名 */
+      out = out.replace(new RegExp(
+        escName + "として(指定|扱|記録|分類)", "g"),
+        classForName(name) + "として$1");
+      out = out.replace(new RegExp(
+        escName + "に該当", "g"), classForName(name) + "に該当");
+      out = out.replace(new RegExp(
+        "(施設|場所|区域|対象|本記録|当該記録|当該施設|当該区域)は"
+          + escName + "である", "g"),
+        "$1は" + classForName(name) + "である");
+    });
+    return out;
+  };
+  /* 対応する言い回しが分かっている場合の、職員側本文での戻し方。
+     自分の記録名は概要などで正しく使われるため、一般的な
+     言い回しの位置にあることが明らかな場合だけ戻す。別の記録名は
+     一般的な指示文の中に混ざっている場合も戻す。部署名の言い回しは
+     部署名の位置（部名の後ろ、課名の前）にある場合だけ戻す */
+  const recordFallbackFor = record => (pair, before, after) => {
+    if(pair.phrase.length > 16) return false;
+    if(/(課|室|部)$/.test(pair.phrase))
+      return /(憑物管理部|公安部|祭祀部|総務部)[\s　]$/.test(before)
+        || /^(へ|に|が|は|の|、|。)/.test(after)
+          && /(部|課|室)[\s　]?$/.test(before);
+    if(/(各|全国の|管内の|見覚えのない|普段と異なる|存在しないはずの|その他の|新たな|別の|同様の|こうした|そうした|あらゆる|すべての|全ての|建築|市街|交通|水辺|森林|山岳|祭祀|電脳|情報性|神性|霊性|妖性|物性|閉鎖)$/
+        .test(before))
+      return true;
+    if(/^(等|など|化|が進|を解体|の手順|の分担|の経路|の体制|の当番|の窓口|の役割|へ入|に入|への立入|への入域|として指定|として扱|に該当|である|周辺|付近|一帯|全域)/
+        .test(after)
+      && !/^(周辺|付近|一帯|全域)/.test(after))
+      return true;
+    if(pair.name === (record && record.name)) return false;
+    return /^(での|への|や|、|周辺|付近|一帯|全域)/.test(after);
+  };
+  const fixStaffProse = (record, text, fallback) => {
+    let out = structuralProse(record || { name:"" }, text);
+    if(names.length)
+      out = reverseInText(out, fallback === undefined
+        ? recordFallbackFor(record) : fallback).text;
+    return out;
+  };
   const seedNotices = SEED_STAFF_NOTICES.fresh
     .concat(SEED_STAFF_NOTICES.hyakki1204, [SEED_STAFF_NOTICES.chip]);
   const seedFields = ["date","cat","priority","dept","title",
@@ -9244,17 +9414,16 @@ function restoreCorruptedNoticeTexts(){
     };
     const applyField = (key, fallback) => {
       const v = notice[key];
-      if(typeof v === "string"){
-        const r = reverseInText(v, fallback);
-        if(r.count){ notice[key] = r.text; noticeChanged += r.count; }
-      }else if(Array.isArray(v)){
-        notice[key] = v.map(p => {
-          if(typeof p !== "string") return p;
-          const r = reverseInText(p, fallback);
-          noticeChanged += r.count;
-          return r.text;
-        });
-      }
+      const fix = text => {
+        const structural = structuralProse({ name:"" }, text);
+        const r = reverseInText(structural, fallback);
+        if(structural !== text || r.count) noticeChanged++;
+        return r.text;
+      };
+      if(typeof v === "string") notice[key] = fix(v);
+      else if(Array.isArray(v))
+        notice[key] = v.map(p =>
+          typeof p === "string" ? fix(p) : p);
     };
     applyField("title", headFallback);
     applyField("place", headFallback);
@@ -9263,6 +9432,62 @@ function restoreCorruptedNoticeTexts(){
     head = (notice.title || "") + " " + (notice.place || "");
     ["target","deadline","gradeLimit","body"].forEach(k =>
       applyField(k, bodyFallback));
+    /* 種別・優先度・発出部署・対象・期限に具体名が入っている形 */
+    const noticeHit = ["cat","priority","dept","target","deadline"]
+      .some(k => typeof notice[k] === "string"
+        && sortedNames.some(n => notice[k].includes(n)));
+    if(noticeHit){
+      const stripName = value => {
+        let out = value;
+        sortedNames.forEach(n => { out = out.split(n).join(""); });
+        return out.replace(/^[\s　・／/]+|[\s　・／/]+$/g, "")
+          .replace(/[\s　]{2,}/g, " ");
+      };
+      if(typeof notice.cat === "string"
+          && sortedNames.some(n => notice.cat.includes(n))){
+        const text = (notice.title || "") + " "
+          + (Array.isArray(notice.body) ? notice.body.join(" ")
+            : notice.body || "");
+        notice.cat = /処置|討伐|封印|制圧/.test(text) ? "処置業務"
+          : /監視|巡回|観測|サイト/.test(text) ? "監視業務"
+          : /研究|報告会|調査結果/.test(text) ? "研究"
+          : /祭祀|鎮護|初詣/.test(text) ? "祭祀・鎮護"
+          : /訓練|演習/.test(text) ? "訓練" : "事務連絡";
+        noticeChanged++;
+      }
+      if(typeof notice.priority === "string"
+          && sortedNames.some(n => notice.priority.includes(n))){
+        notice.priority = "通常";
+        noticeChanged++;
+      }
+      if(typeof notice.dept === "string"
+          && sortedNames.some(n => notice.dept.includes(n))){
+        const dept = structuralProse({ name:"" }, notice.dept);
+        notice.dept = sortedNames.some(n => dept.includes(n))
+          ? (stripName(dept) || "憑物管理部 管理課") : dept;
+        if(notice.dept.trim() === "憑物管理部")
+          notice.dept = "憑物管理部 管理課";
+        else if(notice.dept.trim() === "公安部")
+          notice.dept = "公安部 特殊事案対策室";
+        else if(notice.dept.trim() === "祭祀部")
+          notice.dept = "祭祀部 祭祀・鎮護課";
+        else if(notice.dept.trim() === "総務部")
+          notice.dept = "総務部 総務課";
+        else if(!/(課|室|部|庁)$/.test(notice.dept.trim()))
+          notice.dept = "憑物管理部 管理課";
+        noticeChanged++;
+      }
+      if(typeof notice.target === "string"
+          && sortedNames.includes(notice.target.trim())){
+        notice.target = "全職員";
+        noticeChanged++;
+      }
+      if(typeof notice.deadline === "string"
+          && sortedNames.some(n => notice.deadline.includes(n))){
+        notice.deadline = stripName(notice.deadline);
+        noticeChanged++;
+      }
+    }
     if(noticeChanged){
       changed = true;
       if(notice.title) restoredTitles.add(notice.title);
@@ -9364,32 +9589,7 @@ function restoreCorruptedNoticeTexts(){
     });
   }
   if(pressChanged) changed = true;
-  /* 監視業務・処置業務・定期確認の記録自体に混ざった具体名を戻す。
-     旧名称欄に一般的な言い回しが残っている間は、その言い回しと
-     具体名の対応で戻す。対応がすでに消えた後でも、種別・担当部署
-     などの分類欄に具体名が入っている、同じ具体名が重なっている、
-     一般的な言い回しの位置に具体名がある、といった構造的に
-     明らかな混入は、欄や前後に合う一般的な言い回しへ戻す。
-     具体名が正しく使われている箇所（概要での自称、関係する
-     サイト名など）と、現在の名称自体は書き換えない。
-     戻した件数や具体名は表示も記録もしない */
-  const recordLists = [
-    { list:TARGET_TSUKIMONO, kind:"target" },
-    { list:CASE_SITES, kind:"site" },
-    { list:ARCHIVE_RECORDS, kind:"archive" },
-    { list:(typeof CASE_REPORTS !== "undefined" ? CASE_REPORTS : []),
-      kind:"report" }
-  ];
-  const nameKind = new Map();
-  recordLists.forEach(({list, kind}) => (list || []).forEach(r => {
-    if(r && r.name && !nameKind.has(r.name))
-      nameKind.set(r.name, kind === "report"
-        ? (r.kind === "site" ? "site" : "target") : kind);
-  }));
-  const sortedNames = [...nameKind.keys()]
-    .sort((a, b) => b.length - a.length);
-  const genericForName = name =>
-    nameKind.get(name) === "target" ? "憑物" : "閉鎖施設";
+  /* 記録自体の分類欄・本文の戻し */
   const siteCategoryFor = record => {
     const text = String(record.name || "") + " "
       + String(record.area || "");
@@ -9430,15 +9630,46 @@ function restoreCorruptedNoticeTexts(){
     };
     const replaceHit = replacement => value.split(hit).join(replacement);
     switch(key){
-      case "dept": {
+      case "dept":
+      case "department":
+      case "affiliation":
+      case "manager":
+      case "confirmedBy": {
         const phrase = pick(p => /(課|室|部)$/.test(p));
-        if(phrase) return replaceHit(phrase);
-        return value === hit ? "憑物管理部 管理課"
-          : replaceHit(deptGenericFor(value));
+        if(phrase && value !== hit
+            && !value.endsWith(phrase))
+          return replaceHit(phrase);
+        let out = value;
+        sortedNames.forEach(n => { out = out.split(n).join(""); });
+        out = out.replace(/^[\s　・／/]+|[\s　・／/]+$/g, "")
+          .replace(/[\s　]{2,}/g, " ");
+        if(/(課|室)$/.test(out)) return out;
+        if(out === "公安部") return "公安部 特殊事案対策室";
+        if(out === "祭祀部") return "祭祀部 祭祀・鎮護課";
+        if(out === "総務部") return "総務部 総務課";
+        if(out === "憑物管理部" || !out)
+          return "憑物管理部 管理課";
+        return /(部|庁)$/.test(out) ? out + " 管理課"
+          : "憑物管理部 管理課";
       }
-      case "kind": {
+      case "kind":
+      case "siteKind":
+      case "classification": {
         const phrase = pick(p => /サイト$/.test(p));
-        return replaceHit(phrase || siteCategoryFor(record));
+        /* 条件の括弧の中に具体名が入っている形は条件ごと外す */
+        let out = value;
+        sortedNames.forEach(n => {
+          out = out.replace(new RegExp(
+            "[［\\[]条件：[^］\\]]*" + escRe(n)
+              + "[^］\\]]*[］\\]]", "g"), "");
+        });
+        out = out.split(hit).join(phrase || siteCategoryFor(record));
+        sortedNames.forEach(n => {
+          out = out.split(n).join(siteCategoryFor(record));
+        });
+        out = out.replace(/(建築|市街|交通|水辺|森林|山岳|祭祀|電脳)サイトサイト/g,
+          "$1サイト");
+        return out.trim() || siteCategoryFor(record);
       }
       case "type": {
         const phrase = pick(p => /性(憑物)?$/.test(p) && p.length <= 6);
@@ -9449,7 +9680,8 @@ function restoreCorruptedNoticeTexts(){
         return value === hit ? ""
           : replaceHit("")
               .replace(/^[\s　・／/]+|[\s　・／/]+$/g, "");
-      case "status": {
+      case "status":
+      case "wishStatus": {
         const known = kind === "target"
           ? ["討伐対象","封印対象","制圧対象","処置待ち","所在不明"]
           : kind === "archive"
@@ -9457,6 +9689,7 @@ function restoreCorruptedNoticeTexts(){
             : ["見守り中","封鎖中","調査中","監視中","静穏","休眠"];
         const phrase = pick(p => known.includes(p));
         if(phrase && value === hit) return phrase;
+        if(key === "wishStatus") return "処置待ち";
         return kind === "target" ? "処置待ち"
           : kind === "archive" ? "静穏" : "見守り中";
       }
@@ -9466,8 +9699,17 @@ function restoreCorruptedNoticeTexts(){
         if(phrase && value === hit) return phrase;
         return kind === "archive" ? "通常" : "立入禁止";
       }
-      case "scale":
-        return value === hit ? "周辺一帯" : value;
+      case "scale": {
+        let out = value;
+        sortedNames.forEach(n => {
+          out = out.split(n + "一帯").join("周辺一帯")
+            .split(n + "周辺").join("周辺一帯")
+            .split(n + "付近").join("周辺一帯")
+            .split(n + "全域").join("周辺一帯")
+            .split(n).join("周辺");
+        });
+        return out.trim() || "周辺一帯";
+      }
       case "team": {
         if(value === hit) return "担当部署";
         const m = value.match(/^(.+?(?:県|府|都|道))[\s　]*/);
@@ -9480,82 +9722,102 @@ function restoreCorruptedNoticeTexts(){
           + String(record.name || "");
         if(/全国|電脳|配信|Online|オンライン|ネットワーク/.test(text))
           return "全国・電脳";
-        return /北海道/.test(text) ? "北海道" : "関東";
+        const regions = [
+          ["北海道", /北海道/],
+          ["東北", /青森|岩手|宮城|秋田|山形|福島/],
+          ["関東", /茨城|栃木|群馬|埼玉|千葉|東京|神奈川/],
+          ["中部", /新潟|富山|石川|福井|山梨|長野|岐阜|静岡|愛知/],
+          ["近畿", /三重|滋賀|京都|大阪|兵庫|奈良|和歌山/],
+          ["中国", /鳥取|島根|岡山|広島|山口/],
+          ["四国", /徳島|香川|愛媛|高知/],
+          ["九州・沖縄",
+            /福岡|佐賀|長崎|熊本|大分|宮崎|鹿児島|沖縄/]
+        ];
+        const found = regions.find(([, re]) => re.test(text));
+        return found ? found[0] : "関東";
       }
-      case "grade": return "乙（要監視）";
+      case "grade":
+        return record.danger === "特" ? "甲（管理困難）"
+          : record.danger === "高" ? "乙（要監視）"
+          : "丙（管理可能）";
       case "danger": return "中";
       case "trend": return "横ばい";
       case "yomi":
-        return value === hit && /[一-龯]/.test(hit) ? "" : value;
+      case "reading": {
+        let out = value;
+        sortedNames.forEach(n => { out = out.split(n).join(""); });
+        out = out.replace(/[\s　・／/（）()]/g, "");
+        return /^[ぁ-んァ-ヶー]+$/.test(out) ? out : "";
+      }
+      case "shelf": {
+        let out = value;
+        sortedNames.forEach(n => { out = out.split(n).join(""); });
+        out = out.replace(/^[\s　・／/]+|[\s　・／/]+$/g, "");
+        return /書庫/.test(out) ? out : "第3書庫";
+      }
+      case "designated":
+      case "lastActivity":
+      case "lastSeen":
+      case "updated":
+      case "submittedDate": {
+        let out = value;
+        sortedNames.forEach(n => { out = out.split(n).join(""); });
+        out = out.replace(/^[\s　・／/]+|[\s　・／/]+$/g, "");
+        return /[0-9０-９]/.test(out) ? out : "";
+      }
+      case "reporterName":
+        return value === hit ? "報告者" : replaceHit("報告者");
       default: return value;
     }
   };
-  /* 対応する言い回しが分かっている場合の、記録本文での戻し方。
-     自分の記録名は概要などで正しく使われるため、一般的な
-     言い回しの位置にあることが明らかな場合だけ戻す。別の記録名は
-     一般的な指示文の中に混ざっている場合も戻す */
-  const recordFallbackFor = record => (pair, before, after) => {
-    if(pair.phrase.length > 12) return false;
-    /* 部署名は分類欄で戻す。本文の一般的な位置へは入れない */
-    if(/(課|室|部)$/.test(pair.phrase)) return false;
-    if(/(各|全国の|管内の|見覚えのない|普段と異なる|存在しないはずの|その他の)$/
-        .test(before))
-      return true;
-    if(/^(等|化|が進|を解体|の手順|の分担|の経路|の体制|の当番|の窓口|へ入|に入|への立入|への入域)/
-        .test(after))
-      return true;
-    if(pair.name === record.name) return false;
-    return /^(での|への|や|、)/.test(after);
-  };
-  /* 対応が消えた後でも構造的に明らかな混入を戻す */
-  const structuralProse = (record, text) => {
-    let out = text;
-    sortedNames.forEach(name => {
-      if(!out.includes(name)) return;
-      const generic = genericForName(name);
-      const escName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const pairGeneric = nameKind.get(name) === "target"
-        ? "憑物や異常現象" : "空き家や閉鎖施設";
-      out = out.replace(new RegExp(escName + "[や、]" + escName, "g"),
-        pairGeneric);
-      out = out.replace(
-        new RegExp(escName + "(?:[\\s　・]+)" + escName, "g"), name);
-      out = out.replace(new RegExp(escName + escName, "g"), name);
-      const seg = name.split(/[\s　・]+/)[0];
-      if(seg && seg !== name)
-        out = out.replace(new RegExp(
-          seg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-            + "[\\s　・]+" + escName, "g"), name);
-      out = out.replace(new RegExp(
-        "(各|全国の|管内の|見覚えのない|普段と異なる|存在しないはずの|その他の)"
-          + escName, "g"), "$1" + generic);
-      out = out.replace(new RegExp(
-        escName + "化(?=[したするされ]|$|[^一-龯])", "g"),
-        (nameKind.get(name) === "target" ? "憑物" : "建築サイト") + "化");
-      out = out.replace(new RegExp(
-        escName + "の(手順|分担|経路|体制|当番|窓口)", "g"),
-        "対応の$1");
-      if(name === record.name)
-        out = out.replace(new RegExp(
-          escName + "等(?=で|へ|に|を|が|は|、|。)", "g"),
-          generic + "等");
-    });
-    return out;
-  };
   let recordChanged = 0;
-  const categoryKeys = ["dept","kind","type","sub","status","access",
-    "scale","team","region","grade","danger","trend","yomi"];
-  const proseKeys = ["summary","phenomena","history","response","entry",
-    "caution","nextAction","disposition","weakness","description",
-    "origin","handling","detail","note","operatorComment"];
+  /* 題名・名称・所在地・担当部署・種別・状態・概要・現象・
+     対処方針・注意事項・補遺・次回対応など、記録の全欄を対象にする。
+     分類欄は分類の値へ、本文欄は一般的な言い回しへ戻し、
+     現在の名称・番号・旧名称欄自体は書き換えない
+     （名称の重複だけは取り除く） */
+  const categoryKeys = ["dept","department","kind","siteKind","type",
+    "sub","status","wishStatus","access","scale","team","region",
+    "grade","danger","trend","yomi","reading","shelf","classification",
+    "affiliation","manager","confirmedBy","designated","lastActivity",
+    "lastSeen","updated","submittedDate","reporterName"];
+  const proseKeys = ["title","summary","phenomena","phenomenon",
+    "history","response","entry","caution","nextAction","disposition",
+    "weakness","description","origin","handling","detail","note",
+    "notes","operatorComment","procedure","restriction","condition"];
+  const recordSkipKeys = ["id","callNo","caseSite","sourceReport",
+    "reporterId","approvedId","ownerId","photo","image","icon",
+    "avatar","map","formerNames","draft","confirmOnly",
+    "businessPeriodStart","businessApprovedTs","approvedDraft"];
   recordLists.forEach(({list, kind}) => (list || []).forEach(record => {
     if(!record || !record.name) return;
     const recKind = kind === "report"
       ? (record.kind === "site" ? "site" : "target") : kind;
     let changedRecord = false;
     const setField = (key, value) => {
-      if(value !== record[key]){ record[key] = value; changedRecord = true; }
+      if(JSON.stringify(value) !== JSON.stringify(record[key])){
+        record[key] = value;
+        changedRecord = true;
+      }
     };
+    /* 名称自体の重複（具体名＋具体名、所在地＋具体名の重なり） */
+    if(typeof record.name === "string"){
+      let name = record.name;
+      const seg = name.split(/[\s　・]+/)[0];
+      if(seg && seg !== name
+          && (name.startsWith(seg + " " + seg + " ")
+            || name.startsWith(seg + "　" + seg + "　")))
+        name = name.slice(seg.length + 1);
+      const half = name.length % 2 === 0
+        ? name.slice(0, name.length / 2) : "";
+      if(half && half + half === name) name = half;
+      const dup = name.match(/^(.+?)[\s　・]+\1$/);
+      if(dup) name = dup[1];
+      if(name !== record.name){
+        record.name = name;
+        changedRecord = true;
+      }
+    }
     categoryKeys.forEach(key => {
       /* 事案報告の kind・status は区分そのものなので触らない */
       if(kind === "report" && (key === "kind" || key === "status"))
@@ -9564,12 +9826,7 @@ function restoreCorruptedNoticeTexts(){
         setField(key,
           categoryFieldValue(record, recKind, key, record[key]));
     });
-    const fixProse = text => {
-      let out = structuralProse(record, text);
-      if(names.length)
-        out = reverseInText(out, recordFallbackFor(record)).text;
-      return out;
-    };
+    const fixProse = text => fixStaffProse(record, text);
     proseKeys.forEach(key => {
       if(typeof record[key] === "string" && record[key])
         setField(key, fixProse(record[key]));
@@ -9583,48 +9840,109 @@ function restoreCorruptedNoticeTexts(){
         && sortedNames.includes(record.nextAction.trim()))
       setField("nextAction",
         "対象の状態を確認し、変化があれば担当部署へ報告してください。");
-    if(typeof record.area === "string" && record.area){
-      let area = structuralProse(record, record.area);
-      if(area.trim() === record.name){
-        const seg = record.name.split(/[\s　・]+/)[0];
-        if(seg && seg !== record.name
-            && /(県|市|区|町|村|郡)$/.test(seg))
-          area = seg;
+    /* 所在地・場所：具体名そのものや具体名＋一般語になっている形 */
+    ["area","location"].forEach(key => {
+      if(typeof record[key] !== "string" || !record[key]) return;
+      let area = structuralProse(record, record[key]);
+      if(sortedNames.some(n => area.includes(n))){
+        const ownSeg = record.name.split(/[\s　・]+/)[0];
+        let stripped = area;
+        sortedNames.forEach(n => {
+          stripped = stripped.split(n).join("");
+        });
+        stripped = stripped
+          .replace(/^[\s　・／/]+|[\s　・／/]+$/g, "")
+          .replace(/[\s　]{2,}/g, " ");
+        area = stripped && stripped !== record.name ? stripped
+          : (ownSeg && ownSeg !== record.name
+              && /(県|市|区|町|村|郡)$/.test(ownSeg) ? ownSeg : "");
       }
-      setField("area", area);
-    }
+      setField(key, area);
+    });
     if(typeof record.site === "string" && record.site){
       let site = structuralProse(record, record.site);
       if(site.trim() === record.name){
         const related = CASE_SITES.find(s => s && record.caseSite
           && s.id === record.caseSite);
         site = related ? related.name : "";
+      }else if(site.includes(record.name)
+          && !sortedNames.some(n => n !== record.name
+            && site.trim() === n)){
+        const stripped = site.split(record.name).join("")
+          .replace(/^[\s　・／/]+|[\s　・／/]+$/g, "");
+        if(stripped) site = stripped;
       }
       setField("site", site);
     }
+    /* 上記以外の欄（将来追加された欄や旧形式の欄も含む） */
+    const handled = new Set(categoryKeys.concat(proseKeys,
+      ["name","area","location","site","addenda","containment"],
+      recordSkipKeys));
+    const walkRecord = (value, key) => {
+      if(recordSkipKeys.includes(key)) return value;
+      if(typeof value === "string")
+        return value.startsWith("data:") ? value : fixProse(value);
+      if(Array.isArray(value))
+        return value.map(v => walkRecord(v, key));
+      if(value && typeof value === "object"){
+        Object.keys(value).forEach(k => {
+          const next = walkRecord(value[k], k);
+          if(next !== value[k]) value[k] = next;
+        });
+      }
+      return value;
+    };
+    Object.keys(record).forEach(key => {
+      if(handled.has(key)) return;
+      const before = JSON.stringify(record[key]);
+      const next = walkRecord(record[key], key);
+      if(JSON.stringify(next) !== before){
+        record[key] = next;
+        changedRecord = true;
+      }
+    });
     if(changedRecord) recordChanged++;
   }));
   if(recordChanged) changed = true;
-  /* その他の文面（報道発表・指定区域・固定文・登録票・
-     談話室の説明など）は、文脈が元の文面と合う場合だけ戻す。
-     名称・所在地・番号などの欄自体は書き換えない */
+  /* 登録票・まよいのお知らせ・職員向け固定文など職員側の文面は、
+     構造的に明らかな混入と、文脈が元の文面と合う混入を戻す。
+     国民向け文面（報道発表・指定区域・固定文・採用情報）は、
+     文脈が元の文面と合う場合だけ戻す。名称・真名・番号などの
+     欄自体は書き換えない */
   let otherChanged = 0;
-  if(names.length){
-    const skipKeys = ["name","formerNames","id","callNo","caseSite",
-      "ownerId","date","updated","lastSeen","lastActivity",
-      "designated","photo","image","icon","avatar","area","site",
-      "place","noticesRestoreLog","publicRestoreLog"];
-    const walk = (value, key) => {
+  {
+    const skipKeys = ["name","realName","realNameYomi","formerNames",
+      "id","callNo","caseSite","ownerId","creator","date","updated",
+      "lastSeen","lastActivity","designated","photo","image","icon",
+      "avatar","noticesRestoreLog","publicRestoreLog"];
+    const deptKeys = ["dept","department","affiliation","team",
+      "manager","from"];
+    const walk = (value, key, staffSide) => {
       if(skipKeys.includes(key)) return { value:value, count:0 };
       if(typeof value === "string"){
         if(value.startsWith("data:")) return { value:value, count:0 };
-        const r = reverseInText(value, null);
-        return { value:r.text, count:r.count };
+        let out = value;
+        if(staffSide && deptKeys.includes(key)
+            && sortedNames.some(n => out.includes(n))){
+          out = structuralProse({ name:"" }, out);
+          if(sortedNames.some(n => out.includes(n))){
+            sortedNames.forEach(n => {
+              out = out.split(n).join("");
+            });
+            out = out.replace(/^[\s　・／/]+|[\s　・／/]+$/g, "");
+            if(!/(課|室|部|庁)$/.test(out))
+              out = "憑物管理部 管理課";
+          }
+        }else if(staffSide)
+          out = fixStaffProse({ name:"" }, out, null);
+        else if(names.length)
+          out = reverseInText(out, null).text;
+        return { value:out, count:out !== value ? 1 : 0 };
       }
       if(Array.isArray(value)){
         let count = 0;
         const next = value.map(v => {
-          const r = walk(v, key);
+          const r = walk(v, key, staffSide);
           count += r.count;
           return r.value;
         });
@@ -9633,25 +9951,36 @@ function restoreCorruptedNoticeTexts(){
       if(value && typeof value === "object"){
         let count = 0;
         Object.keys(value).forEach(k => {
-          const r = walk(value[k], k);
+          const r = walk(value[k], k, staffSide);
           if(r.count){ value[k] = r.value; count += r.count; }
         });
         return { value:value, count:count };
       }
       return { value:value, count:0 };
     };
-    [PRESS_RELEASES, DESIGNATED_SITES, FAQ, HISTORY,
-     typeof STAFF_MEMBERS !== "undefined" ? STAFF_MEMBERS : [],
+    [typeof STAFF_MEMBERS !== "undefined" ? STAFF_MEMBERS : [],
      typeof TSUKIMONO_RECORDS !== "undefined" ? TSUKIMONO_RECORDS : [],
      typeof CHAT_ROOMS !== "undefined" ? CHAT_ROOMS : []]
       .forEach(list => (list || []).forEach(record => {
-        if(record && walk(record, "").count) otherChanged++;
+        if(record && walk(record, "", true).count) otherChanged++;
       }));
-    [RECRUIT, typeof SITE !== "undefined" ? SITE.pageTexts : null]
-      .forEach(obj => {
-        if(obj && typeof obj === "object" && walk(obj, "").count)
-          otherChanged++;
-      });
+    const staffHolder = typeof staffPageHolder === "function"
+      ? staffPageHolder(false) : null;
+    if(staffHolder && staffHolder.staffPages
+        && walk(staffHolder.staffPages, "", true).count)
+      otherChanged++;
+    if(names.length){
+      [PRESS_RELEASES, DESIGNATED_SITES, FAQ, HISTORY]
+        .forEach(list => (list || []).forEach(record => {
+          if(record && walk(record, "", false).count) otherChanged++;
+        }));
+      [RECRUIT, typeof SITE !== "undefined" ? SITE.pageTexts : null]
+        .forEach(obj => {
+          if(obj && typeof obj === "object"
+              && walk(obj, "", false).count)
+            otherChanged++;
+        });
+    }
   }
   if(otherChanged) changed = true;
   return changed;
