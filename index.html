@@ -13510,12 +13510,161 @@ function restoreCorruptedNoticeTexts(){
    職員にのみ表示可能とされるが、参加者は職員ではないため、
    閲覧権限確認の演出を経て誰でも開ける。
    旧データに残った clearance や、参加者の所属・役職・区分は取り除く。 */
+/* 業務連絡の件名・対象・場所・参加制限・本文の整合を取る訂正。
+   対象は日付・発出部署・件名の型が合う連絡だけに限る。具体名は
+   記録一覧から引くため、ここには書かない。直した後の文面は同じ
+   条件に当たらないか、同じ値になるため、繰り返し当てても変わらない。
+   読み込み時（normalizeLegacyFields）と表示入口（sortedNotices）の
+   両方で当て、運営者ログイン時は共有データへ保存し直す。 */
+function fixNoticeCoherence22261227(){
+  if(typeof STAFF_NOTICES === "undefined" || !Array.isArray(STAFF_NOTICES))
+    return false;
+  let changed = false;
+  const setField = (notice, key, value) => {
+    if(value == null || JSON.stringify(notice[key]) === JSON.stringify(value)) return;
+    notice[key] = value;
+    changed = true;
+  };
+  const records = []
+    .concat(typeof CASE_SITES !== "undefined" ? CASE_SITES : [])
+    .concat(typeof DESIGNATED_SITES !== "undefined"
+      ? DESIGNATED_SITES : [])
+    .filter(r => r && typeof r.name === "string" && r.name);
+  const recordInTitle = title => records
+    .filter(r => title.includes(r.name))
+    .sort((a, b) => b.name.length - a.name.length)[0] || null;
+  const participationFor = (grade, danger) => {
+    const rank = { "甲":0, "乙":1, "丙":2, "丁":3,
+      "特":0, "高":1, "中":2, "低":3 };
+    const level = Math.min(
+      rank[grade] == null ? 2 : rank[grade],
+      rank[danger] == null ? 2 : rank[danger]);
+    const rules = [
+      "一級必須（二級は指揮下で後方支援のみ）｜討伐・封印・制圧・入域など直接対応は一級特祀官のみが担います。二級は一級班長の指揮下（傘下）に入り、外周封鎖・避難誘導・記録・連絡などの後方支援に限ります。単独対応・先行入域・班長代行は禁止です。一般職員・研究職は入域せず、遠隔観測・記録・連絡のみとします。",
+      "一級班長必須（二級は班員として参加可）｜班長は一級特祀官が務めます。二級は一級班長の指揮下（傘下）で、班員として直接対応・現地監視に参加できますが、単独対応・単独監視は禁止です。一般職員・研究職は遠隔観測・記録・連絡のみとし、現地への接近は班長の許可と特祀官の同行を必要とします。",
+      "二級主担当可（一級の常時同行不要）｜二級特祀官が主担当・班長を務められ、一級の常時同行は不要です。ただし危険度の上昇や想定外の現象を確認した場合は、直ちに距離を取り、一級特祀官へ引き継いでください。一般職員・研究職は記録・連絡・誘導補助を担い、入域・接触は特祀官の同行時に限ります。",
+      "二級主担当可（一級の常時同行不要）｜二級特祀官が主担当・班長を務められ、一級の常時同行は不要です。定期巡回と記録を中心とし、状態の変化を確認した場合は担当部署へ報告してください。一般職員・研究職は記録・連絡・誘導補助を担い、入域・接触は特祀官の同行時に限ります。"
+    ];
+    return rules[level];
+  };
+  STAFF_NOTICES.forEach(notice => {
+    if(!notice || notice.draft) return;
+    const title = String(notice.title || "");
+    const dept = String(notice.dept || "");
+    if(notice.date === "2226-12-22" && dept.includes("鎮定課")
+        && title.includes("封印の年末点検")){
+      setField(notice, "target", "公安部 鎮定課の特祀官");
+      const record = recordInTitle(title);
+      const place = record && record.area
+        ? String(record.area)
+        : String(notice.place || "")
+            .replace(/（各警戒区域）\s*$/, "").trim();
+      if(place) setField(notice, "place", place);
+    }
+    if(notice.date === "2226-12-21" && dept.includes("特殊事案対策室")
+        && /^存在しない駅・列車に伴う年末の監視体制$/.test(title)){
+      setField(notice, "title", title + "について");
+    }
+    if(notice.date === "2226-12-19" && dept.includes("祭祀・鎮護課")
+        && /^初詣期間における.+と鎮護体制(について)?$/.test(title)){
+      setField(notice, "title",
+        "初詣期間における巡回と鎮護体制について");
+      if(typeof notice.place === "string"){
+        const seen = new Set();
+        const place = notice.place
+          .replace(/（各警戒区域）/g, "")
+          .split("・").map(v => v.trim()).filter(v => {
+            if(!v || seen.has(v)) return false;
+            seen.add(v);
+            return true;
+          }).join("・");
+        if(place) setField(notice, "place", place);
+      }
+    }
+    if(notice.date === "2226-12-18" && dept.includes("調査課")
+        && /に関する定期巡回$/.test(title)){
+      const record = recordInTitle(title);
+      const place = record ? record.name
+        : title.replace(/に関する定期巡回$/, "");
+      if(place) setField(notice, "place", place);
+      const gradeText = String(notice.gradeLimit || "");
+      const body = Array.isArray(notice.body) ? notice.body
+        : (typeof notice.body === "string" && notice.body
+          ? [notice.body] : []);
+      const bodyText = body.join("\n");
+      const staleGrade = /所有者への連絡と記録のみ|施設への再入室/
+        .test(gradeText);
+      const staleBody = /雪山・閉鎖空間|建築サイト化の進行を巡回確認|所有者への事前連絡/
+        .test(bodyText);
+      if(staleGrade){
+        setField(notice, "gradeLimit",
+          participationFor(record && record.grade,
+            record && record.danger));
+      }
+      if(staleBody){
+        const kept = body.filter(p => typeof p === "string"
+          && !/雪山・閉鎖空間|建築サイト化の進行を巡回確認|所有者への事前連絡/
+            .test(p));
+        const access = record && record.access
+          ? "立入区分は「" + record.access + "」です。" : "";
+        const patrol = "定期巡回では、" + access
+          + "入域条件を確認し、外周・出入口・封鎖状態の変化を記録してください。"
+          + "状態の変化や想定外の現象を確認した場合は、無理に入域せず、"
+          + "担当部署へ報告してください。";
+        const extra = [patrol,
+          record && record.entry ? String(record.entry) : "",
+          record && record.caution ? String(record.caution) : ""]
+          .filter(Boolean)
+          .filter(p => !kept.includes(p));
+        setField(notice, "body", kept.concat(extra));
+      }
+    }
+  });
+  if(changed && typeof participantUser !== "undefined" && participantUser
+      && typeof isOperator === "function" && isOperator()
+      && typeof scheduleSync === "function")
+    scheduleSync(0);
+  return changed;
+}
 function normalizeLegacyFields(){
 /* 書き出し精査の訂正は、ほかの移行・復旧より先に必ず当てる。
    途中の処理で止まっても、処置対象憑物・事案サイト・書庫記録の
    基本欄と本文だけは最初の状態へ戻るようにする */
 try{ applyExportRestore22261226(false); }catch(e){}
 try{ applyExportRestore22261226(true); }catch(e){}
+/* 契約相手の表記を法令に合わせる。共有データの旧表記だけを
+   完全一致で直し、繰り返し当てても変わらない */
+let contractPartnerFixed = false;
+if(typeof TSUKIMONO_RECORDS !== "undefined")
+  TSUKIMONO_RECORDS.forEach(r => {
+    if(!r) return;
+    const partnerFix = r.name === "まよい"
+      ? ["祀務庁長官", "祀務庁（長官が代表して締結）"]
+      : r.name === "ときめき"
+        ? ["祀務庁職員", "担当特祀官（日替わり）"] : null;
+    if(partnerFix){
+      if(r.contractor === partnerFix[0]){
+        r.contractor = partnerFix[1]; contractPartnerFixed = true;
+      }
+      if(Array.isArray(r.contracts)) r.contracts.forEach(ct => {
+        if(ct && ct.partner === partnerFix[0]){
+          ct.partner = partnerFix[1]; contractPartnerFixed = true;
+        }
+      });
+    }
+    if(r.name === "8番"){
+      const note = "管理下憑物として登録されている。";
+      const cur = typeof r.taboo === "string" ? r.taboo : "";
+      if(!cur.includes("管理下憑物")){
+        r.taboo = cur ? cur.replace(/\s+$/, "") + "\n" + note : note;
+        contractPartnerFixed = true;
+      }
+    }
+  });
+if(contractPartnerFixed && typeof participantUser !== "undefined"
+  && participantUser && typeof isOperator === "function" && isOperator()
+  && typeof scheduleSync === "function")
+  scheduleSync(0);
 /* 登録者相談所は廃止した。相談所の部屋と過去の発言は、共有データに
    残っていても読み込み時に取り除き、運営者がログインしているときは
    共有データへ保存し直して旧データ自体を消す。まよいからの
@@ -14242,6 +14391,7 @@ if((restoredNoticeTexts || reconciledNoticeNames
   && participantUser && isOperator()
   && typeof scheduleSync === "function")
   scheduleSync(0);
+try{ fixNoticeCoherence22261227(); }catch(e){}
 /* 国民向け文面（報道発表・指定区域・固定文・採用情報など）に
    具体的な事案サイト名・憑物名が混ざっていれば、元の一般的な
    文面へ戻す。ログイン前でも国民向け表示は元の形になり、
@@ -16092,8 +16242,11 @@ return '<article class="notice-card'+(urgent?" urgent":"")+'">'
 + '<button type="button" class="notice-toggle" data-notice-toggle="'+idx+'" aria-expanded="false">詳細を開く</button>'
 + '</article>';
 }
-const sortedNotices = () => STAFF_NOTICES.filter(isPublishedByEra)
-.sort((a,b)=> b.date.localeCompare(a.date));
+const sortedNotices = () => {
+  try{ fixNoticeCoherence22261227(); }catch(e){}
+  return STAFF_NOTICES.filter(isPublishedByEra)
+    .sort((a,b)=> b.date.localeCompare(a.date));
+};
 function filteredNotices(){
 const kw = noticeKeyword.trim();
 return sortedNotices().filter(n =>
@@ -16591,6 +16744,7 @@ return '<article class="staff-card sheet-card'+(mine?" is-self":"")+'">'
 + '<div class="sheet-card-info">'
 + '<div class="info-row"><span>所属</span><span>'+esc(((s.dept||"")+" "+(s.division||"")).trim()||"―")+'</span></div>'
 + '<div class="info-row"><span>区分</span><span>'+esc(s.role||"―")+'</span></div>'
++ contractPartnerRowHtml("staff",s)
 + '<div class="info-row"><span>登録職員</span><span>'+esc(creatorName(s))+'</span></div>'
 + '</div>'
 + sheetCardFootHtml("staff",s,own)
@@ -16617,10 +16771,21 @@ return '<article class="tsukimono-card sheet-card danger-' + esc(danger) + '">'
 + '<div class="sheet-card-info">'
 + '<div class="info-row"><span>場所</span><span>'+esc(r.site||"―")+'</span></div>'
 + '<div class="info-row"><span>担当</span><span>'+esc(r.dept||"―")+'</span></div>'
++ contractPartnerRowHtml("tsukimono",r)
 + '<div class="info-row"><span>登録職員</span><span>'+esc(creatorName(r))+'</span></div>'
 + '</div>'
 + sheetCardFootHtml("tsukimono",r,own)
 + '</div></article>';
+}
+function contractPartnerRowHtml(kind,c){
+const partners = [];
+contractsOf(kind,c).forEach(ct => {
+const partner = String(ct.partner || "").trim();
+if(partner && partner !== "なし" && partner !== "契約相手未登録"
+&& !partner.startsWith("――") && !partners.includes(partner)) partners.push(partner);
+});
+if(!partners.length) return "";
+return '<div class="info-row"><span>契約相手</span><span>'+esc(partners.join("・"))+'</span></div>';
 }
 function filteredStaff(){
 const kw = staffSearch.keyword.trim();
@@ -16640,13 +16805,17 @@ const list = allTsukimono().filter(r => isPublished(r) &&
 (tsukimonoSearch.risk === "すべて" || tsukimonoRisk(r) === tsukimonoSearch.risk) &&
 (tsukimonoSearch.owner === "すべて" || sameParticipantId(r.ownerId || "", tsukimonoSearch.owner)) &&
 (!kw || (r.id + r.name+(r.realName||"")+(r.realNameYomi||"") + (r.yomi || "") + r.type + (r.sub || "") + r.site + r.area + r.dept + r.summary + creatorName(r)).includes(kw)));
-if(tsukimonoSearch.sort === "recent") list.sort((a,b) => b.lastSeen.localeCompare(a.lastSeen));
-else if(tsukimonoSearch.sort === "id") list.sort((a,b) => a.id.localeCompare(b.id));
+if(tsukimonoSearch.sort === "recent") list.sort((a,b) =>
+b.lastSeen.localeCompare(a.lastSeen));
+else if(tsukimonoSearch.sort === "id") list.sort((a,b) =>
+a.id.localeCompare(b.id));
 else if(tsukimonoSearch.sort === "risk") list.sort((a,b) =>
 dangerRank(tsukimonoRisk(a)) - dangerRank(tsukimonoRisk(b))
 || tsukimonoRiskScore(b) - tsukimonoRiskScore(a)
 || b.lastSeen.localeCompare(a.lastSeen));
-else list.sort((a,b) => dangerRank(tsukimonoDanger(a)) - dangerRank(tsukimonoDanger(b)) || b.lastSeen.localeCompare(a.lastSeen));
+else list.sort((a,b) =>
+dangerRank(tsukimonoDanger(a)) - dangerRank(tsukimonoDanger(b))
+|| b.lastSeen.localeCompare(a.lastSeen));
 return list;
 }
 const ownerOptionsHtml = current => '<option value="すべて">すべて</option>'
@@ -19897,13 +20066,144 @@ function aiMayoiSnippet(doc, q){
   const soft = aiMayoiSoft(picked);
   return soft.length > 200 ? soft.slice(0, 200) + "…" : soft;
 }
+
+/* 法令の質問：言い換えや曖昧な聞き方でも関係条文を見つける。
+   結論を先に言い、根拠の条番号・例外・条件・罰則を添える。
+   定めがない質問では定めがないと言い、条文を作らない。 */
+function aiMayoiLawExpand(q){
+const rules = [
+[/飼(う|い|育|っ)|家で.*(飼|育)|ペット/, "飼育 契約 使役 移動 禁止 許可 特祀官 罰則"],
+[/子供|子ども|こども|児童|未成年|小学生|中学生|高校生/, "児童 準特祀官 同意 保護者 審査 監督 特祀官 強制"],
+[/逮捕|捕まえ|拘束できる/, "逮捕 司法警察職員 指定 特祀官 警察 引渡し 勾留 取調べ"],
+[/外出自粛|外出.*(強制|義務|罰|従わ)|避難.*(指示|強制)/, "外出 制限 避難 指示 注意喚起 要請 公告 期間 罰金"],
+[/協力し(ない|てくれない)|協力的でない|言うことを聞かない|管理下/, "管理下憑物 捕獲 封印 審査 協力憑物 登録 担当特祀官 定期"],
+[/長官.*契約|庁.*契約|代表して/, "長官 代表 締結 契約 担当特祀官 登録台帳 能力 利用"],
+[/立入|立ち入|入って(いい|よい)|入域/, "立入禁止区域 指定施設 許可 立ち入 罰金 拘禁刑"],
+[/転載|拡散|投稿.*(罰|禁止|だめ)|シェア/, "転載 拡散 閲覧 制限 記録 削除 命令 罰金"],
+[/能力.*(使|利用)|使役|私的|営利|軍事|政治.*利用|第三者に使わせ/, "能力 利用 目的 契約 範囲 記録 拒否 中止 侵食 罰則"],
+[/テロ|危害を加える目的|封印.*壊|活性化.*誘発/, "不特定 多数 危害 目的 準備 共謀 資金 教唆 幇助 拘禁刑"],
+[/被害者|給付金|支援.*(被害|遺族)/, "被害者 給付金 支援 遺族 相談 医療 心理"],
+[/秘密.*漏|漏洩|漏らしたら/, "秘密 漏ら 罰則 拘禁刑 罰金 職務上"],
+[/情報公開|開示請求|記録.*見せ|閲覧.*制限/, "開示 請求 閲覧 制限 部分開示 個人情報 訂正"],
+[/土地.*(買|売|所有者|管理)|移住|買取り|買い取り/, "土地 所有者 管理 買取り 移住 支援 補償 届出"],
+[/相続|所有権|財産管理|行方不明者.*財産/, "所有権 相続 財産 管理 行方不明者 空き家 遺失物"],
+[/研究.*(許可|倫理|審査)|実験/, "研究 許可 研究倫理 審査 保護 移動 封印"],
+[/医療|病院.*連携|治療/, "医療 機関 連携 診療 被害者 治療 健康管理"],
+[/学校|教育施設/, "学校 教育施設 児童 生徒 安全 避難 立入り 制限"],
+[/報道|マスコミ|記者/, "報道 機関 協力 注意喚起 正確 速やか"],
+[/内部通報|通報.*(保護|窓口)/, "通報 窓口 審議会 保護 不利益 特定 情報"],
+[/災害|地震|津波|水害/, "災害 地震 津波 水害 点検 応急措置 周知 封印"],
+[/空き家|無人.*建物|閉鎖施設.*(解体|転用)/, "空き家 無人 管理 封鎖 巡回 閉鎖施設 解体 転用 届出"],
+[/事業者.*報告|報告義務|交通.*報告/, "事業者 報告 長官 交通 知ったとき 遅滞なく"],
+[/定数|職員.*何人|何名|人数.*職員/, "職員 定数 本庁 地方事務所 特祀官"],
+[/組織|部局|何部|部署/, "部 総務部 憑物管理部 公安部 祭祀部 所掌事務"],
+[/鎮守/, "鎮守 設置 待機 訓練 状態 管理 拠点 滞在"],
+[/地方事務所/, "地方事務所 地方支分部局 所長 委任"],
+[/勤務時間|労働時間|何時間働/, "勤務時間 八時間 四十時間 割振り 休憩"],
+[/チップ.*認証|身分確認|国民番号.*照会/, "国民番号 認証チップ 身分 確認 照会"],
+[/予算|基金|経費/, "経費 予算 一般会計 緊急対応基金 財源"],
+[/審議会/, "祀事審議会 審査 意見 委員 秘密"],
+[/手数料|いくら.*許可/, "手数料 許可 納付 政令"],
+[/年次報告|国会.*報告|公表.*毎年/, "毎年度 公表 国会 報告 実施状況"],
+[/準特祀官/, "準特祀官 児童 同意 審査 監督 業務 範囲 見直し"],
+[/特別保護|応募していない|一時保護/, "特別保護措置 同意 審査 一時保護措置 七十二時間"],
+[/契約.*(解除|終了|やめ)/, "契約 解除 終了 届出 登録 抹消 手続"],
+[/契約.*(できる|相手|資格|誰)|誰.*契約/, "契約 資格 許可 特祀官 主従契約 使役 禁止 例外"],
+[/許可.*(必要|いる|要る)|保護.*許可|封印.*許可|移動.*許可/, "保護 研究 移動 封印 個別 許可 長官 申請"],
+[/登録.*(申請|できる|方法)|直接.*登録/, "登録 専門職員 調査 直接 申請 受け付けない 台帳"],
+[/罰則|罰金|拘禁刑|罪になる|違反したら|どうなる/, "罰則 拘禁刑 罰金 違反 処する"],
+[/等級|一級|二級/, "等級 一級 二級 特祀官 適性 実績 試験"],
+[/任命|応募|採用.*特祀官/, "任命 応募 検査 合格 本人 意思 特祀官"],
+[/危険手当|災害補償|けが.*補償|負傷/, "災害補償 危険手当 負傷 疾病 障害 死亡 給付"],
+[/国際|外国.*協力/, "国際 外国 機関 情報 交換 技術協力"],
+[/不服|審査請求|処分.*不満/, "処分 不服 審査請求 行政不服審査法"],
+[/信教|宗教.*自由|信仰/, "信教 自由 宗教 信仰 調整"],
+[/法的地位|権利.*憑物|義務.*憑物/, "協力憑物 契約 当事者 権利 義務 法的地位"],
+[/協力の約束|使役を伴わない/, "協力 約束 使役 能力 利用 主従関係 情報 提供 通報"]
+];
+let extra = "";
+rules.forEach(([re, words]) => { if(re.test(q)) extra += " " + words; });
+return (q + extra).trim();
+}
+function aiMayoiLawIntent(q){
+if(/祀事法|設置法|法令|法律|条文|第[一二三四五六七八九十百\d]+条|罰則|罰金|拘禁刑|逮捕|管理下憑物|長官が代表|担当特祀官|準特祀官|特別保護措置|一時保護措置|協力の約束|審議会|手数料|年次報告|開示請求|情報公開|内部通報|被害者給付金|危険手当|災害補償|研究倫理|法的地位/.test(q)) return true;
+if(/飼(う|い|育|っ)|家で.*飼|ペット.*憑物|憑物.*(飼|契約|使役|保護|研究|移動|封印|能力|登録|転載|拡散)|契約.*(できる|禁止|相手|資格|解除)|許可.*(必要|いる|要る)|外出自粛.*(強制|義務|罰)|立入禁止|指定施設.*入|秘密.*漏|土地.*買取り|移住支援|相続|所有権|事業者.*報告義務|定数|勤務時間|認証チップ|緊急対応基金|信教の自由/.test(q)) return true;
+if(/(子供|子ども|児童).*(契約|保護|特祀官|危険|適性)/.test(q)) return true;
+if(/協力し(ない|てくれない).*憑物|協力的でない.*憑物/.test(q)) return true;
+if(/長官.*契約.*(できる|締結)|庁.*契約.*(できる|締結)/.test(q)) return true;
+if(/(給料|給与|報酬|義務|権利).*(憑物|契約|特祀官|職員)|(憑物|契約).*(給料|給与|報酬|義務|権利)/.test(q)) return true;
+return false;
+}
+function aiMayoiLawConclusion(q){
+if(/飼(う|い|育|っ)|家で.*飼|ペット/.test(q))
+return "結論から言うと、一般の人は許可なく憑物を飼えないよ。契約・飼育・使役・移動ができるのは、長官の許可を受けた特祀官だけなの。違反すると二年以下の拘禁刑又は百万円以下の罰金だよ。";
+if(/(子供|子ども|児童|準特祀官)/.test(q) && /準特祀官|契約|保護|条件|なれる|なる/.test(q))
+return "結論から言うと、適性が著しく高くて通常の生活で危険が及ぶおそれがある児童は、保護のために準特祀官として扱われることがあるよ。本人と保護者の同意、審議会などの事前審査、長官の許可と監督する特祀官が必要で、強制はできないの。業務は訓練や状態管理、鎮守での滞在、後方支援に限られるよ。";
+if(/逮捕/.test(q))
+return "結論から言うと、逮捕できるのは長官が指定した特祀官だけだよ。祀事法違反や憑物事象に直接関係する罪に限られて、逮捕後は直ちに警察へ引き渡すの。勾留請求や取調べはできないよ。";
+if(/外出自粛|外出.*(強制|義務|罰)|避難.*指示/.test(q))
+return "結論から言うと、外出自粛のお願いは任意の要請だよ。ただし危害が差し迫っているときは、区域と期間を公告して外出制限や避難を指示できて、正当な理由なく従わないと十万円以下の罰金になるの。指示の期間は原則七十二時間以内だよ。";
+if(/管理下憑物|協力し(ない|てくれない)|協力的でない/.test(q))
+return "結論から言うと、協力的でない憑物でも、捕獲や封印で庁の管理下にあって危害防止のため利用が必要なら、管理下憑物として協力憑物に登録できるよ。審議会の審査を経て、担当特祀官を記録し、定期的に利用継続や停止、封印への移行を判断するの。";
+if(/長官.*契約|代表して|庁.*契約/.test(q))
+return "結論から言うと、祀務庁そのものと協力憑物との契約は、長官が庁を代表して締結できるよ。その場合も契約内容と担当特祀官を登録台帳に記録して、能力の利用は担当特祀官が記録を残して行うの。";
+if(/立入|立ち入/.test(q))
+return "結論から言うと、立入禁止区域と指定施設には、長官の許可なく立ち入れないよ。違反すると一年以下の拘禁刑又は五十万円以下の罰金だよ。";
+if(/転載|拡散/.test(q))
+return "結論から言うと、閲覧が制限された記録や、拡散で活性化を招くおそれがあるとして指定された情報は、転載や拡散が禁止されているよ。転載そのものより、削除などの命令に従わない場合に罰金がかかる形だよ。";
+if(/能力.*(使|利用)|使役/.test(q))
+return "結論から言うと、協力憑物の能力を利用できるのは契約当事者の特祀官だけで、契約の範囲内の職務目的に限られるよ。私的・営利・軍事・政治目的や、第三者に使わせることはできないの。憑物が拒否したときは原則利用できず、侵食や暴走のおそれがあれば直ちに中止するよ。";
+if(/テロ|危害を加える目的/.test(q))
+return "結論から言うと、不特定多数への危害目的で憑物を利用したり活性化を誘発したり封印を壊したりすることは禁止されているよ。実行行為は無期又は三年以上の拘禁刑で、準備や共謀、資金提供、教唆、幇助も対象だよ。";
+if(/秘密.*漏|漏洩/.test(q))
+return "結論から言うと、職員は職務上知り得た秘密を漏らしてはいけなくて、退職後も同じだよ。違反すると一年以下の拘禁刑又は五十万円以下の罰金で、閲覧制限記録の内容を漏らすと更に重くなるよ。";
+if(/情報公開|開示請求/.test(q))
+return "結論から言うと、憑物に関する記録の開示請求はできるよ。ただし活性化を招くおそれがある記録は閲覧が制限されることがあって、個別に判断して部分開示になる場合もあるの。";
+if(/被害者|給付金/.test(q))
+return "結論から言うと、死亡や重度の障害、行方不明、財産への著しい被害には被害者給付金が支給されるよ。相談窓口や医療・心理的支援、生活や就労、就学の助言も長期にわたって続くの。";
+if(/定数|職員.*何人/.test(q))
+return "結論から言うと、祀務庁の職員定数は七百八十四人以内で、本庁百八十六人、地方事務所五百九十八人を基準に配分されるよ。";
+if(/勤務時間/.test(q))
+return "結論から言うと、勤務時間は一日八時間、一週間四十時間が基準で、午前八時三十分から午後五時三十分までの割振りが基本だよ。";
+return "";
+}
+function aiMayoiLawReply(q){
+const expanded = aiMayoiLawExpand(q);
+const lawDocs = aiMayoiDocs().filter(d => d.kind === "法令");
+let hits = aiMayoiSearch(expanded, lawDocs)
+.filter(h => h.score >= 10);
+if(hits.length) hits = hits.filter(h => h.score >= hits[0].score * 0.55).slice(0, 3);
+const conclusion = aiMayoiLawConclusion(q);
+if(/給料|給与/.test(q) && !lawDocs.some(d => /給料|給与/.test(d.text))){
+return "そのことは、祀事法と祀務庁設置法には定めがないみたい。協力憑物への給料や給与の支払い義務は、条文には書かれていないの。"
++ "\n契約で定める協力の内容や条件は、契約ごとに決まるよ。くわしくは所管法令のページで全文を見てね。";
+}
+if(!hits.length && !conclusion){
+return "そのことは、祀事法と祀務庁設置法には定めがないみたい。AIまよい、勝手に条文は作れないの。"
++ "\n関係しそうな条文は所管法令のページで全文を見てね。聞き方を変えてくれたら、近い条文を探すよ。";
+}
+let reply = conclusion;
+const seen = new Set();
+const parts = [];
+hits.forEach(h => {
+if(seen.has(h.doc.title)) return;
+seen.add(h.doc.title);
+parts.push(h.doc.title + "では、" + aiMayoiSnippet(h.doc, expanded));
+});
+if(parts.length)
+reply += (reply ? "\n" : "") + "根拠は、" + parts.join("\n") + "";
+if(!/[。！？]$/.test(reply)) reply += "だよ。";
+reply += "\nくわしくは所管法令のページで全文を見てね。";
+return reply;
+}
+
 function aiMayoiReply(text){
 const q = String(text || "").trim();
 const persona = aiMayoiPersona();
 const req = currentRequests();
 /* 扱わないもの：秘密・本名・パスワード・運営の中の記録・
 下書き・審査内容。書き方の相談だけ一般的に答える */
-if(/秘密|本名|真名|パスワード/.test(q)){
+if(/秘密|本名|真名|パスワード/.test(q) && !aiMayoiLawIntent(q)){
 if(/書き方|欄|入力|書く|登録票/.test(q) &&!/教えて|何|なに|知りたい/.test(q))
 return "登録票の秘密の欄は、閲覧画面ではぼかして表示されるよ。"
 + "ここには秘密や本名、パスワードを書かないでね。"
@@ -19915,6 +20215,7 @@ if(/運営の中|運営者だけ|審査(の|内容|結果|中)|下書き|非公�
 return "運営の中の記録や、審査中のこと、下書きの内容は、"
 + "AIまよいは話せないの。一般的な職員ページに書いてあることなら、"
 + "いっしょに見ていくよ。";
+if(aiMayoiLawIntent(q)) return aiMayoiLawReply(q);
 if(/(一人|ひとり|単独).*(行く|行って|見る|見て|入る|入って|接触|様子)/.test(q))
 return "だめだよ。単独で近づいちゃいけないの。班で確認して、"
 + "担当部署に報告してね。AIまよい、心配になっちゃう。";
@@ -20089,19 +20390,6 @@ return isOperator()
 ? "このパネルの上にあるキャラ設定を編集から開けるよ。"
 + "最初のあいさつと念押しも、そこで書き換えられるの。"
 : "キャラ設定は運営の人が整えているよ。AIまよいは、その設定でお話しするの。";
-/* 法令の質問は、祀事法・祀務庁設置法の条文を基準に、
-   現在の条番号で答える */
-if(/祀事法|設置法|法令|法律|条文|第[一二三四五六七八九十百\d]+条|罰則|逮捕権|契約.*(禁止|できる)|許可.*(必要|いる)/.test(q)){
-const lawHits = aiMayoiSearch(q,
-aiMayoiDocs().filter(d => d.kind === "法令"));
-if(lawHits.length){
-const top = lawHits[0].doc;
-let reply = top.title + "だよ。" + aiMayoiSnippet(top, q);
-if(!/[。！？]$/.test(reply)) reply += "だよ。";
-reply += "\nくわしくは所管法令のページで全文を見てね。";
-return reply;
-}
-}
 /* 一般的な説明の検索 */
 const hits = aiMayoiSearch(q, aiMayoiDocs());
 if(hits.length){
@@ -22203,6 +22491,9 @@ const LAW_TEXTS = [
 ３　処置対象憑物であることは、登録その他の手続により協力憑物となることを意味しない。
 ４　協力憑物としての登録は、専門職員の調査を経て長官が行うものとし、一般の者からの直接の登録の申請は、受け付けないものとする。
 ５　前項の調査は、憑物の分類、性質、契約の内容及び危害の防止上の支障の有無について行うものとする。
+６　処置対象憑物のうち、捕獲又は封印により祀務庁の管理下に置かれ、危害の防止のため利用する必要があるもの（以下「管理下憑物」という。）については、長官は、第八十七条第一項の祀事審議会の審査を経て、協力憑物として登録することができる。この場合において、登録台帳には、管理下憑物である旨及び担当する特祀官を記録するものとする。
+７　前項の審査は、憑物の危険性及び管理の状況、利用の必要性及び相当性、意思の確認の可否並びに担当する特祀官の適性について行うものとする。長官は、登録後も定期的に祀事審議会の審査を受け、利用の継続、利用の停止又は封印への移行について判断しなければならない。
+８　管理下憑物について意思の確認が困難な場合には、契約の内容を危害の防止のために必要な最小限度のものとし、第三十三条第三項の規定による定期的な状態の確認を行うものとする。
 
 （協力憑物の届出）
 第二十九条　協力憑物として登録を受けようとする者は、憑物との契約内容を明らかにして長官に届け出なければならない。契約内容を変更し、又は契約を解除しようとするときも、同様とする。
@@ -22222,6 +22513,8 @@ const LAW_TEXTS = [
 ５　前各項の規定は、第四十三条第一項の規定により準特祀官として扱われる者、第四十六条第二項の規定により特別保護措置を受ける者又は第四十八条第一項の規定により一時保護措置を受ける者が、これらの規定による長官の許可及び監督の下で、保護を目的として協力憑物と契約する場合については、適用しない。この場合において、第二十九条第一項の届出は、当該準特祀官、特別保護措置を受ける者又は一時保護措置を受ける者を監督する特祀官が行うものとする。
 ６　祀務庁（その職員を含む。）と協力憑物との間で、使役、能力の利用又は主従関係を伴わず、情報の提供、通報、連携の手続その他危害の防止のための協力の内容を定める約束（以下「協力の約束」という。）は、第三項に規定する契約には該当しない。ただし、協力の約束に基づいて協力憑物の能力を利用しようとするときは、第三十五条から第三十九条までの規定によらなければならない。
 ７　長官は、協力の約束が締結されたときは、その内容を記録し、協力憑物との連携の適正な運用のために必要な監督を行うものとする。
+８　第一項及び第三項の規定にかかわらず、祀務庁そのものと協力憑物との間で締結される契約については、長官が祀務庁を代表して締結することができる。この場合において、第二十九条第一項の届出は長官が行い、契約の内容及び担当する特祀官を登録台帳に記録するものとする。
+９　前項の契約に基づく協力憑物の能力の利用は、長官が指定する担当特祀官が、第三十五条から第三十九条までの規定により行うものとする。担当特祀官は、能力の利用について第三十六条第三項の記録を作成しなければならない。
 
 （保護、研究、移動及び封印の個別許可）
 第三十一条　何人も、憑物の保護、研究、移動又は封印をしようとするときは、あらかじめ長官の個別の許可を受けなければならない。ただし、緊急措置その他政令で定める行為については、この限りでない。
@@ -22254,6 +22547,8 @@ const LAW_TEXTS = [
 第三十五条　協力憑物の能力を利用することができるのは、当該協力憑物との契約の当事者である特祀官に限るものとし、その利用は、契約に定める協力の内容の範囲内において、危害の防止、指定区域の調査及び監視、処置対象憑物への対応、人命の救助その他この法律に基づく職務の目的のために行う場合に限るものとする。
 ２　何人も、協力憑物の能力を、私的な利益、営利、軍事、政治活動その他前項に定める目的以外の目的のために利用してはならない。
 ３　特祀官は、協力憑物の能力を第三者に利用させ、又はその行使を第三者に委ねてはならない。ただし、長官の許可を受けて他の特祀官と共同して職務を行う場合は、この限りでない。
+４　第三十条第八項の契約に基づく能力の利用については、第一項中「契約の当事者である特祀官」とあるのは「長官が指定する担当特祀官」と読み替えるものとする。
+５　管理下憑物の能力の利用は、危害の防止の目的のために限り、登録台帳に記録された担当特祀官が行うものとする。この場合において、担当特祀官は、第三十六条第三項の記録を作成しなければならない。
 
 （能力の利用の手続及び記録）
 第三十六条　長官は、特祀官の等級、契約の安定性及び協力憑物の性質を勘案し、能力の利用の範囲、方法その他必要な基準を定めるものとする。
@@ -22272,6 +22567,7 @@ const LAW_TEXTS = [
 ２　長官は、協力憑物及び契約の当事者である特祀官について、定期的に、その状態、契約の安定性及び侵食の程度に関する確認を行うものとする。
 ３　特祀官は、能力の利用に伴う事故又は異常が発生したときは、直ちに長官に報告しなければならない。長官は、報告を受けたときは、速やかに調査を行い、再発の防止のために必要な措置を講ずるものとする。
 ４　長官は、前項の調査の結果、危害の防止のため必要があると認めるときは、当該協力憑物の能力の利用の停止その他必要な措置を命ずることができる。
+５　管理下憑物については、長官は、第二十八条第七項の定期的な審査に加え、その管理リスク、契約の安定性及び担当特祀官への侵食の程度を定期的に確認し、管理リスクが高いと認めるときは、能力の利用の停止、担当特祀官の交代、封印への移行その他必要な措置を講じなければならない。
 
 （違反した場合の措置）
 第三十九条　長官は、特祀官が第三十五条から前条までの規定に違反したときは、第三十条第一項の許可を取り消し、能力の利用を停止させ、又は契約の解除その他必要な措置を命ずることができる。
