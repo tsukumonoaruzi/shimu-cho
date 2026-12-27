@@ -13566,6 +13566,111 @@ function fixBrokenNoticeFields22261227(){
     scheduleSync(0);
   return changed;
 }
+/* 定期巡回連絡（2226-12-18）の専用訂正。共有データ側に全角空白・
+   前後の空白・日付表記のゆれなど画面では見えない差があっても、
+   空白と表記ゆれを吸収して連絡を特定し、旧い定型文が残っている
+   対象・場所・参加制限・本文だけを指定文面へ差し替える。運営者が
+   書き換えた欄は残す。具体名は件名から引くため、ここには書かない。
+   指定文面は旧定型文の判定に当たらないため、繰り返し当てても
+   変わらない。復旧の通知は表示しない。 */
+function fixSanatoriumPatrolNotice22261227(){
+  if(typeof STAFF_NOTICES === "undefined" || !Array.isArray(STAFF_NOTICES))
+    return false;
+  let changed = false;
+  const norm = v => String(v == null ? "" : v).normalize("NFKC")
+    .replace(/[\s　]+/g, "").replace(/[･•]/g, "・");
+  const spaced = v => String(v == null ? "" : v).normalize("NFKC")
+    .replace(/[\s　]+/g, " ").trim();
+  const setField = (notice, key, value) => {
+    if(JSON.stringify(notice[key]) === JSON.stringify(value)) return;
+    notice[key] = value;
+    changed = true;
+  };
+  STAFF_NOTICES.forEach(notice => {
+    if(!notice || typeof notice !== "object") return;
+    try{
+      const title = spaced(notice.title);
+      const titleNorm = norm(title);
+      if(!/に関する定期巡回(について)?$/.test(titleNorm)) return;
+      const nums = norm(notice.date).match(/\d+/g) || [];
+      const dateOk = (nums.length >= 3
+          && (nums[0] === "2226" || nums[0] === "2026")
+          && Number(nums[1]) === 12 && Number(nums[2]) === 18)
+        || (nums.length === 2 && Number(nums[0]) === 12
+          && Number(nums[1]) === 18);
+      if(!dateOk) return;
+      const catNorm = norm(notice.cat);
+      const deptNorm = norm(notice.dept);
+      if(catNorm && catNorm !== "監視業務") return;
+      if(deptNorm && !deptNorm.includes("調査課")) return;
+      const place = title
+        .replace(/に関する定期巡回(について)?$/, "").trim();
+      if(!place) return;
+      const targetNorm = norm(notice.target);
+      const placeNorm = norm(notice.place);
+      const gradeNorm = norm(notice.gradeLimit);
+      const bodyList = Array.isArray(notice.body) ? notice.body
+        : (typeof notice.body === "string" && notice.body
+          ? [notice.body] : []);
+      const bodyNorm = norm(bodyList.join("\n"));
+      const oldTarget = /^(担当部署|調査課)(・|\/)?管理課(の担当職員)?$/
+        .test(targetNorm);
+      const oldPlace = /^\(?各地方事務所管内\)?$/.test(placeNorm);
+      const oldGrade = gradeNorm.includes("所有者への連絡と記録のみ")
+        || gradeNorm.includes("施設への再入室")
+        || (gradeNorm.includes("二級主担当可")
+          && (gradeNorm.includes("定期巡回と記録を中心")
+            || gradeNorm.includes("入域・接触は特祀官の同行時")));
+      const oldBodyShape = p => {
+        const t = norm(p);
+        return t.includes("雪山・閉鎖空間")
+          || t.includes("建築サイト化の進行を巡回確認")
+          || t.includes("所有者への事前連絡")
+          || t.startsWith("定期巡回では、")
+          || (t.includes("封鎖状態と外周の立入りの痕跡")
+            && t.includes("担当部署へ報告"))
+          || (t.startsWith("対象の状態を確認し")
+            && t.includes("担当部署へ報告"));
+      };
+      const oldBody = bodyList.some(oldBodyShape);
+      if(!oldTarget && !oldPlace && !oldGrade && !oldBody) return;
+      if(/に関する定期巡回について$/.test(title))
+        setField(notice, "title",
+          title.replace(/に関する定期巡回について$/, "に関する定期巡回"));
+      else if(notice.title !== title && norm(notice.title) === titleNorm)
+        setField(notice, "title", title);
+      if(catNorm === "監視業務" && notice.cat !== "監視業務")
+        setField(notice, "cat", "監視業務");
+      if(deptNorm === "憑物管理部調査課"
+          && notice.dept !== "憑物管理部 調査課")
+        setField(notice, "dept", "憑物管理部 調査課");
+      if(norm(notice.deadline) === "2227年1月末までに報告"
+          && notice.deadline !== "2227年1月末までに報告")
+        setField(notice, "deadline", "2227年1月末までに報告");
+      if(oldTarget)
+        setField(notice, "target", "憑物管理部 調査課・管理課の担当職員");
+      if(oldPlace) setField(notice, "place", place);
+      if(oldGrade)
+        setField(notice, "gradeLimit",
+          "二級特祀官が主担当・班長を務められ、一級の常時同行は不要です。"
+          + "一般職員・研究職は記録と連絡のみとし、敷地内への立入りは"
+          + "特祀官の同行を必須とします。性質の急変を確認した場合は"
+          + "直ちに退避し、一級へ引き継いでください。");
+      if(oldBody){
+        const specified = place + "について、定期巡回を実施してください。"
+          + "敷地境界と立入制限の表示、建物外周の状態を確認し、"
+          + "異常があれば写真と位置を記録して報告すること。";
+        const next = [];
+        bodyList.forEach(p => {
+          const value = oldBodyShape(p) ? specified : p;
+          if(!next.includes(value)) next.push(value);
+        });
+        setField(notice, "body", next);
+      }
+    }catch(e){}
+  });
+  return changed;
+}
 function fixNoticeCoherence22261227(){
   if(typeof STAFF_NOTICES === "undefined" || !Array.isArray(STAFF_NOTICES))
     return false;
@@ -13629,41 +13734,6 @@ function fixNoticeCoherence22261227(){
             return true;
           }).join("・");
         if(place) setField(notice, "place", place);
-      }
-    }
-    if(notice.date === "2226-12-18" && dept.includes("調査課")
-        && /に関する定期巡回$/.test(title)){
-      /* 指定文面どおりに訂正する。具体名は件名から引くため、
-         ここには書かない。旧文面、または前回の一般的な訂正文面が
-         残っている場合だけ当て、運営者の編集は巻き込まない。
-         直した後の文面は旧文面の判定に当たらないため冪等。 */
-      const place = title.replace(/に関する定期巡回$/, "");
-      const gradeText = String(notice.gradeLimit || "");
-      const body = Array.isArray(notice.body) ? notice.body
-        : (typeof notice.body === "string" && notice.body
-          ? [notice.body] : []);
-      const bodyText = body.join("\n");
-      const stale = notice.target === "担当部署・管理課"
-        || notice.place === "各地方事務所管内"
-        || /所有者への連絡と記録のみ|施設への再入室/.test(gradeText)
-        || /雪山・閉鎖空間|建築サイト化の進行を巡回確認|所有者への事前連絡/
-          .test(bodyText)
-        || /^二級主担当可（/.test(gradeText)
-        || bodyText.startsWith("定期巡回では、");
-      if(stale && place){
-        setField(notice, "target",
-          "憑物管理部 調査課・管理課の担当職員");
-        setField(notice, "place", place);
-        setField(notice, "gradeLimit",
-          "二級特祀官が主担当・班長を務められ、一級の常時同行は不要です。"
-          + "一般職員・研究職は記録と連絡のみとし、敷地内への立入りは"
-          + "特祀官の同行を必須とします。性質の急変を確認した場合は"
-          + "直ちに退避し、一級へ引き継いでください。");
-        setField(notice, "body", [
-          place + "について、定期巡回を実施してください。"
-          + "敷地境界と立入制限の表示、建物外周の状態を確認し、"
-          + "異常があれば写真と位置を記録して報告すること。"
-        ]);
       }
     }
   });
@@ -14642,6 +14712,13 @@ try{
       && typeof scheduleSync === "function")
     scheduleSync(0);
 }catch(e){}
+/* 定期巡回連絡の専用訂正は、ほかの移行・訂正の最後に当てる */
+try{
+  if(fixSanatoriumPatrolNotice22261227()
+      && participantUser && isOperator()
+      && typeof scheduleSync === "function")
+    scheduleSync(0);
+}catch(e){}
 }
 normalizeLegacyFields();
 const creatorName = c => {
@@ -14948,6 +15025,7 @@ function chatMessageRecord(roomId, m){
     data:chatMessageData(roomId, m) };
 }
 function buildLocalRecords(){
+  try{ fixSanatoriumPatrolNotice22261227(); }catch(e){}
   const records = [];
   /* 非公開の報道発表は公開レコード（press_release）に入れず、
      職員向け固定文の非公開レコード（__page_texts）に pressDrafts
@@ -15181,6 +15259,7 @@ function applySharedRecords(records, scope){
     }
   }
   normalizeLegacyFields();
+  try{ fixSanatoriumPatrolNotice22261227(); }catch(e){}
   /* 読み込み時の復旧・移行で直した内容は、運営者がログイン
      しているときに共有データへ保存し直す。個々の移行が
      保存を予約し忘れても、共有内容との差分があれば送る */
@@ -16295,6 +16374,7 @@ const sortedNotices = () => {
   try{ fixBrokenNoticeFields22261227(); }catch(e){}
   try{ fixNoticeCoherence22261227(); }catch(e){}
   try{ fixBrokenNoticeFields22261227(); }catch(e){}
+  try{ fixSanatoriumPatrolNotice22261227(); }catch(e){}
   return STAFF_NOTICES.filter(isPublishedByEra)
     .sort((a,b)=> b.date.localeCompare(a.date));
 };
@@ -22909,6 +22989,7 @@ function editorApplyData(data){
     else { Object.keys(target).forEach(key => delete target[key]); Object.assign(target, value); }
   });
   normalizeLegacyFields();
+  try{ fixSanatoriumPatrolNotice22261227(); }catch(e){}
   return "";
 }
 
