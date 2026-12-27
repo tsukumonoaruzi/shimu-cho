@@ -13516,6 +13516,56 @@ function restoreCorruptedNoticeTexts(){
    条件に当たらないか、同じ値になるため、繰り返し当てても変わらない。
    読み込み時（normalizeLegacyFields）と表示入口（sortedNotices）の
    両方で当て、運営者ログイン時は共有データへ保存し直す。 */
+
+/* 対象欄・場所欄の崩れた形そのもので判定する訂正。
+   記録名との完全一致には頼らないため、表記ゆれがあっても効く。
+   対象欄は、断片が繰り返され「○○記録の特祀官」で終わる形を、
+   発出部署の特祀官へ差し替える。場所欄は、末尾に重なった
+   「（各警戒区域）」を繰り返し分まで外す。具体名はここに書かない。
+   1件の連絡や片方の訂正で止まっても、他の訂正は続ける。
+   直した後の文面は同じ形に当たらないため、繰り返し当てても変わらない。 */
+function fixBrokenNoticeFields22261227(){
+  if(typeof STAFF_NOTICES === "undefined" || !Array.isArray(STAFF_NOTICES))
+    return false;
+  let changed = false;
+  const setField = (notice, key, value) => {
+    if(value == null || notice[key] === value) return;
+    notice[key] = value;
+    changed = true;
+  };
+  STAFF_NOTICES.forEach(notice => {
+    if(!notice || notice.draft) return;
+    try{
+      const target = String(notice.target || "").trim();
+      const fragments = target.split(/[\s　]+/).filter(Boolean);
+      const repeated = fragments.some((fragment, index) =>
+        fragments.indexOf(fragment) !== index);
+      if(fragments.length >= 3 && repeated
+          && /記録の特祀官$/.test(target)){
+        const dept = String(notice.dept || "").trim();
+        setField(notice, "target",
+          dept ? dept + "の特祀官" : "担当部署の特祀官");
+      }
+    }catch(e){}
+    try{
+      if(typeof notice.place === "string"){
+        let place = notice.place.trim();
+        while(/（各警戒区域）\s*$/.test(place)){
+          const stripped = place
+            .replace(/（各警戒区域）\s*$/, "").trim();
+          if(!stripped || stripped === "各警戒区域") break;
+          place = stripped;
+        }
+        setField(notice, "place", place);
+      }
+    }catch(e){}
+  });
+  if(changed && typeof participantUser !== "undefined" && participantUser
+      && typeof isOperator === "function" && isOperator()
+      && typeof scheduleSync === "function")
+    scheduleSync(0);
+  return changed;
+}
 function fixNoticeCoherence22261227(){
   if(typeof STAFF_NOTICES === "undefined" || !Array.isArray(STAFF_NOTICES))
     return false;
@@ -14391,7 +14441,9 @@ if((restoredNoticeTexts || reconciledNoticeNames
   && participantUser && isOperator()
   && typeof scheduleSync === "function")
   scheduleSync(0);
+try{ fixBrokenNoticeFields22261227(); }catch(e){}
 try{ fixNoticeCoherence22261227(); }catch(e){}
+try{ fixBrokenNoticeFields22261227(); }catch(e){}
 /* 国民向け文面（報道発表・指定区域・固定文・採用情報など）に
    具体的な事案サイト名・憑物名が混ざっていれば、元の一般的な
    文面へ戻す。ログイン前でも国民向け表示は元の形になり、
@@ -16243,7 +16295,9 @@ return '<article class="notice-card'+(urgent?" urgent":"")+'">'
 + '</article>';
 }
 const sortedNotices = () => {
+  try{ fixBrokenNoticeFields22261227(); }catch(e){}
   try{ fixNoticeCoherence22261227(); }catch(e){}
+  try{ fixBrokenNoticeFields22261227(); }catch(e){}
   return STAFF_NOTICES.filter(isPublishedByEra)
     .sort((a,b)=> b.date.localeCompare(a.date));
 };
