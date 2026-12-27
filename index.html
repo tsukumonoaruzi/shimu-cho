@@ -7398,12 +7398,13 @@ const PRESS_TEXT_FIX = (() => {
 function publicFixPressText(text){
   if(typeof text !== "string" || !text) return text;
   const whole = PRESS_TEXT_FIX.whole.get(text);
-  if(whole) return whole;
+  if(whole) return publicFixOldRegistrationNumberText(whole);
   let out = text;
   PRESS_TEXT_FIX.parts.forEach(([from, to]) => {
     if(out.includes(from)) out = out.split(from).join(to);
   });
-  return out;
+  /* 旧い登録件数・割合や、職員数・採用予定数の食い違いも戻す */
+  return publicFixOldRegistrationNumberText(out);
 }
 const PRESS_FIX_SKIP_KEYS = ["date", "id", "photo", "image",
   "icon", "avatar", "questions", "answers", "pageTexts"];
@@ -7436,15 +7437,39 @@ function publicFixPressTextsInPlace(item){
   walk(item);
   return fields;
 }
-/* 憑物個体登録の数値。累計12,184件（2225年10月末、年次報告）と
-   基本指標12,286件（2226年4月1日現在）を正とし、旧い
-   47,806件・48,213件・約18パーセント・約4パーセントが
-   共有データから読み込まれても新しい数値へ戻す。完全一致で
-   当て、繰り返しても増殖しない。 */
+/* 数値の正本。全職員784名（本庁186名・地方事務所598名）、
+   特祀官96名（一級31名・二級65名）、指定区域1,847区域、
+   憑物個体登録は累計12,184件（2225年10月末、年次報告）・
+   基本指標12,286件（2226年4月1日現在）、継続監視約9％・
+   措置約3％、採用予定数は一般職（大卒程度）18名程度・
+   一般職（高卒程度）12名程度・専門職6名程度・特祀官4名程度。
+   旧い47,806件・48,213件・約18％・約4％（英語表記を含む）や、
+   これらと食い違う職員数・指定区域数などが共有データから
+   読み込まれても、現在の値へ戻す。置き換えは数値の部分だけを
+   文脈の決まった形で当て、繰り返しても増殖しない。 */
 const publicFixOldRegistrationNumberText = text =>
   typeof text === "string"
-    ? text.split("48,213").join("12,286")
-        .split("47,806").join("12,184")
+    ? text
+        .replace(/(^|[^0-9,])48,?213(?![0-9])/g, "$112,286")
+        .replace(/(^|[^0-9,])47,?806(?![0-9])/g, "$112,184")
+        .replace(/(約|about|approximately|approx\.|around|roughly)(\s*)18(\s*)(パーセント|％|%|percent|per cent)/gi,
+          "$1$29$3$4")
+        .replace(/(約|about|approximately|approx\.|around|roughly)(\s*)4(\s*)(パーセント|％|%|percent|per cent)/gi,
+          "$1$23$3$4")
+        .replace(/全職員は[\d,]+名（本庁[\d,]+名・地方事務所[\d,]+名）/g,
+          "全職員は784名（本庁186名・地方事務所598名）")
+        .replace(/全職員は[\d,]+名で、本庁[\d,]+名、地方事務所[\d,]+名です/g,
+          "全職員は784名で、本庁186名、地方事務所598名です")
+        .replace(/特祀官[\d,]+名は全職員[\d,]+名/g,
+          "特祀官96名は全職員784名")
+        .replace(/特祀官は全国で[\d,]+名（一級[\d,]+名、二級[\d,]+名）/g,
+          "特祀官は全国で96名（一級31名、二級65名）")
+        .replace(/指定区域は全国に[\d,]+区域/g,
+          "指定区域は全国に1,847区域")
+        .replace(/一般職（大卒程度）\d+名程度、一般職（高卒程度）\d+名程度、専門職（研究・技術）\d+名程度/g,
+          "一般職（大卒程度）18名程度、一般職（高卒程度）12名程度、専門職（研究・技術）6名程度")
+        .replace(/年2回実施し、採用予定数は\d+名程度/g,
+          "年2回実施し、採用予定数は4名程度")
     : text;
 function publicFixOldRegistrationNumbersInPlace(value){
   let fields = 0;
@@ -7470,19 +7495,81 @@ function publicFixOldRegistrationNumbersInPlace(value){
   walk(value);
   return fields;
 }
+/* 基本指標（SITE.stats）は日本語ページと英語ページの両方に
+   出るため、項目名で拾って正本の値へそろえる。並びが変わっても
+   項目名で判定し、項目名が空の行だけ並び順で判定する */
 function publicFixRegistrationStats(stats){
   if(!Array.isArray(stats)) return 0;
+  const byIndex = [["784", "名"], ["186", "名"], ["598", "名"],
+    ["96", "名"], ["1,847", "区域"], ["12,286", "件"],
+    ["77", "年"]];
+  const canonOf = (label, i) => {
+    if(!label) return byIndex[i] || null;
+    if(label === "全職員") return byIndex[0];
+    if(label === "本庁職員") return byIndex[1];
+    if(label === "地方事務所職員") return byIndex[2];
+    if(label.includes("特祀官")
+        && (label.includes("対策官") || label.includes("一級")))
+      return byIndex[3];
+    if(label.includes("指定区域") && !label.includes("割合"))
+      return byIndex[4];
+    if(label.includes("憑物個体登録")) return byIndex[5];
+    if(label.includes("設置からの年数")) return byIndex[6];
+    return null;
+  };
   let fields = 0;
   stats.forEach((st, i) => {
     if(!st || typeof st !== "object") return;
     const label = String(st.label || "");
-    const isReg = label.includes("憑物個体登録")
-      || (!label && i === 5);
-    if(isReg && ["48,213", "48213", "47,806", "47806"]
-        .includes(String(st.num || "").trim())){
-      st.num = "12,286";
+    const canon = canonOf(label, i);
+    if(!canon) return;
+    if(String(st.num || "").trim() !== canon[0]){
+      st.num = canon[0];
       fields++;
     }
+    if(String(st.unit || "").trim() !== canon[1]){
+      st.unit = canon[1];
+      fields++;
+    }
+    /* 特祀官の項目名に入る一級・二級の内訳もそろえる */
+    if(label.includes("特祀官") && /[一二]級[\d,]+名/.test(label)){
+      const next = label
+        .replace(/一級[\d,]+名/g, "一級31名")
+        .replace(/二級[\d,]+名/g, "二級65名");
+      if(next !== label){ st.label = next; fields++; }
+    }
+  });
+  return fields;
+}
+/* 採用予定数は報道発表・採用情報・前年度の採用者数で同じ値を
+   示すため、区分名で拾って正本へそろえる */
+function publicFixRecruitNumbers(recruit){
+  if(!recruit || typeof recruit !== "object") return 0;
+  const quota = {
+    "一般職（大卒程度）": ["18名程度",
+      "地方事務所 12名程度／本庁 6名程度", "18"],
+    "一般職（高卒程度）": ["12名程度",
+      "地方事務所 9名程度／本庁 3名程度", "12"],
+    "専門職（研究・技術）": ["6名程度",
+      "地方事務所 4名程度／本庁・研究棟 2名程度", "6"],
+    "祀事特殊事案対策官（特祀官）": ["4名程度", null, null]
+  };
+  let fields = 0;
+  (Array.isArray(recruit.categories) ? recruit.categories : [])
+    .forEach(row => {
+      if(!Array.isArray(row)) return;
+      const q = quota[row[0]];
+      if(!q) return;
+      if(row[3] !== q[0]){ row[3] = q[0]; fields++; }
+      if(q[1] && row[4] !== q[1]){ row[4] = q[1]; fields++; }
+    });
+  const rows = recruit.results
+    && Array.isArray(recruit.results.rows)
+    ? recruit.results.rows : [];
+  rows.forEach(row => {
+    if(!Array.isArray(row)) return;
+    const q = quota[row[0]];
+    if(q && q[2] && row[5] !== q[2]){ row[5] = q[2]; fields++; }
   });
   return fields;
 }
@@ -8016,7 +8103,18 @@ function restorePublicDataInPlace(){
   if(typeof RECRUIT !== "undefined" && RECRUIT){
     report.recruit = publicRestoreInPlace(
       RECRUIT, PUBLIC_ORIGINALS.recruit, "");
+    /* 職員数・採用予定数の食い違いは現在の値へ戻す */
+    report.recruit += publicFixOldRegistrationNumbersInPlace(RECRUIT)
+      + publicFixRecruitNumbers(RECRUIT);
     report.fields += report.recruit;
+  }
+  /* 指定区域の総数は職員向けの内訳・書庫保管数・AIまよいの
+     回答にも出るため、基本指標の1,847区域とそろえる */
+  if(typeof SITE_REGISTRY !== "undefined" && SITE_REGISTRY
+      && SITE_REGISTRY.total !== 1847){
+    SITE_REGISTRY.total = 1847;
+    report.site++;
+    report.fields++;
   }
   if(typeof SITE !== "undefined" && SITE){
     report.site = publicRestoreInPlace(
@@ -8082,8 +8180,15 @@ function publicExportData(key, value){
       .map(publicPressItem);
   if(key === "DESIGNATED_SITES")
     return publicDesignatedRows(value || []);
-  if(key === "RECRUIT")
-    return restorePublicValue(value, PUBLIC_ORIGINALS.recruit);
+  if(key === "RECRUIT"){
+    const recruit = restorePublicValue(value,
+      PUBLIC_ORIGINALS.recruit);
+    if(recruit){
+      publicFixOldRegistrationNumbersInPlace(recruit);
+      publicFixRecruitNumbers(recruit);
+    }
+    return recruit;
+  }
   if(key === "SITE"){
     const site = restorePublicValue(value, PUBLIC_ORIGINALS.site);
     if(site){
@@ -8328,12 +8433,16 @@ function pv(page, key, vars){
   const scrub = s => def.private ? s
     : s.split("\n").map(publicScrubLine)
       .filter(line => line != null).join("\n");
+  /* 国民向け固定文（英語ページを含む）では、共有データ側の
+     上書きに旧い数値が残っていても現在の値で出す */
   if(Array.isArray(v))
     return v.map(fill)
-      .map(line => def.private ? line : publicScrubLine(line))
+      .map(line => def.private ? line
+        : publicFixOldRegistrationNumberText(publicScrubLine(line)))
       .filter(line => line != null);
   if(typeof v !== "string") return v;
-  return scrub(fill(v));
+  return def.private ? scrub(fill(v))
+    : publicFixOldRegistrationNumberText(scrub(fill(v)));
 }
 const pvList = (page, key, vars) => {
   const v = pv(page, key, vars);
@@ -10093,6 +10202,17 @@ setBreadcrumb([["home","ホーム"],["en","English"]]);
 const press = sortedPress();
 const classes = pvRows("en","classRows");
 const steps = pvRows("en","stepRows");
+/* 指標は基本指標（SITE.stats）と連動させる。並びが変わっても
+   項目名で拾い、旧い登録件数は新しい数値で出す */
+const enStats = publicVisibleRows(SITE.stats);
+const enStat = (labelPart, fallbackIndex, fallbackNum) => {
+  const byLabel = enStats.find(st => st
+    && String(st.label || "").includes(labelPart));
+  const byIndex = enStats[fallbackIndex];
+  const row = byLabel
+    || (byIndex && !String(byIndex.label || "") ? byIndex : {});
+  return row.num || fallbackNum || "";
+};
 return '<div class="page-head" lang="en"><div class="wrap">'
 + '<h1>'+esc(pv("en","title"))+'</h1>'
 + '<p class="lead">'+esc(pv("en","lead"))+'</p>'
@@ -10101,10 +10221,10 @@ return '<div class="page-head" lang="en"><div class="wrap">'
 + '<p class="motto">'+esc(pv("en","motto"))+'</p>'
 + pvDoc("en","body",{
 statsTable:'<table class="data"><tbody>'
-  + '<tr><th style="width:16em">Registered tsukimono (cumulative)</th><td>' + esc((SITE.stats[5]||{}).num||"") + '</td></tr>'
-  + '<tr><th>Designated sites</th><td>' + esc((SITE.stats[4]||{}).num||"") + '</td></tr>'
-  + '<tr><th>Special officers (tokushikan)</th><td>' + esc((SITE.stats[3]||{}).num||"") + '</td></tr>'
-  + '<tr><th>Years since establishment</th><td>' + esc((SITE.stats[6]||{}).num||"") + '</td></tr>'
+  + '<tr><th style="width:16em">Registered tsukimono (basic indicator, as of 1 April 2226)</th><td>' + esc(enStat("憑物個体登録", 5, "12,286")) + '</td></tr>'
+  + '<tr><th>Designated sites</th><td>' + esc(enStat("指定区域", 4, "1,847")) + '</td></tr>'
+  + '<tr><th>Special officers (tokushikan)</th><td>' + esc(enStat("特祀官", 3, "96")) + '</td></tr>'
+  + '<tr><th>Years since establishment</th><td>' + esc(enStat("設置からの年数", 6, "77")) + '</td></tr>'
   + '</tbody></table>',
 classesTable:'<table class="data"><thead><tr><th style="width:11em">Classification</th>'
   + '<th>Principle</th></tr></thead><tbody>'
