@@ -3828,7 +3828,7 @@ const SITE = {
       "label": "祀事特殊処置サイト指定区域"
     },
     {
-      "num": "48,213",
+      "num": "12,286",
       "unit": "件",
       "label": "憑物個体登録件数（累計）"
     },
@@ -4329,13 +4329,14 @@ const PRESS_RELEASES = [
       {
         "h": "1．登録件数",
         "p": [
-          "2225年10月末現在、登録個体は累計47,806件です。内訳は神性6,214件、霊性11,930件、妖性8,447件、物性9,812件、獣性3,105件、情報性4,986件、異界性1,204件、複合性2,108件です。"
+          "2225年10月末現在、登録個体は累計12,184件です。内訳は神性1,583件、霊性3,041件、妖性2,153件、物性2,501件、獣性791件、情報性1,271件、異界性307件、複合性537件です。",
+          "2225年度は10月末までに新規登録298件、抹消・解決などによる減少171件で、前年度末の12,057件から127件増えました。新規登録のうち情報性は112件を占めています。"
         ]
       },
       {
         "h": "2．危険度評価",
         "p": [
-          "継続的な監視を要するものが約18パーセント、立入制限などの措置を伴うものが約4パーセントです。評価は、個体の性質や周辺環境、人の認識の変化に応じて随時見直します。個体名や詳しい所在地、対処方法は、公開による活性化を防ぐため非公開です。"
+          "継続的な監視を要するものが約9パーセント、立入制限などの措置を伴うものが約3パーセントです。継続監視の多くは観測機器による遠隔監視と自治体・関係機関との連携で確認し、現地対応は変化が確認された場合に行います。評価は、個体の性質や周辺環境、人の認識の変化に応じて随時見直します。個体名や詳しい所在地、対処方法は、公開による活性化を防ぐため非公開です。"
         ]
       },
       {
@@ -4348,7 +4349,7 @@ const PRESS_RELEASES = [
     "date": "2225-10-31",
     "dept": "憑物管理部 記録管理課",
     "title": "憑物個体登録制度の運用状況について（年次報告）",
-    "summary": "登録個体は累計47,806件。情報性憑物の増加が続いています。"
+    "summary": "登録個体は累計12,184件。情報性憑物の増加が続いています。"
   },
   {
     "cat": "注意喚起",
@@ -5091,6 +5092,34 @@ const PRESS_RELEASES = [
     "dept": "公安部 特殊事案対策室",
     "title": "年末年始の警戒週間について",
     "summary": "祀務庁では、年末年始を警戒週間として夜間に警戒態勢を敷いています。外出自粛をお願いする夜は、前日に注意喚起としてお知らせします。"
+  },
+  {
+    "cat": "注意喚起",
+    "body": [
+      {
+        "h": "1．外出について",
+        "p": [
+          "明日12月4日の日没から翌朝の日の出までの間、夜間における特殊事案の発生が予想されます。国民の皆様におかれましては、不要不急の外出を控えていただきますようお願いいたします。",
+          "日没後は、やむを得ない場合を除き外出を控えてください。帰宅が遅くなる場合は、明るい大通りを通り、人通りの少ない路地、河川敷、山道、閉鎖施設の周辺には近づかないでください。"
+        ]
+      },
+      {
+        "h": "2．帰宅途中で異常を感じた場合",
+        "p": [
+          "見慣れない道や建物、人の気配のない場所に迷い込んだと感じた場合は、無理に進まず、その場で立ち止まってください。知らない人物から声をかけられても応答せず、明るい場所へ移動してから、家族や知人へ連絡してください。"
+        ]
+      },
+      {
+        "h": "3．相談窓口",
+        "p": [
+          "異常な事象に直面した場合は、自己判断で対処せず、直通緊急ダイヤル「09X」へ連絡してください。"
+        ]
+      }
+    ],
+    "date": "2226-12-03",
+    "dept": "憑物管理部 管理課",
+    "title": "夜間の外出自粛のお願いについて",
+    "summary": "明日12月4日の日没から翌朝まで、夜間の不要不急の外出をお控えください。"
   }
 ];
 
@@ -7282,6 +7311,246 @@ const PUBLIC_ORIGINALS = (() => {
     lists:lists
   };
 })();
+/* 報道発表の語欠け・旧数値の訂正（完全一致のみ）。
+   「建築サイト化が進む」の「化」や、題名の「〜における」の
+   「おける」が欠けた形など、置き換えで語が欠けた文面を、
+   初期文面の一般的な文面へ戻す。一般的な言い回しを具体名へ
+   置き換える推定は行わない。訂正は、初期文面から作った
+   崩れた形との完全一致（欄全体、または文単位）で当て、
+   直した文に再び当てても変わらない。正常な分類名としての
+   「建築サイト」「祭祀サイト」や、数字・文面の通常の編集は
+   変えない。戻した件数は表示も記録もしない。 */
+const PRESS_TEXT_FIX = (() => {
+  const whole = new Map();
+  const part = new Map();
+  const originals = Object.values(PUBLIC_ORIGINALS.pressByDate)
+    .concat(Object.values(PUBLIC_ORIGINALS.pressByTitle));
+  const strings = new Set();
+  const collect = v => {
+    if(typeof v === "string"){ strings.add(v); return; }
+    if(Array.isArray(v)){ v.forEach(collect); return; }
+    if(v && typeof v === "object")
+      Object.keys(v).forEach(k => {
+        if(!["date", "id", "photo", "image", "icon", "avatar"]
+            .includes(k))
+          collect(v[k]);
+      });
+  };
+  originals.forEach(collect);
+  const inOriginal = s => [...strings].some(x => x.includes(s));
+  const addWhole = (from, to) => {
+    if(from && to && from !== to && !strings.has(from)
+        && !whole.has(from))
+      whole.set(from, to);
+  };
+  const addPart = (from, to) => {
+    if(from && to && from !== to && from.length >= 8
+        && !inOriginal(from) && !part.has(from))
+      part.set(from, to);
+  };
+  /* 「化」が欠けた形と、「における」が「に」へ崩れた形・
+     欠けた形。両方が欠けた形も含める */
+  const variants = text => {
+    const out = new Set();
+    for(let i = 0; i < text.length; i++)
+      if(text[i] === "化")
+        out.add(text.slice(0, i) + text.slice(i + 1));
+    if(text.includes("化"))
+      out.add(text.split("化").join(""));
+    let idx = text.indexOf("における");
+    while(idx >= 0){
+      out.add(text.slice(0, idx) + "に" + text.slice(idx + 4));
+      out.add(text.slice(0, idx) + text.slice(idx + 4));
+      idx = text.indexOf("における", idx + 4);
+    }
+    if(text.includes("における")){
+      out.add(text.split("における").join("に"));
+      out.add(text.split("における").join(""));
+      out.add(text.split("における").join("に")
+        .split("化").join(""));
+      out.add(text.split("における").join("")
+        .split("化").join(""));
+    }
+    out.delete(text);
+    return [...out];
+  };
+  strings.forEach(s => {
+    variants(s).forEach(v => addWhole(v, s));
+    s.split(/(?<=。)/).filter(Boolean).forEach(frag => {
+      if(frag.length < 8) return;
+      variants(frag).forEach(v => addPart(v, frag));
+    });
+  });
+  /* 冬季の指定状況。「など人」や「化」が欠け、時制まで
+     崩れた既知の形を、正しい形へそろえる */
+  const winter = "冬季は、空き家や閉鎖施設など出入りが途絶えた建物で、建築サイト化が進む傾向が確認されています。";
+  [
+    "冬季は、空き家や閉鎖施設の出入りが途絶える建物で、建築サイトが進む傾向が確認されています。",
+    "冬季は、空き家や閉鎖施設の出入りが途絶える建物で、建築サイト化が進む傾向が確認されています。",
+    "冬季は、空き家や閉鎖施設など人の出入りが途絶える建物で、建築サイトが進む傾向が確認されています。",
+    "冬季は、空き家や閉鎖施設など人の出入りが途絶える建物で、建築サイト化が進む傾向が確認されています。",
+    "冬季は、空き家や閉鎖施設など出入りが途絶えた建物で、建築サイトが進む傾向が確認されています。"
+  ].forEach(from => { addPart(from, winter); addWhole(from, winter); });
+  const parts = [...part.entries()]
+    .sort((a, b) => b[0].length - a[0].length);
+  return { whole:whole, parts:parts };
+})();
+function publicFixPressText(text){
+  if(typeof text !== "string" || !text) return text;
+  const whole = PRESS_TEXT_FIX.whole.get(text);
+  if(whole) return whole;
+  let out = text;
+  PRESS_TEXT_FIX.parts.forEach(([from, to]) => {
+    if(out.includes(from)) out = out.split(from).join(to);
+  });
+  return out;
+}
+const PRESS_FIX_SKIP_KEYS = ["date", "id", "photo", "image",
+  "icon", "avatar", "questions", "answers", "pageTexts"];
+function publicFixPressTextsInPlace(item){
+  let fields = 0;
+  const walk = v => {
+    if(Array.isArray(v)){
+      v.forEach((x, i) => {
+        if(typeof x === "string"){
+          if(x.startsWith("data:") || x.startsWith("assets/"))
+            return;
+          const next = publicFixPressText(x);
+          if(next !== x){ v[i] = next; fields++; }
+        }else walk(x);
+      });
+      return;
+    }
+    if(v && typeof v === "object")
+      Object.keys(v).forEach(k => {
+        if(PRESS_FIX_SKIP_KEYS.includes(k)) return;
+        const x = v[k];
+        if(typeof x === "string"){
+          if(x.startsWith("data:") || x.startsWith("assets/"))
+            return;
+          const next = publicFixPressText(x);
+          if(next !== x){ v[k] = next; fields++; }
+        }else walk(x);
+      });
+  };
+  walk(item);
+  return fields;
+}
+/* 憑物個体登録の数値。累計12,184件（2225年10月末、年次報告）と
+   基本指標12,286件（2226年4月1日現在）を正とし、旧い
+   47,806件・48,213件・約18パーセント・約4パーセントが
+   共有データから読み込まれても新しい数値へ戻す。完全一致で
+   当て、繰り返しても増殖しない。 */
+const publicFixOldRegistrationNumberText = text =>
+  typeof text === "string"
+    ? text.split("48,213").join("12,286")
+        .split("47,806").join("12,184")
+    : text;
+function publicFixOldRegistrationNumbersInPlace(value){
+  let fields = 0;
+  const walk = v => {
+    if(Array.isArray(v)){
+      v.forEach((x, i) => {
+        if(typeof x === "string"){
+          const next = publicFixOldRegistrationNumberText(x);
+          if(next !== x){ v[i] = next; fields++; }
+        }else walk(x);
+      });
+      return;
+    }
+    if(v && typeof v === "object")
+      Object.keys(v).forEach(k => {
+        const x = v[k];
+        if(typeof x === "string"){
+          const next = publicFixOldRegistrationNumberText(x);
+          if(next !== x){ v[k] = next; fields++; }
+        }else walk(x);
+      });
+  };
+  walk(value);
+  return fields;
+}
+function publicFixRegistrationStats(stats){
+  if(!Array.isArray(stats)) return 0;
+  let fields = 0;
+  stats.forEach((st, i) => {
+    if(!st || typeof st !== "object") return;
+    const label = String(st.label || "");
+    const isReg = label.includes("憑物個体登録")
+      || (!label && i === 5);
+    if(isReg && ["48,213", "48213", "47,806", "47806"]
+        .includes(String(st.num || "").trim())){
+      st.num = "12,286";
+      fields++;
+    }
+  });
+  return fields;
+}
+function publicFixAnnualPress(item){
+  if(!item || (item.date !== "2225-10-31"
+      && item.title
+        !== "憑物個体登録制度の運用状況について（年次報告）"))
+    return 0;
+  const orig = PUBLIC_ORIGINALS.pressByDate["2225-10-31"];
+  if(!orig || !Array.isArray(orig.body) || !orig.body[0]
+      || !Array.isArray(orig.body[0].p))
+    return 0;
+  let fields = 0;
+  if(typeof item.summary === "string"
+      && /47,806|47806|48,213|48213/.test(item.summary)
+      && item.summary !== orig.summary){
+    item.summary = orig.summary;
+    fields++;
+  }
+  const regParas = publicClone(orig.body[0].p);
+  const dangerPara = orig.body[1] && Array.isArray(orig.body[1].p)
+    ? orig.body[1].p[0] : "";
+  const oldRegParas = [
+    "2225年10月末現在、登録個体は累計12,184件です。内訳は神性1,584件、霊性3,040件、妖性2,153件、物性2,501件、獣性791件、情報性1,271件、異界性307件、複合性537件です。",
+    "2225年10月末現在、登録個体は累計12,184件です。内訳は神性1,583件、霊性3,041件、妖性2,153件、物性2,501件、獣性791件、情報性1,271件、異界性307件、複合性537件です。"
+  ];
+  const oldDangerPara = "継続的な監視を要するものが約9パーセント、立入制限などの措置を伴うものが約3パーセントです。評価は、個体の性質や周辺環境、人の認識の変化に応じて随時見直します。個体名や詳しい所在地、対処方法は、公開による活性化を防ぐため非公開です。";
+  if(Array.isArray(item.body)){
+    const hasNewPara = JSON.stringify(item.body)
+      .includes("新規登録298件");
+    const replacement = hasNewPara
+      ? regParas.slice(0, 1) : regParas;
+    item.body.forEach(sec => {
+      if(!sec || !Array.isArray(sec.p)) return;
+      for(let i = sec.p.length - 1; i >= 0; i--){
+        const p = sec.p[i];
+        if(typeof p !== "string") continue;
+        if((oldRegParas.includes(p)
+            || (/47,806|47806/.test(p)
+              && p.includes("登録個体は累計")))
+            && JSON.stringify(replacement)
+              !== JSON.stringify([p])){
+          sec.p.splice(i, 1, ...publicClone(replacement));
+          fields++;
+        }else if(dangerPara && p !== dangerPara
+            && (p === oldDangerPara
+            || ((/約18\s*(パーセント|％|%)/.test(p)
+                || /約4\s*(パーセント|％|%)/.test(p))
+              && (p.includes("継続") || p.includes("措置"))))){
+          sec.p[i] = dangerPara;
+          fields++;
+        }
+      }
+    });
+  }
+  if(/47,806|47806|48,213|48213/
+      .test(JSON.stringify([item.summary, item.body]))){
+    if(item.summary !== orig.summary){
+      item.summary = orig.summary;
+      fields++;
+    }
+    if(JSON.stringify(item.body) !== JSON.stringify(orig.body)){
+      item.body = publicClone(orig.body);
+      fields++;
+    }
+  }
+  return fields;
+}
 const PUBLIC_PLACE_RE =
   /[^\s、。（）「」『』・]{1,8}(都|道|府|県|市|区|町|村|郡)[\s　]\S/;
 const PUBLIC_NAME_SUFFIX_RE =
@@ -7564,7 +7833,11 @@ function publicPressItem(p){
   if(!p) return p;
   const item = publicClone(p);
   const original = publicPressOriginal(p);
+  publicFixPressTextsInPlace(item);
+  publicFixAnnualPress(item);
   publicRestoreInPlace(item, original, "");
+  publicFixPressTextsInPlace(item);
+  publicFixAnnualPress(item);
   publicFixPressHead(item, original);
   return item;
 }
@@ -7645,7 +7918,7 @@ const publicVisibleRows = list => {
   const originals = PUBLIC_ORIGINALS.lists.get(list)
     || (typeof SITE !== "undefined" && list === SITE.stats
       ? PUBLIC_ORIGINALS.site.stats : null);
-  return (list || []).map((row, i) => {
+  const rows = (list || []).map((row, i) => {
     const item = publicClone(row);
     if(typeof item === "string")
       return restorePublicValue(item,
@@ -7653,6 +7926,9 @@ const publicVisibleRows = list => {
     publicRestoreInPlace(item, originals ? originals[i] : undefined, "");
     return item;
   }).filter(row => !publicHiddenRecord(row));
+  if(typeof SITE !== "undefined" && list === SITE.stats)
+    publicFixRegistrationStats(rows);
+  return rows;
 };
 const publicPageTextOverride = () => undefined;
 const PUBLIC_HOME_CAUTION_TITLE =
@@ -7684,12 +7960,27 @@ function restorePublicDataInPlace(){
     lists:0, fixedText:0, fields:0 };
   (typeof PRESS_RELEASES !== "undefined" ? PRESS_RELEASES : [])
     .forEach(p => {
-      if(!p || p.draft) return;
+      if(!p) return;
+      /* 非公開の報道発表は、国民向けの具体名除去は行わず、
+         語欠けと旧数値の完全一致訂正だけを当てる */
+      if(p.draft){
+        const fields = publicFixPressTextsInPlace(p)
+          + publicFixAnnualPress(p);
+        if(fields){
+          report.press.push((p.date || "") + " " + (p.title || ""));
+          report.fields += fields;
+        }
+        return;
+      }
       const original = publicPressOriginal(p);
       publicRestoreCollector = [];
-      let fields = publicRestoreInPlace(p, original, "");
+      let fields = publicFixPressTextsInPlace(p)
+        + publicFixAnnualPress(p);
+      fields += publicRestoreInPlace(p, original, "");
       const segments = publicRestoreCollector;
       publicRestoreCollector = null;
+      fields += publicFixPressTextsInPlace(p)
+        + publicFixAnnualPress(p);
       fields += publicFixPressHead(p, original);
       if(fields){
         report.press.push((p.date || "") + " " + (p.title || ""));
@@ -7730,6 +8021,17 @@ function restorePublicDataInPlace(){
   if(typeof SITE !== "undefined" && SITE){
     report.site = publicRestoreInPlace(
       SITE, PUBLIC_ORIGINALS.site, "");
+    /* 基本指標の旧い登録件数は、数字の通常の更新として
+       残さず、新しい数値へ戻して保存し直す */
+    report.site += publicFixRegistrationStats(SITE.stats);
+    if(typeof SITE.statsNote === "string"){
+      const note = publicFixOldRegistrationNumberText(
+        SITE.statsNote);
+      if(note !== SITE.statsNote){
+        SITE.statsNote = note;
+        report.site++;
+      }
+    }
     report.fields += report.site;
     const bags = SITE.pageTexts || {};
     Object.entries(bags).forEach(([page, bag]) => {
@@ -7740,9 +8042,12 @@ function restorePublicDataInPlace(){
       Object.keys(bag).forEach(k => {
         const field = def
           ? (def.fields || []).find(f => f.key === k) : null;
-        const next = publicFixedTextClean(
+        let next = publicFixedTextClean(
           restorePublicValue(bag[k], field ? field.def : undefined),
           field ? field.def : undefined);
+        if(typeof next === "string")
+          next = publicFixOldRegistrationNumberText(next);
+        else publicFixOldRegistrationNumbersInPlace(next);
         if(JSON.stringify(next) !== JSON.stringify(bag[k])){
           bag[k] = next;
           report.fixedText++;
@@ -7781,6 +8086,12 @@ function publicExportData(key, value){
     return restorePublicValue(value, PUBLIC_ORIGINALS.recruit);
   if(key === "SITE"){
     const site = restorePublicValue(value, PUBLIC_ORIGINALS.site);
+    if(site){
+      publicFixRegistrationStats(site.stats);
+      if(typeof site.statsNote === "string")
+        site.statsNote = publicFixOldRegistrationNumberText(
+          site.statsNote);
+    }
     if(site && site.pageTexts){
       Object.entries(site.pageTexts).forEach(([page, bag]) => {
         if(!bag || typeof bag !== "object") return;
@@ -7793,6 +8104,9 @@ function publicExportData(key, value){
           bag[k] = publicFixedTextClean(
             restorePublicValue(bag[k], field ? field.def : undefined),
             field ? field.def : undefined);
+          if(typeof bag[k] === "string")
+            bag[k] = publicFixOldRegistrationNumberText(bag[k]);
+          else publicFixOldRegistrationNumbersInPlace(bag[k]);
         });
       });
     }
@@ -13268,6 +13582,23 @@ if(!PRESS_RELEASES.some(p => String(p.date || "").startsWith("2226-12")
         "珍しい動物、人影、異常な現象を見かけても、近づく・触れる・呼びかける・追いかけることはしないでください。",
         "異常現象の撮影・録音・投稿・拡散は行わないでください。"]},
       {h:"3．相談窓口について", p:["年末年始の間も、相談窓口は当番制で受け付けます。異常を確認した場合は、安全な場所へ退避したうえで、直通緊急ダイヤル「09X」へご連絡ください。"]}
+    ]
+  });
+  removedOldHyakkiTexts = true;
+}
+/* 2226年12月3日の夜間外出自粛の報道は、共有データに無い間は
+   読み込み時に補う。運営者がログインしているときは共有データへ
+   保存し、同じ日付・題名の記事があれば重複させない。 */
+if(!PRESS_RELEASES.some(p => p.date === "2226-12-03"
+    && String(p.title || "").includes("夜間の外出自粛のお願いについて"))){
+  PRESS_RELEASES.push({
+    date:"2226-12-03", cat:"注意喚起", dept:"憑物管理部 管理課",
+    title:"夜間の外出自粛のお願いについて",
+    summary:"明日12月4日の日没から翌朝まで、夜間の不要不急の外出をお控えください。",
+    body:[
+      {h:"1．外出について", p:["明日12月4日の日没から翌朝の日の出までの間、夜間における特殊事案の発生が予想されます。国民の皆様におかれましては、不要不急の外出を控えていただきますようお願いいたします。","日没後は、やむを得ない場合を除き外出を控えてください。帰宅が遅くなる場合は、明るい大通りを通り、人通りの少ない路地、河川敷、山道、閉鎖施設の周辺には近づかないでください。"]},
+      {h:"2．帰宅途中で異常を感じた場合", p:["見慣れない道や建物、人の気配のない場所に迷い込んだと感じた場合は、無理に進まず、その場で立ち止まってください。知らない人物から声をかけられても応答せず、明るい場所へ移動してから、家族や知人へ連絡してください。"]},
+      {h:"3．相談窓口", p:["異常な事象に直面した場合は、自己判断で対処せず、直通緊急ダイヤル「09X」へ連絡してください。"]}
     ]
   });
   removedOldHyakkiTexts = true;
