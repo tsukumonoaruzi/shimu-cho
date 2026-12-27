@@ -11770,6 +11770,99 @@ function restoreCorruptedNoticeTexts(){
     SITE_REGISTRY.noticeBodyRestore22261226v1 = true;
     changed = true;
   }
+  /* 業務連絡だけに現れる崩れの型。一般的な言い回し（等級の
+     定型文・巡回・記録・複製・持ち出し・課名など）の位置へ
+     具体名や分類の定型句、説明文の断片が入った形を、文脈が
+     合う場合に限って元の一般的な文面へ戻す。具体名そのものは
+     記録一覧から引くため、ここに名称は書かない。戻した後の
+     文面は同じ型に当たらないため、繰り返し当てても増殖しない。
+     件名・場所で対象を明示している正しい具体名の参照や、
+     分類の説明として書かれた定型句（「…」と書く形）は残す */
+  const fixNoticeStructural = (text, key) => {
+    if(typeof text !== "string" || !text) return text;
+    let out = text;
+    const classPhrase = "複合性（主：○性／副：○性）";
+    /* 説明文の断片や一般語の列挙が崩れた形（具体名を含まない） */
+    out = out
+      .replace(/存在しない駅・[^、。・]{6,}に伴う年末の監視体制/g,
+        "存在しない駅・列車に伴う年末の監視体制")
+      .replace(/一般[^、。]{4,}への立入禁止/g, m =>
+        /(獣性|骨格|自律して動く)/.test(m)
+          ? "一般登山者への立入禁止" : m)
+      .replace(/過去記録を[^、。]{2,}・移動する/g, m =>
+        /(監視業務|処置業務)/.test(m)
+          ? "過去記録を確認してから移動する" : m)
+      .split("権限があるの職員").join("権限のある職員")
+      .split("雪山 閉鎖空間での特殊事案")
+        .join("雪山・閉鎖空間での特殊事案");
+    /* 分類の定型句が、禁止事項・台帳記録の位置に入った形。
+       分類の説明として引用されている形は対象にしない */
+    if(out.includes(classPhrase)){
+      intrudedForms.forEach(form => {
+        if(!out.includes(form)) return;
+        out = out
+          .split(form + "・" + classPhrase + "・庁外への伝達は禁止")
+            .join("内容の複製・持ち出し・庁外への伝達は禁止")
+          .split(form + "・" + classPhrase + "は禁止")
+            .join("内容の複製・持ち出しは禁止");
+      });
+      out = out
+        .split(classPhrase + "は台帳へ").join("物品の持ち出しは台帳へ")
+        .split(classPhrase + "・庁外への伝達は禁止")
+          .join("持ち出し・庁外への伝達は禁止")
+        .split(classPhrase + "は禁止").join("持ち出しは禁止");
+    }
+    /* 具体名が一般的な言い回しの位置に入った形 */
+    intrudedForms.forEach(form => {
+      if(!out.includes(form)) return;
+      const escForm = escRe(form);
+      const progress = kindOfIntruded(form) === "target"
+        ? "活性化の進行を巡回確認" : "建築サイト化の進行を巡回確認";
+      out = out
+        .replace(new RegExp(escForm
+          + "・班長を務められ、一級の常時同行は不要", "g"),
+          "二級特祀官が主担当・班長を務められ、一級の常時同行は不要")
+        .replace(new RegExp(escForm
+          + "・鎮護の班長は一級特祀官", "g"),
+          "巡回・鎮護の班長は一級特祀官")
+        .split(form + "の進行を巡回確認").join(progress)
+        .replace(new RegExp("(地形の変化を観測した場合は)"
+          + escForm + "のみを行って", "g"), "$1記録のみを行って")
+        .replace(new RegExp(escForm
+          + "のみを行って、特殊事案対策室へ報告", "g"),
+          "記録のみを行って、特殊事案対策室へ報告")
+        .replace(new RegExp(escForm
+          + "・(持ち出し|拡散|転送|引用|庁外への伝達)は禁止", "g"),
+          "複製・$1は禁止");
+      if(key === "target"){
+        out = out.replace(new RegExp("^" + escForm
+          + "・(調査課|鎮定課|研究課|管理課|記録管理課|祭祀・鎮護課"
+          + "|特殊事案対策室)の当番職員$"), (m, dept) =>
+          (dept === "鎮定課" ? "調査課"
+            : dept === "調査課" ? "管理課" : "調査課")
+          + "・" + dept + "の当番職員");
+        if(kindOfIntruded(form) === "archive")
+          out = out.replace(new RegExp("^" + escForm + "の特祀官$"),
+            "調査課の特祀官");
+      }
+    });
+    /* 対象欄の課名の列挙の末尾へ、課名でない断片が入った形 */
+    if(key === "target" && out.includes("・")){
+      const segs = out.split("・").map(s => s.trim());
+      const deptLike = s =>
+        /(課|室|部|事務所)$/.test(s) || s === "全職員";
+      const roleLike = s =>
+        /(職員|特祀官|担当者|関係者)$/.test(s) || deptLike(s);
+      if(segs.length >= 2
+          && segs.slice(0, -1).every(deptLike)
+          && !roleLike(segs[segs.length - 1])){
+        const fill = segs.includes("調査課")
+          ? "管理課の担当職員" : "調査課の担当職員";
+        out = segs.slice(0, -1).concat(fill).join("・");
+      }
+    }
+    return out;
+  };
   /* 業務連絡：件名・場所は文脈が合う場合だけ、発出部署は
      部署名へ戻せる場合、本文などは一般的な指示文への混入も戻す */
   STAFF_NOTICES.forEach(notice => {
@@ -11812,11 +11905,13 @@ function restoreCorruptedNoticeTexts(){
         : { name:"",
             exemptNames:sortedNames.filter(n => head.includes(n)) };
       const fix = text => {
-        let out = genericRoleProse(holder, text, key);
+        let out = fixNoticeStructural(text, key);
+        out = genericRoleProse(holder, out, key);
         out = structuralProse(holder, out);
         const r = reverseInText(out, fallback);
         out = genericRoleProse(holder, r.text, key);
         out = structuralProse(holder, out);
+        out = fixNoticeStructural(out, key);
         if(out !== text) noticeChanged++;
         return out;
       };
