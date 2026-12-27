@@ -18797,7 +18797,6 @@ function portalRequestDetailHtml(){
     + '<h1>' + esc(d.name) + '</h1>'
     + '<div class="req-sub">' + esc(d.sub) + '</div>'
     + '<div class="req-badges">' + d.badges + '</div>'
-    + '<p class="req-date">対象期間：' + esc(requestPeriodText()) + '</p>'
     + '<div class="req-task"><b>業務内容：</b>' + esc(d.task) + '</div>'
     + requestRowsHtml(d.rows)
     + '<div class="req-actions" style="margin-top:12px;padding-top:0">'
@@ -18847,8 +18846,7 @@ function workSectionHtml(title, cards, emptyText){
 function workPageHeadHtml(pageKey, countLabel, count, bannerKind){
   return '<div class="intra-page-head"><h1>' + esc(pv(pageKey, "title")) + '</h1>'
     + '<p>' + esc(pv(pageKey, "intro")) + '</p></div>'
-    + '<p class="req-date">対象期間：' + esc(requestPeriodText())
-    + '　' + esc(countLabel)
+    + '<p class="req-date">' + esc(countLabel)
     + ' ' + count + '件</p>'
     + hyakkiSurgeBannerHtml(bannerKind)
     + (isOperator()
