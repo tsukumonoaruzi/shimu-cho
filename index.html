@@ -13633,40 +13633,37 @@ function fixNoticeCoherence22261227(){
     }
     if(notice.date === "2226-12-18" && dept.includes("調査課")
         && /に関する定期巡回$/.test(title)){
-      const record = recordInTitle(title);
-      const place = record ? record.name
-        : title.replace(/に関する定期巡回$/, "");
-      if(place) setField(notice, "place", place);
+      /* 指定文面どおりに訂正する。具体名は件名から引くため、
+         ここには書かない。旧文面、または前回の一般的な訂正文面が
+         残っている場合だけ当て、運営者の編集は巻き込まない。
+         直した後の文面は旧文面の判定に当たらないため冪等。 */
+      const place = title.replace(/に関する定期巡回$/, "");
       const gradeText = String(notice.gradeLimit || "");
       const body = Array.isArray(notice.body) ? notice.body
         : (typeof notice.body === "string" && notice.body
           ? [notice.body] : []);
       const bodyText = body.join("\n");
-      const staleGrade = /所有者への連絡と記録のみ|施設への再入室/
-        .test(gradeText);
-      const staleBody = /雪山・閉鎖空間|建築サイト化の進行を巡回確認|所有者への事前連絡/
-        .test(bodyText);
-      if(staleGrade){
+      const stale = notice.target === "担当部署・管理課"
+        || notice.place === "各地方事務所管内"
+        || /所有者への連絡と記録のみ|施設への再入室/.test(gradeText)
+        || /雪山・閉鎖空間|建築サイト化の進行を巡回確認|所有者への事前連絡/
+          .test(bodyText)
+        || /^二級主担当可（/.test(gradeText)
+        || bodyText.startsWith("定期巡回では、");
+      if(stale && place){
+        setField(notice, "target",
+          "憑物管理部 調査課・管理課の担当職員");
+        setField(notice, "place", place);
         setField(notice, "gradeLimit",
-          participationFor(record && record.grade,
-            record && record.danger));
-      }
-      if(staleBody){
-        const kept = body.filter(p => typeof p === "string"
-          && !/雪山・閉鎖空間|建築サイト化の進行を巡回確認|所有者への事前連絡/
-            .test(p));
-        const access = record && record.access
-          ? "立入区分は「" + record.access + "」です。" : "";
-        const patrol = "定期巡回では、" + access
-          + "入域条件を確認し、外周・出入口・封鎖状態の変化を記録してください。"
-          + "状態の変化や想定外の現象を確認した場合は、無理に入域せず、"
-          + "担当部署へ報告してください。";
-        const extra = [patrol,
-          record && record.entry ? String(record.entry) : "",
-          record && record.caution ? String(record.caution) : ""]
-          .filter(Boolean)
-          .filter(p => !kept.includes(p));
-        setField(notice, "body", kept.concat(extra));
+          "二級特祀官が主担当・班長を務められ、一級の常時同行は不要です。"
+          + "一般職員・研究職は記録と連絡のみとし、敷地内への立入りは"
+          + "特祀官の同行を必須とします。性質の急変を確認した場合は"
+          + "直ちに退避し、一級へ引き継いでください。");
+        setField(notice, "body", [
+          place + "について、定期巡回を実施してください。"
+          + "敷地境界と立入制限の表示、建物外周の状態を確認し、"
+          + "異常があれば写真と位置を記録して報告すること。"
+        ]);
       }
     }
   });
@@ -19951,14 +19948,15 @@ function aiMayoiHtml(){
         + '<button type="button" data-ai-mayoi-ask="いまの処置業務を教えて">処置業務</button>'
         + '<button type="button" data-ai-mayoi-ask="業務連絡はどこで見ればいい？">業務連絡の見方</button>'
         + '<button type="button" data-ai-mayoi-ask="登録票の書き方で迷ってる">登録票の相談</button>'
+        + '<button type="button" data-ai-mayoi-ask="祀事法の契約の決まりを教えて">法令の相談</button>'
         + '</div>'
         + '<form class="ai-mayoi-form" id="aiMayoiForm">'
         + '<textarea id="aiMayoiInput" rows="2" placeholder="AIまよいに聞いてみて" '
         + 'aria-label="AIまよいへのメッセージ">' + esc(aiMayoiDraft) + '</textarea>'
         + '<button type="submit" class="ai-mayoi-send"'
         + (aiMayoiBusy ? " disabled" : "") + '>送る</button></form>'
-        + '<p class="ai-mayoi-note">AIまよいは、一般的な職員ページに書いてあることと、'
-        + '簡単なお話に答えるよ。入力内容は外部へ送られません。'
+        + '<p class="ai-mayoi-note">AIまよいは、一般的な職員ページと所管法令に書いてあることと、'
+        + '簡単なお話に答えるよ。「もっと詳しく」「例えば？」みたいな続きの質問もできるの。入力内容は外部へ送られません。'
         + '登録票の秘密・本名・パスワードは入力しないでください。</p>'
         + '</section>'
       : '')
@@ -19970,498 +19968,2591 @@ function aiMayoiHtml(){
 /* 専用エンジン：外部AIへは問い合わせず、この画面の中で
 一般的な職員向けページに書いてあること（各ページの説明、
 百鬼夜行の要領、分類、沿革、よくある質問、報道発表の概要、
-業務連絡の件名、いまの監視・処置業務の対象名）を検索して
+業務連絡の件名、いまの監視・処置業務の対象名）と、所管法令
+（祀事法・祀務庁設置法の条文。国民向けに公開される内容）を
+検索して答える。言い換え・曖昧な聞き方・短い一言・感想や
+雑談にも、定型文の繰り返しにならないよう返し、前のやり取り
+の文脈を踏まえて「それは？」「もっと詳しく」「例えば？」の
+ような続きの質問にも答える。法令は結論を先に短く言い、
+決まり・例外・手続き・罰則に分けて平たい言葉で説明し、
+専門用語には初めて出るときに短く意味を添え、条番号を
+根拠として示す。法令の条番号は振り直し後の現在の番号で
 答える。運営の中の記録、非公開保存の下書き、事案報告の
 審査内容、登録票の秘密・本名、監視・処置業務の詳細記録は
 扱わない。キャラ設定は性格と話し方の手がかりにし、最初の
 あいさつはそのまま表示する。念押しの決まり（一人称は
 AIまよい、相手のセリフを作らない、地の文で返す）は
-aiMayoiPolish とあわせて必ず守る。 */
+aiMayoiPolish とあわせて必ず守る。会話の文脈はこの画面の
+中だけに持ち、保存はしない。 */
 let aiMayoiLastTopic = "";
+let aiMayoiCtx = null;
+let aiMayoiPickCounts = {};
+let aiMayoiLastQuery = "";
+let aiMayoiCurrentQuery = "";
+/* 同じ言い回しを繰り返さないよう、候補を順に回す */
+function aiMayoiPick(key, variants){
+  if(!variants || !variants.length) return "";
+  const n = aiMayoiPickCounts[key] || 0;
+  aiMayoiPickCounts[key] = n + 1;
+  return variants[n % variants.length];
+}
+function aiMayoiSetCtx(ctx){
+  aiMayoiCtx = ctx;
+  if(ctx && ctx.kind) aiMayoiLastTopic = ctx.kind;
+}
 function aiMayoiNorm(s){
-return String(s || "").normalize("NFKC").toLowerCase()
-.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60))
-.replace(/[\s　・、。！？!?「」『』（）()［］\[\]：:；;／/〜~ー\-]/g, "");
+  const small = { "ぁ":"あ","ぃ":"い","ぅ":"う","ぇ":"え","ぉ":"お",
+    "っ":"つ","ゃ":"や","ゅ":"ゆ","ょ":"よ","ゎ":"わ","ゖ":"け","ヵ":"か" };
+  return String(s || "").normalize("NFKC").toLowerCase()
+    .replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60))
+    .replace(/[ぁぃぅぇぉっゃゅょゎゖヵ]/g, c => small[c] || c)
+    .replace(/づ/g, "ず").replace(/ぢ/g, "じ").replace(/を/g, "お")
+    .replace(/[\s　・、。！？!?「」『』（）()［］\[\]：:；;／/〜~ー\-]/g, "");
 }
 function aiMayoiSoft(s){
-return String(s || "")
-.replace(/\{\{[^}]+\}\}/g, "")
-.replace(/^#+\s*/, "").replace(/^-\s*/, "")
-.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-.replace(/確認してください/g, "確認してね")
-.replace(/報告してください/g, "報告してね")
-.replace(/してください/g, "してね")
-.replace(/ください/g, "ちょうだい")
-.replace(/ではありません/g, "じゃないよ")
-.replace(/できません/g, "できないよ")
-.replace(/しません/g, "しないよ")
-.replace(/ません/g, "ないよ")
-.replace(/です。/g, "だよ。").replace(/ます。/g, "るよ。")
-.replace(/である。/g, "だよ。").replace(/だ。/g, "だよ。")
+  return String(s || "")
+    .replace(/\{\{[^}]+\}\}/g, "")
+    .replace(/^#+\s*/, "").replace(/^-\s*/, "")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/確認してください/g, "確認してね")
+    .replace(/報告してください/g, "報告してね")
+    .replace(/してください/g, "してね")
+    .replace(/ください/g, "ちょうだい")
+    .replace(/ではありません/g, "じゃないよ")
+    .replace(/できません/g, "できないよ")
+    .replace(/しません/g, "しないよ")
+    .replace(/ません/g, "ないよ")
+    .replace(/です。/g, "だよ。")
+    .replace(/できます。/g, "できるよ。")
+    .replace(/します。/g, "するよ。")
+    .replace(/います。/g, "いるよ。")
+    .replace(/あります。/g, "あるよ。")
+    .replace(/ります。/g, "るよ。")
+    .replace(/きます。/g, "くよ。")
+    .replace(/ます。/g, "るよ。")
+    .replace(/である。/g, "だよ。").replace(/だ。/g, "だよ。")
     .replace(/(設置|改正|実施|開始|廃止|解体|発出|移管|創設|確認)。/g, "$1だよ。")
-.replace(/\s+/g, " ").trim();
+    .replace(/当期間における/g, "いまの")
+    .replace(/期間中は同一対象について/g, "同じ対象について")
+    .replace(/、並びに/g, "と").replace(/、及び/g, "と")
+    .replace(/並びに/g, "と").replace(/及び/g, "と")
+    .replace(/\s+/g, " ").trim();
 }
 function aiMayoiPersona(){
-const text = String(pv("ai-mayoi", "character") || "")
-+ String(pv("ai-mayoi", "reminder") || "");
-const has = word => text.includes(word);
-return {
-wagashi:has("和菓子") || has("お饅頭"), tea:has("お茶"),
-mice:has("ネズミ") || has("シロアリ"), greedy:has("欲張り"),
-noGender:has("性別はな") || has("性別はありません"),
-mayoiGa:has("マヨイガ"), tokimeki:has("ときめき"),
-mofu:has("模普"), eight:has("8番")
-};
+  const text = String(pv("ai-mayoi", "character") || "")
+    + String(pv("ai-mayoi", "reminder") || "");
+  const has = word => text.includes(word);
+  return {
+    wagashi:has("和菓子") || has("お饅頭"), tea:has("お茶"),
+    mice:has("ネズミ") || has("シロアリ"), greedy:has("欲張り"),
+    noGender:has("性別はな") || has("性別はありません"),
+    mayoiGa:has("マヨイガ"), tokimeki:has("ときめき"),
+    mofu:has("模普"), eight:has("8番")
+  };
+}
+/* 言い換え・読み方を、ページや条文の言葉に寄せる */
+function aiMayoiExpand(q){
+  let s = String(q || "");
+  [[/つきもの/, "憑物"], [/しむちょう/, "祀務庁"],
+   [/とくしかん/, "特祀官"], [/ひゃっきやこう/, "百鬼夜行"],
+   [/とうろくひょう/, "登録票"], [/ぎょうむれんらく/, "業務連絡"],
+   [/幽霊|お化け|おばけ|妖怪|怪異/, "憑物 分類"],
+   [/お仕事|仕事/, "業務"], [/仲間|メンバー|みんなの名前/, "名簿 登録"],
+   [/連絡|お知らせ/, "業務連絡"], [/投稿|案を出|心当たり/, "事案報告"],
+   [/売店|談話|おしゃべり/, "まよちゃんねる"],
+   [/昔|歴史|できた|設立|発足/, "沿革"],
+   [/種類|タイプ/, "分類"], [/場所|スポット|区域/, "指定区域 サイト"],
+   [/役所|組織|部署/, "祀務庁 組織 部"],
+   [/夜の列|夜行列|列をなして/, "百鬼夜行"],
+   [/見守|見張|チェック/, "監視 定期確認"],
+   [/対処|対応する対象|やっつけ|退治/, "処置"],
+   [/書き方|記入|入力/, "登録票"],
+   [/誰がいる|だれがいる|一覧/, "名簿 一覧"],
+   [/お金|給付|補償|賠償/, "被害者給付金 損失の補償"],
+   [/ルール|決まり|きまり/, "法令 条文"],
+   [/怖い|こわい|危険/, "危険度 注意"],
+   [/何件|いくつ|数/, "件数 一覧"]
+  ].forEach(([re, add]) => { if(re.test(s)) s += " " + add; });
+  return s;
 }
 /* 一般的な説明だけを集める。詳細記録・下書き・審査内容・
 秘密・本名はここに入れない */
 function aiMayoiDocs(){
-const docs = [];
-const add = (kind, title, text, where) => {
-const body = String(text || "").trim();
-if(body) docs.push({ kind:kind, title:title, text:body, where:where});
-};
-[["portal-mine", "自分の担当登録"], ["portal-others", "職員・協力憑物名簿"],
-["portal-watch", "監視業務"], ["portal-treat", "処置業務"],
-["portal-notices", "業務連絡"], ["portal-report", "事案報告"]]
-.forEach(([key, label]) =>
-add("職員ページの説明", label, pv(key, "intro"), label + "のページ"));
-String(pv("portal-hyakki", "body") || "").split("\n").forEach(line => {
-const s = line.trim();
-if(s &&!s.startsWith("{{"))
-add("百鬼夜行の要領", "百鬼夜行", s.replace(/^#+\s*/, ""), "百鬼夜行のページ");
-});
-publicVisibleRows(TSUKIMONO_TYPES).forEach(t => add("憑物の分類", t.name,
-t.name + "（" + (t.yomi || "") + "）は" + (t.basis || "") + "。" + (t.desc || ""),
-"憑物についてのページ"));
-publicVisibleRows(TSUKIMONO_BOUNDARY).forEach(row => add("憑物の分類", row[0],
-row[0] + "は" + row[1] + "。" + row[2], "憑物についてのページ"));
-publicVisibleRows(SITE_TYPES).forEach(t => add("処置サイトの分類", t.name,
-t.name + "。" + (t.desc || "") + (t.example? "代表例は" + t.example + "。": ""),
-"処置サイトのページ"));
-publicVisibleRows(SITE_CONDITIONS).forEach(t => add("処置サイトの条件", t.name,
-t.name + "。" + (t.desc || "") + (t.example? "表記の例は" + t.example + "。": ""),
-"処置サイトのページ"));
-publicDesignatedRows(DESIGNATED_SITES).forEach(s => add("指定区域の例", s.place,
-s.place + "は" + s.kind + "。" + (s.desc || ""), "処置サイトのページ"));
-publicVisibleRows(FAQ).forEach(f => add("よくある質問", f.q, f.q + " " + f.a, "よくある質問のページ"));
-publicVisibleRows(HISTORY).forEach(row => add("沿革", String(row[0]),
-row[0] + "、" + row[1], "祀務庁とはのページ"));
-sortedPress().slice(0, 30).map(publicPressItem).forEach(p => add("報道発表", p.title,
-fmtDate(p.date) + " " + p.cat + " " + p.title + "。" + (p.summary || ""),
-"報道発表のページ"));
-sortedNotices().slice(0, 40).forEach(n => add("業務連絡の件名", n.title,
-fmtDate(n.date) + " " + n.cat + " " + n.title, "業務連絡のページ"));
-/* 所管法令（祀事法・祀務庁設置法）の条文を判断基準に入れる。
-   条ごとに分け、現在の条番号で答えられる形にする */
-if(typeof LAW_TEXTS !== "undefined"){
-LAW_TEXTS.forEach(law => {
-let head = "", buf = [];
-const flush = () => {
-if(head && buf.length)
-add("法令", law.name + " " + head, buf.join(""), "所管法令のページ");
-head = ""; buf = [];
-};
-String(law.text).split("\n").forEach(line => {
-const t = line.trim();
-const m = t.match(/^(第[一二三四五六七八九十百]+条)　/);
-if(m){ flush(); head = m[1]; buf.push(t); }
-else if(head && t && !/^第[一二三四五六七八九十]+章　/.test(t)
-&& t !== "附則" && !/^（.+）$/.test(t)) buf.push(t);
-});
-flush();
-});
+  const docs = [];
+  const add = (kind, title, text, where) => {
+    const body = String(text || "").trim();
+    if(body) docs.push({ kind:kind, title:title, text:body, where:where });
+  };
+  [["portal-mine", "自分の担当登録"], ["portal-others", "職員・協力憑物名簿"],
+   ["portal-watch", "監視業務"], ["portal-treat", "処置業務"],
+   ["portal-notices", "業務連絡"], ["portal-report", "事案報告"]]
+  .forEach(([key, label]) =>
+    add("職員ページの説明", label, pv(key, "intro"), label + "のページ"));
+  String(pv("portal-hyakki", "body") || "").split("\n").forEach(line => {
+    const s = line.trim();
+    if(s && !s.startsWith("{{"))
+      add("百鬼夜行の要領", "百鬼夜行", s.replace(/^#+\s*/, ""), "百鬼夜行のページ");
+  });
+  publicVisibleRows(TSUKIMONO_TYPES).forEach(t => add("憑物の分類", t.name,
+    t.name + "（" + (t.yomi || "") + "）は" + (t.basis || "") + "。" + (t.desc || ""),
+    "憑物についてのページ"));
+  publicVisibleRows(TSUKIMONO_BOUNDARY).forEach(row => add("憑物の分類", row[0],
+    row[0] + "は" + row[1] + "。" + row[2], "憑物についてのページ"));
+  publicVisibleRows(SITE_TYPES).forEach(t => add("処置サイトの分類", t.name,
+    t.name + "。" + (t.desc || "") + (t.example ? "代表例は" + t.example + "。" : ""),
+    "処置サイトのページ"));
+  publicVisibleRows(SITE_CONDITIONS).forEach(t => add("処置サイトの条件", t.name,
+    t.name + "。" + (t.desc || "") + (t.example ? "表記の例は" + t.example + "。" : ""),
+    "処置サイトのページ"));
+  publicDesignatedRows(DESIGNATED_SITES).forEach(s => add("指定区域の例", s.place,
+    s.place + "は" + s.kind + "。" + (s.desc || ""), "処置サイトのページ"));
+  publicVisibleRows(FAQ).forEach(f => add("よくある質問", f.q, f.q + " " + f.a,
+    "よくある質問のページ"));
+  publicVisibleRows(HISTORY).forEach(row => add("沿革", String(row[0]),
+    row[0] + "、" + row[1], "祀務庁とはのページ"));
+  sortedPress().slice(0, 30).map(publicPressItem).forEach(p => add("報道発表", p.title,
+    fmtDate(p.date) + " " + p.cat + " " + p.title + "。" + (p.summary || ""),
+    "報道発表のページ"));
+  sortedNotices().slice(0, 40).forEach(n => add("業務連絡の件名", n.title,
+    fmtDate(n.date) + " " + n.cat + " " + n.title, "業務連絡のページ"));
+  add("まよちゃんねるの説明", "まよちゃんねる",
+    "まよちゃんねるは別ページで、まよいからのお知らせと、みんなの談話室がある。"
+    + "売店新商品情報の部屋もある。自分の担当登録の職員・協力憑物として話す。",
+    "まよちゃんねるのページ");
+  add("AIまよいの説明", "AIまよい",
+    "AIまよいは、まよいをモデルにした職員ポータル内の会話お助け。"
+    + "一般的な職員ページと所管法令に書いてあることと、簡単なお話に答える。"
+    + "登録票の秘密や本名、運営の中の記録は話さない。",
+    "職員ポータルの各ページ");
+  add("緊急対応の説明", "緊急対応",
+    "異常を見つけたら、近づく、触れる、呼びかける、追いかけることはせず、"
+    + "安全な場所から所属部署へ知らせる。庁外なら直通緊急ダイヤル"
+    + SITE.emergencyDial + "へ連絡する。",
+    "緊急対応のページ");
+  return docs;
 }
-return docs;
+function aiMayoiCore(q, extraStop){
+  const stop = ["教えて", "ください", "について", "とは", "こと", "もの",
+    "どう", "なに", "何", "ですか", "ますか", "知りたい", "相談",
+    "お願い", "くわしく", "詳しく", "見方", "どこ", "いつ", "なぜ",
+    "どうして", "なんで", "どういう", "どんな", "でしょうか", "ですかね",
+    "聞きたい", "知ってる", "知ってますか", "ありますか", "あるの",
+    "あの", "えっと", "ちょっと", "なんか", "すみません", "ごめん",
+    "aiまよい", "まよい", "って", "かな", "の", "は", "が", "を", "に",
+    "で", "も", "と", "や", "へ", "から", "まで", "より"]
+    .concat(extraStop || []);
+  let core = aiMayoiNorm(aiMayoiExpand(q));
+  stop.forEach(w => { core = core.split(aiMayoiNorm(w)).join(""); });
+  return core;
 }
 function aiMayoiSearch(q, docs){
-const stop = ["教えて", "ください", "について", "とは", "こと", "もの",
-"どう", "なに", "何", "ですか", "ますか", "知りたい", "相談",
-"お願い", "くわしく", "詳しく", "見方", "どこ", "いつ", "なぜ",
-"aiまよい", "まよい"];
-let core = aiMayoiNorm(q);
-stop.forEach(w => { core = core.split(aiMayoiNorm(w)).join("");});
-if(core.length < 2) return [];
-const grams = new Set();
-for(let i = 0; i + 2 <= core.length; i++) grams.add(core.slice(i, i + 2));
-return docs.map(doc => {
-const title = aiMayoiNorm(doc.title), body = aiMayoiNorm(doc.text);
-let score = 0;
-grams.forEach(g => {
-if(title.includes(g)) score += 6;
-if(body.includes(g)) score += 2;
-});
-if(title && core.includes(title)) score += 30;
-if(core.length >= 3 && body.includes(core)) score += 20;
-return { doc:doc, score:score};
-}).filter(x => x.score >= 6)
-.sort((a, b) => b.score - a.score).slice(0, 3);
+  const core = aiMayoiCore(q);
+  if(core.length < 2) return [];
+  const grams = new Set();
+  for(let i = 0; i + 2 <= core.length; i++) grams.add(core.slice(i, i + 2));
+  return docs.map(doc => {
+    const title = aiMayoiNorm(doc.title), body = aiMayoiNorm(doc.text);
+    let score = 0;
+    grams.forEach(g => {
+      if(title.includes(g)) score += 6;
+      if(body.includes(g)) score += 2;
+    });
+    if(title && core.includes(title)) score += 30;
+    if(core.length >= 3 && body.includes(core)) score += 20;
+    /* 質問と一番長く重なる言い回しがある説明を優先する */
+    let longest = 0;
+    const dp = new Array(core.length + 1).fill(0);
+    for(let i = 1; i <= body.length; i++){
+      for(let j = core.length; j >= 1; j--){
+        dp[j] = body[i - 1] === core[j - 1] ? dp[j - 1] + 1 : 0;
+        if(dp[j] > longest) longest = dp[j];
+      }
+    }
+    if(longest >= 3) score += longest * 3;
+    return { doc:doc, score:score };
+  }).filter(x => x.score >= 6)
+    .sort((a, b) => b.score - a.score).slice(0, 4);
 }
-function aiMayoiSnippet(doc, q){
-  const sentences = String(doc.text).split(/(?<=[。！？])|\n/)
-    .map(s => s.trim()).filter(Boolean);
-  if(!sentences.length) return aiMayoiSoft(doc.text).slice(0, 180);
-  const core = aiMayoiNorm(q);
-  let bestIndex = 0, bestScore = -1;
-  sentences.forEach((s, index) => {
+function aiMayoiDocSentences(doc){
+  return String(doc.text).split(/(?<=[。！？])|\n/)
+    .map(s => s.trim()).filter(Boolean)
+    .filter(s => !/^[？?]$/.test(s));
+}
+/* 答えの文を選ぶ。shown に出した文の番号を覚えて、
+「もっと詳しく」で続きを出せるようにする */
+function aiMayoiSnippet(doc, q, shown){
+  const sentences = aiMayoiDocSentences(doc);
+  const used = new Set(shown || []);
+  if(!sentences.length)
+    return { text:aiMayoiSoft(doc.text).slice(0, 180), shown:[] };
+  const core = aiMayoiCore(q);
+  const scored = sentences.map((s, index) => {
     const n = aiMayoiNorm(s);
     let score = 0;
     for(let i = 0; i + 2 <= core.length; i++)
       if(n.includes(core.slice(i, i + 2))) score++;
-    /* 質問文そのものではなく、答えの文を選ぶ */
     if(/[？?]$/.test(s.trim())) score -= 100;
-    if(score > bestScore){ bestScore = score; bestIndex = index; }
+    if(used.has(index)) score -= 1000;
+    return { s:s, index:index, score:score };
+  }).sort((a, b) => b.score - a.score || a.index - b.index);
+  const picked = [scored[0]];
+  let length = scored[0].s.length;
+  for(const cand of scored.slice(1)){
+    if(picked.length >= 2 || length + cand.s.length > 170) break;
+    if(cand.score <= 0 && picked.length >= 1
+      && !(cand.index === picked[0].index + 1 && length < 80)) break;
+    picked.push(cand);
+    length += cand.s.length;
+  }
+  picked.sort((a, b) => a.index - b.index);
+  const soft = aiMayoiSoft(picked.map(p => p.s).join(""));
+  return {
+    text: soft.length > 220 ? soft.slice(0, 220) + "…" : soft,
+    shown: picked.map(p => p.index)
+  };
+}
+/* 所管法令の条文だけを集める。法令は国民向けに公開される
+内容なので話してよい。条番号は現在の番号 */
+/* 条ごとに分ける（AIまよいが条文を根拠に答えるため） */
+const lawKanjiNum = s => {
+  const d = {一:1,二:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9};
+  let total = 0, cur = 0;
+  for(const ch of s){
+    if(d[ch]) cur = d[ch];
+    else if(ch === "十"){ total += (cur || 1) * 10; cur = 0; }
+    else if(ch === "百"){ total += (cur || 1) * 100; cur = 0; }
+  }
+  return total + cur;
+};
+function lawArticles(key){
+  const law = LAW_TEXTS.find(l => l.key === key);
+  if(!law) return [];
+  const out = [];
+  let chapter = "", heading = "", cur = null, inToc = false;
+  String(law.text).split("\n").forEach(line => {
+    if(line === "目次"){ inToc = true; return; }
+    if(inToc){
+      if(/^　/.test(line) || line === "") return;
+      inToc = false;
+    }
+    if(/^第[一二三四五六七八九十]+章　/.test(line) || line === "附則"){
+      chapter = line; heading = ""; cur = null; return;
+    }
+    const t = line.trim();
+    if(!t) return;
+    if(/^（.+）$/.test(t)){ heading = t; return; }
+    const m = /^(第([一二三四五六七八九十百]+)条)　/.exec(line);
+    if(m){
+      cur = { law:key, lawName:law.name, chapter:chapter,
+        heading:heading, article:m[1], num:lawKanjiNum(m[2]),
+        fusoku:chapter === "附則", lines:[line] };
+      out.push(cur);
+      heading = "";
+      return;
+    }
+    if(cur) cur.lines.push(line);
   });
-  let picked = sentences[bestIndex];
-  const next = sentences[bestIndex + 1];
-  if(next && !/[？?]$/.test(next.trim())
-    && picked.length + next.length <= 170)
-    picked += next;
-  const soft = aiMayoiSoft(picked);
-  return soft.length > 200 ? soft.slice(0, 200) + "…" : soft;
+  return out;
+}
+let aiMayoiLawDocsCache = null;
+function aiMayoiLawDocs(){
+  if(aiMayoiLawDocsCache) return aiMayoiLawDocsCache;
+  const docs = [];
+  LAW_TEXTS.map(law => law.key).forEach(key => {
+    lawArticles(key).forEach(a => {
+      const head = a.heading.replace(/^（|）$/g, "");
+      docs.push({ kind:a.lawName + "の条文",
+        title:a.lawName + (a.fusoku ? "附則" : "") + a.article
+          + (head ? "（" + head + "）" : ""),
+        text:(a.heading ? a.heading + " " : "") + a.lines.join(" "),
+        where:"所管法令の" + a.lawName + "のページ",
+        law:key, num:a.num, fusoku:a.fusoku, article:a });
+    });
+  });
+  aiMayoiLawDocsCache = docs;
+  return docs;
+}
+function aiMayoiLawSoft(s){
+  return aiMayoiSoft(s)
+    .replace(/しなければならない/g, "しなきゃいけない")
+    .replace(/してはならない/g, "しちゃだめ")
+    .replace(/てはならない/g, "ちゃだめ")
+    .replace(/なければならない/g, "なきゃいけない")
+    .replace(/ものとする/g, "ことになっている")
+    .replace(/だめ。/g, "だめだよ。")
+    .replace(/ことができる。/g, "ことができるよ。")
+    .replace(/を置く。/g, "を置くよ。")
+    .replace(/定める。/g, "定めているよ。")
+    .replace(/する。/g, "するよ。")
+    .replace(/いる。/g, "いるよ。")
+    .replace(/ある。/g, "あるよ。")
+    .replace(/ない。/g, "ないよ。");
+}
+/* 条文の言葉を平たくする。意味が変わる言い換えはしない */
+function aiMayoiLawPlain(s){
+  return aiMayoiLawSoft(s)
+    .replace(/何人も/g, "誰でも")
+    .replace(/締結し、又は/g, "結んだり、")
+    .replace(/し、若しくは/g, "したり、")
+    .replace(/し、又は/g, "したり、")
+    .replace(/付することができる/g, "付けることができる")
+    .replace(/条第([一二三四五六七八九十]+)項/g, "条の$1番目の決まり")
+    .replace(/第一項/g, "一番目の決まり")
+    .replace(/ものとし、/g, "こととして、")
+    .replace(/次の各号のいずれかに該当する者は/g, "次のどれかに当てはまる人は")
+    .replace(/各号のいずれかに該当する者/g, "どれかに当てはまる人")
+    .replace(/、若しくは/g, "や").replace(/、又は/g, "や")
+    .replace(/若しくは/g, "や").replace(/又は/g, "や")
+    .replace(/、並びに/g, "と").replace(/、及び/g, "と")
+    .replace(/並びに/g, "と").replace(/及び/g, "と")
+    .replace(/することができる/g, "できる")
+    .replace(/ことができる/g, "できる")
+    .replace(/に限るものとし/g, "だけで")
+    .replace(/前項に/g, "その前の決まりで")
+    .replace(/第一項中/g, "その前の決まりで")
+    .replace(/当該/g, "その")
+    .replace(/前各項/g, "それらの決まり")
+    .replace(/前項/g, "その前の決まり")
+    .replace(/本条/g, "この条文").replace(/同条/g, "同じ条文")
+    .replace(/遅滞なく/g, "すぐに")
+    .replace(/あらかじめ/g, "先に")
+    .replace(/勘案して/g, "考えて")
+    .replace(/措置を講ずる/g, "措置をする")
+    .replace(/措置を講じる/g, "措置をする")
+    .replace(/締結し/g, "結んで").replace(/締結する/g, "結ぶ")
+    .replace(/締結され/g, "結ばれ").replace(/締結/g, "契約")
+    .replace(/顕現し/g, "現れて").replace(/顕現/g, "現れること")
+    .replace(/において/g, "で")
+    .replace(/に限ることになっているよ/g, "だけだよ")
+    .replace(/に限ることになっている/g, "だけだよ")
+    .replace(/に限る。/g, "だけだよ。")
+    .replace(/([一二三四五六七八九十百]+)(万円|円|時間|か月|年|人|日|月)/g,
+      (m, num, unit) => lawKanjiNum(num) + unit);
+}
+/* 専門用語は、初めて出るときに短く意味を添える */
+const AI_MAYOI_GLOSSARY = [
+  ["祀事特殊処置サイト", "事象が続く場所として指定された場所のこと"],
+  ["閲覧制限記録", "公開で活性化を招く心配があるため閲覧を制限した記録のこと"],
+  ["特別保護措置", "保護目的で準特祀官に準じて扱う措置のこと"],
+  ["一時保護措置", "差し迫った危険のときだけの短い保護措置のこと"],
+  ["処置対象憑物", "危害の心配があって処置の対象になる憑物のこと"],
+  ["被害者給付金", "被害を受けた人や家族へ支給されるお金のこと"],
+  ["祀事審議会", "重要事項を調査して意見を述べる会議のこと"],
+  ["管理下憑物", "捕獲や封印で庁の管理下に置かれた憑物のこと"],
+  ["担当特祀官", "能力を使う担当として記録された特祀官のこと"],
+  ["立入禁止区域", "許可なく入れない区域のこと"],
+  ["経過観測区域", "様子を見守る区域のこと"],
+  ["要注意区域", "立入りの指導を受ける区域のこと"],
+  ["準特祀官", "保護のために特例で扱われる人のこと"],
+  ["協力憑物", "契約して庁の活動に協力してくれる憑物のこと"],
+  ["指定区域", "立入制限などの措置が必要な区域として告示された区域のこと"],
+  ["指定施設", "許可なく入れない施設のこと"],
+  ["緊急措置", "差し迫った危険のときに必要最小限度で行う措置のこと"],
+  ["個別許可", "行為ごとに受ける長官の許可のこと"],
+  ["主従契約", "憑物と結ぶ契約のこと"],
+  ["認証チップ", "身分確認に使うチップのこと"],
+  ["国民番号", "国民一人ひとりの番号のこと"],
+  ["特祀官", "憑物と契約して対応する専門の職員のこと"],
+  ["鎮守", "特祀官の待機や訓練、状態管理の拠点のこと"],
+  ["使役", "憑物に働いてもらうこと"],
+  ["政令", "国が定める細かい決まりのこと"],
+  ["長官", "祀務庁の長のこと"],
+  ["憑物", "人の認識や信仰などと結び付いて現れる存在のこと"]
+];
+let aiMayoiGlossedTerms = new Set();
+function aiMayoiGloss(text, max){
+  let out = String(text || "");
+  let count = 0;
+  for(const [term, meaning] of AI_MAYOI_GLOSSARY){
+    if(count >= (max || 3)) break;
+    if(aiMayoiGlossedTerms.has(term)) continue;
+    let at = -1, from = 0;
+    while(from <= out.length){
+      const found = out.indexOf(term, from);
+      if(found < 0) break;
+      const insideLonger = AI_MAYOI_GLOSSARY.some(([other]) =>
+        other.length > term.length
+        && out.slice(found + term.length - other.length,
+          found + term.length) === other);
+      if(!insideLonger){ at = found; break; }
+      from = found + 1;
+    }
+    if(at < 0) continue;
+    if(out[at + term.length] === "（") continue;
+    out = out.slice(0, at + term.length) + "（" + meaning + "）"
+      + out.slice(at + term.length);
+    aiMayoiGlossedTerms.add(term);
+    count++;
+  }
+  return out;
+}
+/* 条文の範囲を超えない具体例。質問が具体例を求めるときや、
+「例えば？」の続きで出す */
+const AI_MAYOI_LAW_EXAMPLES = {
+  "shiji:2": "憑物は成立の原理で神性、霊性、妖性みたいに分けて、サイトは山岳、森林、水辺みたいに分けるよ。",
+  "shiji:3": "神社や寺院の祭祀そのものを規制する法律じゃないよ。危害防止の施策は、生命と身体の安全を最優先にして必要最小限度にする形だよ。",
+  "shiji:7": "宿泊事業者が事象を知ったら、すぐに長官へ報告して、記録を3年間保存する形だよ。",
+  "shiji:8": "学校の近くで事象のおそれがあるときは、避難や授業の休止をして、原則として保護者へ知らせる形だよ。",
+  "shiji:9": "事象が繰り返し起きている場所は、意見を聞いて範囲や区分を告示して指定する形だよ。",
+  "shiji:13": "立入禁止区域に許可なく入るのはだめだけど、要注意区域は指導に従うよう努める形で、扱いが違うよ。",
+  "shiji:14": "指定区域の境界には標識を置いて、正当な理由なく移したり汚したりしちゃだめだよ。",
+  "shiji:16": "要注意区域では、日時や経路、人数みたいな立入りの指導に従うよう努める形だよ。",
+  "shiji:18": "指定施設に入るときは、先に長官の許可を受けてからだよ。人命救助みたいな緊急の理由は例外なの。",
+  "shiji:19": "指定区域で掘削や伐採をするときは、先に許可を受けてからだよ。",
+  "shiji:20": "指定区域に工作物を置くときは、先に届け出て、支障があれば勧告や命令の対象になるよ。",
+  "shiji:21": "指定施設の閉鎖施設を壊すときは、方法や時期、監視体制を届け出てからだよ。",
+  "shiji:22": "条件に違反したり不正で許可を受けたりしたら、許可を取り消されることがあるよ。",
+  "shiji:23": "職員が他人の土地に立ち入るときは、原則として先に占有者へ通知して、証明書を携帯する形だよ。",
+  "shiji:24": "長官が必要と認めるときは、所有者へ報告を求めたり、事業者へ情報提供を命じたりできるよ。",
+  "shiji:25": "空き家の所有者は連絡先を届け出て、封鎖や巡回みたいな管理をして、異常を見つけたら通報する形だよ。",
+  "shiji:28": "言うことを聞かない憑物を捕まえて管理していて、危害を防ぐために力を使う必要があるときは、審査を経て管理下憑物として登録する形だよ。",
+  "shiji:29": "契約したら、許可を受けた特祀官が期間や協力の内容を届け出て、台帳に記録される形だよ。",
+  "shiji:30": "一般の人が憑物を家に置いて世話をするのは、許可を受けた特祀官の契約じゃないからだめだよ。",
+  "shiji:31": "憑物を運んだり封印したりするときは、目的や方法、期間、場所、安全確保を書いて先に許可を受ける形だよ。",
+  "shiji:32": "憑物の研究は個別許可に加えて倫理審査も受けて、人の同意なしの研究はできない形だよ。",
+  "shiji:33": "協力憑物は契約の当事者にはなれるけど、人としての権利能力が認められるわけじゃないよ。",
+  "shiji:35": "私的な用事やお金もうけのために能力を使うのはだめで、危害防止や調査みたいな職務の目的だけだよ。",
+  "shiji:37": "協力憑物が嫌だと言ったら、その能力の利用はやめるよ。人の命に差し迫った危険のときだけ、必要最小限度で例外になるの。",
+  "shiji:40": "契約が終わったら届け出て登録を消して、憑物の状態を見て安全な場所での滞在や監視を決める形だよ。",
+  "shiji:42": "応募して検査に合格した人の中から任命されて、原則として二級から始まる形だよ。",
+  "shiji:43": "感応力が高くて、普段の生活で危ないことが起きそうな子が、保護のために契約する必要があるときの特例だよ。",
+  "shiji:46": "応募していない大人でも、被害の心配が大きいときは、同意と審査を経て保護の範囲で扱われることがあるよ。",
+  "shiji:48": "同意が取れなくて、今すぐ危ないときだけ、72時間まで保護できる形だよ。",
+  "shiji:51": "職員は国民番号と認証チップで身分確認を受けて、チップの不正使用や貸与はだめだよ。",
+  "shiji:54": "職務で知った秘密は、職を退いた後も漏らしちゃだめだよ。",
+  "shiji:55": "公開で活性化を招く心配がある記録は、必要な限度で閲覧を制限して定期的に見直す形だよ。",
+  "shiji:59": "閲覧が制限された記録をネットに上げるのはだめで、削除の要請や命令の対象になるよ。",
+  "shiji:60": "記録の開示を請求しても、活性化を招く心配がある部分は除いて開示される形だよ。",
+  "shiji:61": "外出自粛のお願いが出ているだけなら、罰金にはならないよ。でも公告された外出の制限の期間に、正当な理由なく出歩くのはだめなの。",
+  "shiji:62": "外出自粛のお願いが出ているだけなら、罰金にはならないよ。でも公告された外出の制限の期間に、正当な理由なく出歩くのはだめなの。",
+  "shiji:65": "憑物による症状の診療や被害者の治療のため、医療機関と連携して情報共有や支援をする形だよ。",
+  "shiji:67": "人の命に差し迫った危険があるときは、必要最小限度の緊急措置をして、すぐに長官へ報告する形だよ。",
+  "shiji:68": "指定された特祀官が、祀事法違反の現場で要件を満たすときだけ逮捕して、すぐに警察へ引き渡す形だよ。",
+  "shiji:70": "憑物を武器みたいに使うのは、無期または3年以上の拘禁刑になる重い違反だよ。",
+  "shiji:71": "危害行為の準備や資金の提供も禁止されていて、自首して協力したときは刑が軽くなることがあるよ。",
+  "shiji:76": "違反や記録の改竄を知ったら通報窓口か審議会へ通報できて、通報した人を不利益に扱っちゃだめだよ。",
+  "shiji:77": "地震で封印が被災したら、関係機関と連携して点検や応急措置、住民への周知をする形だよ。",
+  "shiji:78": "国境を越えて広がる情報性憑物では、外国の機関へ情報提供や拡散停止の要請をすることがあるよ。",
+  "shiji:79": "指定で土地が使えなくなって損失を受けた人は、国へ補償や買取りを求められる形だよ。",
+  "shiji:83": "事象で重い被害を受けた人は、期間内に申請して給付金を受ける形だよ。",
+  "shiji:85": "処分に不服がある人は審査請求ができて、不利益処分のときは聴聞や弁明の機会があるよ。",
+  "shiji:87": "重要な指定や許可の適正みたいな事項は、審議会が調査して意見を述べる形だよ。",
+  "shiji:88": "登録件数や指定の状況、被害者支援の状況を毎年度まとめて公表して、国会へ報告する形だよ。",
+  "shiji:89": "許可を受けるときは政令で定める手数料を納めて、災害みたいな特別の事情では減免できるよ。",
+  "setchi:1": "祀務庁は国家公安委員会の外局として、憑物による危害の防止を一体的に行う役所だよ。",
+  "setchi:9": "総務部、憑物管理部、公安部、祭祀部の4部で仕事を分けているよ。",
+  "setchi:14": "解析に情報処理技術は活用するけど、指定や許可みたいな判断は職員が責任を持って行う形だよ。",
+  "setchi:18": "鎮守は特祀官一人ごとに割り当てるのが原則で、許可なく立ち入っちゃだめだよ。",
+  "setchi:20": "地方事務所は管轄区域の中で所掌事務の一部を分担する形だよ。",
+  "setchi:23": "職員784人以内、特祀官96人以内が定数だよ。",
+  "setchi:25": "1日8時間、1週間40時間が基準で、夜間の警戒では当直や夜間勤務もあるよ。",
+  "setchi:27": "営利企業への従事みたいな兼業は、長官の許可がなければだめだよ。",
+  "setchi:29": "緊急対応や被害者支援の財源として基金を設けることができて、使い道は政令で定める支出だけだよ。",
+  "setchi:30": "緊急対応や被害者支援の財源として基金を設けることができて、使い道は政令で定める支出だけだよ。"
+};
+function aiMayoiLawExampleFor(refs, conclusion){
+  const c = String(conclusion || "");
+  if(/長官が契約できる/.test(c))
+    return "まよいみたいに庁そのものと結ばれている協力憑物は、長官が庁を代表して契約して、担当特祀官が記録に残す形だよ。";
+  if(/協力の約束/.test(c))
+    return "情報の提供や通報の約束だけなら契約には当たらないけど、その約束で能力を使おうとしたら能力の利用の決まりに従うよ。";
+  if(/担当特祀官は/.test(c))
+    return "庁そのものとの契約では、契約は長官が代表して結んで、能力を使うのは記録された担当特祀官だよ。";
+  if(/外国人である被害者/.test(c))
+    return "外国人の被害者にも通訳の確保みたいな援助をして、国籍で不当に差別しちゃだめだよ。";
+  for(const ref of refs || []){
+    const ex = AI_MAYOI_LAW_EXAMPLES[ref[0] + ":" + ref[1]];
+    if(ex) return ex;
+  }
+  return "";
+}
+/* 説明を、決まり・例外・手続き・罰則に分ける */
+function aiMayoiLawClassify(sentence){
+  if(/罰金|拘禁刑|科料|刑に処|罰せられ/.test(sentence)) return "penalty";
+  if(/例外|ただし|この限り|場合を除|ときだけ|やむを得ないとき|受ける道がある/.test(sentence))
+    return "exception";
+  if(/届け出|届出|申請|審査|公告する|公告して|告示する|告示して|台帳に記録|記録を残|記録する|報告する|提出|受理証|意見を聞|協議|請求でき/.test(sentence))
+    return "procedure";
+  return "rule";
+}
+function aiMayoiLawSections(detail){
+  const sections = { rule:[], exception:[], procedure:[], penalty:[] };
+  if(!detail) return sections;
+  if(typeof detail === "object"){
+    ["rule", "exception", "procedure", "penalty"].forEach(key => {
+      const v = detail[key];
+      if(Array.isArray(v)) sections[key] = v.filter(Boolean);
+      else if(v) sections[key] = [String(v)];
+    });
+    return sections;
+  }
+  String(detail).split(/(?<=[。！？])/)
+    .map(s => s.trim()).filter(Boolean)
+    .forEach(s => sections[aiMayoiLawClassify(s)].push(s));
+  return sections;
+}
+let aiMayoiLastLawRefs = [];
+function aiMayoiLawDoc(law, num, fusoku){
+  return aiMayoiLawDocs().find(d => d.law === law && d.num === num
+    && d.fusoku === !!fusoku);
+}
+function aiMayoiLawRef(ref){
+  const d = aiMayoiLawDoc(ref[0], ref[1], ref[2] === "附則");
+  if(!d) return "";
+  const para = ref[2] && ref[2] !== "附則" ? ref[2] : "";
+  const head = d.article.heading.replace(/^（|）$/g, "");
+  return d.title.replace(/（[^）]*）$/, "") + para
+    + (head ? "（" + head + "）" : "");
+}
+/* 結論を先に短く言い、決まり・例外・手続き・罰則に分けて
+平たい言葉で説明する。条番号は根拠として示し、複数の
+条文が関係するときは、どの条文が何を決めているか分ける */
+function aiMayoiLawCompose(conclusion, refs, detail, example){
+  aiMayoiLastLawRefs = refs.slice();
+  const sections = aiMayoiLawSections(detail);
+  const ex = example || aiMayoiLawExampleFor(refs, conclusion);
+  const wantExample = /例えば|たとえば|具体|どういうこと|分から|わから|難しい|むずかし|イメージ/.test(aiMayoiCurrentQuery);
+  let body = conclusion;
+  const lines = [];
+  if(sections.rule.length) lines.push("・決まり：" + sections.rule.join(""));
+  if(sections.exception.length) lines.push("・例外："
+    + sections.exception.join("").replace(/^例外は、/, ""));
+  if(sections.procedure.length) lines.push("・手続き：" + sections.procedure.join(""));
+  if(sections.penalty.length) lines.push("・罰則：" + sections.penalty.join(""));
+  if(lines.length) body += "\n" + lines.join("\n");
+  let exampleShown = false;
+  if(ex && wantExample){
+    body += "\n例えば、" + ex;
+    exampleShown = true;
+  }
+  body = aiMayoiGloss(body
+    .replace(/遅滞なく/g, "すぐに")
+    .replace(/あらかじめ/g, "先に")
+    .replace(/措置を講じる/g, "措置をする")
+    .replace(/措置を講じ/g, "措置をし")
+    .replace(/顕現し/g, "現れて"), 3);
+  const laws = [...new Set(refs.map(r =>
+    r[0] === "setchi" ? "祀務庁設置法" : "祀事法"))].join("と");
+  let refText;
+  if(refs.length >= 2){
+    refText = "根拠は次のとおりだよ。\n" + refs.map(ref => {
+      const d = aiMayoiLawDoc(ref[0], ref[1], ref[2] === "附則");
+      const head = d ? d.article.heading.replace(/^（|）$/g, "") : "";
+      const role = head
+        ? head.replace(/及び/g, "と")
+        : (d ? d.article.chapter.replace(/^第[一二三四五六七八九十]+章　/, "") : "");
+      return "・" + aiMayoiLawRef(ref) + (role ? "：" + role : "");
+    }).filter(s => s.length > 1).join("\n");
+  }else{
+    refText = "根拠は" + refs.map(aiMayoiLawRef).filter(Boolean).join("、") + "だよ。";
+  }
+  const shown = aiMayoiNorm(conclusion + " "
+    + (typeof detail === "string" ? detail : ""));
+  aiMayoiSetCtx({ kind:"law", label:"法令の話", refs:refs.slice(),
+    conclusion:conclusion, example:ex, exampleShown:exampleShown,
+    shown:shown, depth:0 });
+  return body + "\n" + refText
+    + "\nくわしくは所管法令の" + laws + "のページを見てね。";
+}
+function aiMayoiLawNoProvision(related){
+  aiMayoiLastLawRefs = [];
+  aiMayoiSetCtx({ kind:"law", label:"法令の話", refs:[], depth:0 });
+  return "祀事法と祀務庁設置法には、そのことを直接定めた条文はないよ。"
+    + "AIまよい、勝手に条文は作らないの。"
+    + (related && related.length
+      ? "\n関係しそうなのは、"
+        + related.map(h => h.doc.title).join("、") + "だよ。" : "")
+    + "\n所管法令のページで、祀事法と祀務庁設置法の全文が見られるよ。"
+    + "章ごとに開いて探してみてね。";
+}
+/* 言い換えを条文の言葉に寄せる */
+function aiMayoiLawExpand(q){
+  let s = String(q || "");
+  [[/飼|ペット/, "飼育 契約 使役"],
+   [/子供|子ども|こども|未成年/, "児童 準特祀官"],
+   [/捕ま|捕獲/, "逮捕 管理下憑物"],
+   [/言うことを聞かない|協力してくれない|協力しない/,
+    "管理下憑物 意思の確認"],
+   [/断られ|嫌が|嫌だと言/, "拒否 意思の尊重"],
+   [/解約|やめたら|終わったら/, "契約の解除 契約の終了"],
+   [/連れて|運ぶ|運ん/, "移動 個別許可"],
+   [/閉じ込め/, "封印 個別許可"],
+   [/働かせ/, "使役 契約"],
+   [/能力を使|能力の利用|力を使/, "協力憑物の能力の利用"],
+   [/ネットに上げ|投稿し|拡散/, "転載 拡散 閲覧の制限"],
+   [/秘密をばら|秘密を漏ら|内緒を漏ら/, "秘密を漏ら 守秘"],
+   [/記録を見|記録の開示/, "開示請求 閲覧の制限"],
+   [/内部告発/, "内部通報"],
+   [/文句|不服|訴え/, "審査請求 聴聞"],
+   [/お金がもら|お金をもら|給付/, "被害者給付金 損失の補償"],
+   [/賠償/, "損害の賠償 国家賠償"],
+   [/罪に問|刑事/, "刑事責任 罰則"],
+   [/入っちゃだめ|入ってはいけない/, "立入禁止区域 立入り"],
+   [/工事|掘|伐採/, "土地の形質の変更 工作物"],
+   [/自粛/, "外出の制限 注意喚起"],
+   [/避難/, "避難の指示 外出の制限"],
+   [/何人|人数/, "定数"],
+   [/働く時間|労働時間/, "勤務時間"],
+   [/部署|何部/, "内部部局 部"],
+   [/出先/, "地方事務所"],
+   [/拠点/, "鎮守"],
+   [/神社|寺院|宗教/, "祭祀 信仰 宗教的行為"],
+   [/地震|津波|水害/, "災害時"],
+   [/外国|海外/, "国際協力"],
+   [/病院|医師/, "医療機関"],
+   [/学校/, "教育施設 児童"],
+   [/空き家/, "空き家 管理 所有者"],
+   [/日替わり|担当者/, "担当特祀官"],
+   [/庁そのもの|庁と契約/, "祀務庁を代表して締結"],
+   [/約束だけ/, "協力の約束"],
+   [/登録したい/, "登録 届出"],
+   [/研究したい/, "研究 許可 研究倫理"],
+   [/守りたい|保護したい/, "保護 個別許可"],
+   [/バレたら|ばれたら|捕まる|怒られる/, "罰則 違反"],
+   [/お金かかる|費用|いくらかかる/, "手数料"],
+   [/許可いる|許可がいる|許可必要/, "許可 個別許可"],
+   [/クビ|辞めさせ|解雇/, "任命 許可の取消し"],
+   [/訴えたい|裁判/, "審査請求 損害の賠償"],
+   [/引っ越し|移住|住めない/, "移住 生活再建 損失の補償"],
+   [/写真を撮|撮影/, "転載 拡散 閲覧の制限"],
+   [/チップ/, "認証チップ 国民番号"],
+   [/番号で管理/, "国民番号 認証チップ"]
+  ].forEach(([re, add]) => { if(re.test(s)) s += " " + add; });
+  return s;
+}
+function aiMayoiLawSearch(q, pool){
+  const stop = ["祀事法", "祀務庁設置法", "設置法", "所管法令",
+    "法令", "条文", "法律", "教えて", "ください", "について",
+    "とは", "って", "こと", "もの", "どう", "なに", "何", "ですか",
+    "ますか", "知りたい", "お願い", "くわしく", "詳しく",
+    "したら", "すると", "場合", "いい", "よい", "できる",
+    "どうなってる", "どうなっている", "なってる", "なっている",
+    "決まり", "定め", "は", "で", "を", "に", "が", "の", "も",
+    "aiまよい", "まよい"];
+  let core = aiMayoiNorm(aiMayoiLawExpand(q)
+    .replace(/第[0-9０-９一二三四五六七八九十百]+条/g, "")
+    .replace(/附則/g, ""));
+  stop.forEach(w => { core = core.split(aiMayoiNorm(w)).join(""); });
+  if(core.length < 2) return [];
+  const grams = new Set();
+  for(let i = 0; i + 2 <= core.length; i++) grams.add(core.slice(i, i + 2));
+  const penaltyAsked = /罰則|刑罰|罰金|拘禁刑|違反したら|どうなる|バレたら|捕まる/.test(q);
+  const fusokuAsked = /附則|施行|経過措置|検討/.test(q);
+  return pool.map(doc => {
+    const title = aiMayoiNorm(doc.title);
+    const head = aiMayoiNorm(doc.article.heading);
+    const body = aiMayoiNorm(doc.text);
+    let score = 0;
+    grams.forEach(g => {
+      if(title.includes(g)) score += 8;
+      if(body.includes(g)) score += 2;
+    });
+    if(head.length >= 4 && core.includes(head)) score += 30;
+    if(core.length >= 4 && body.includes(core)) score += 24;
+    let longest = 0, longestText = "";
+    const dp = new Array(core.length + 1).fill(0);
+    for(let i = 1; i <= body.length; i++){
+      for(let j = core.length; j >= 1; j--){
+        dp[j] = body[i - 1] === core[j - 1] ? dp[j - 1] + 1 : 0;
+        if(dp[j] > longest){
+          longest = dp[j];
+          longestText = core.slice(j - longest, j);
+        }
+      }
+    }
+    if(longest >= 3
+      || (longest === 2 && /^[一-龥]{2}$/.test(longestText)))
+      score += longest * 6;
+    if(doc.fusoku && !fusokuAsked) score -= 16;
+    if(doc.article.chapter === "第九章　罰則" && !penaltyAsked)
+      score -= 12;
+    return { doc:doc, score:score };
+  }).filter(x => x.score >= 10)
+    .sort((a, b) => b.score - a.score).slice(0, 5);
+}
+/* 行為の条文に対応する罰則の条文を探す */
+function aiMayoiLawPenaltyDocs(article){
+  return aiMayoiLawDocs().filter(d => d.law === "shiji"
+    && d.article.chapter === "第九章　罰則"
+    && d.text.includes(article.article));
+}
+/* 条文を文ごとに分けて、決まり・例外・手続き・罰則へ
+振り分ける。条文の文面をそのまま長く貼らず、質問に関係
+する文を平たい言葉にして出す */
+function aiMayoiLawArticleSentences(article){
+  const out = [];
+  let items = [];
+  const flushItems = () => {
+    if(items.length){
+      const joined = items.join("、");
+      out.push((joined.length > 220 ? joined.slice(0, 220) + "…" : joined) + "。");
+      items = [];
+    }
+  };
+  article.lines.forEach(line => {
+    const item = /^　[一二三四五六七八九十]+　(.+)$/.exec(line);
+    if(item){ items.push(item[1].trim()); return; }
+    flushItems();
+    const cleaned = line
+      .replace(/^第[一二三四五六七八九十百]+条　/, "")
+      .replace(/^[０-９]+　/, "")
+      .trim();
+    if(!cleaned) return;
+    /* 括弧の中の句点では切らない */
+    let depth = 0, buf = "";
+    for(const ch of cleaned){
+      buf += ch;
+      if(ch === "（") depth++;
+      else if(ch === "）") depth = Math.max(0, depth - 1);
+      else if(ch === "。" && depth === 0){
+        if(buf.trim().length >= 8) out.push(buf.trim());
+        buf = "";
+      }
+    }
+    if(buf.trim().length >= 8) out.push(buf.trim());
+  });
+  flushItems();
+  return out;
+}
+function aiMayoiLawArticleSections(article, q, limit){
+  const sentences = aiMayoiLawArticleSentences(article);
+  const core = aiMayoiNorm(aiMayoiLawExpand(q || "")
+    .replace(/第[0-9０-９一二三四五六七八九十百]+条/g, ""));
+  const scored = sentences.map((s, index) => {
+    const n = aiMayoiNorm(s);
+    let score = index === 0 ? 4 : 0;
+    for(let i = 0; i + 2 <= core.length; i++)
+      if(n.includes(core.slice(i, i + 2))) score++;
+    return { s:s, index:index, score:score };
+  }).sort((a, b) => b.score - a.score || a.index - b.index);
+  const picked = [];
+  let total = 0;
+  for(const cand of scored){
+    if(picked.length >= 5 || total + cand.s.length > (limit || 460)) break;
+    if(cand.score <= 0 && picked.length >= 2) break;
+    picked.push(cand);
+    total += cand.s.length;
+  }
+  picked.sort((a, b) => a.index - b.index);
+  const sections = { rule:[], exception:[], procedure:[], penalty:[] };
+  picked.forEach(p => {
+    const plain = aiMayoiLawPlain(p.s);
+    sections[aiMayoiLawClassify(plain)].push(plain);
+  });
+  return { sections:sections, picked:picked.map(p => p.s) };
+}
+function aiMayoiLawTopicReply(q){
+const has = re => re.test(q);
+/* 外出自粛と外出制限・避難指示の区別 */
+if(has(/外出自粛|外出の制限|避難の指示|避難しなきゃ|外出.*(強制|義務|罰|従わ)|注意喚起.*(強制|義務|罰|従わ)/))
+return aiMayoiLawCompose(
+"外出自粛のお願いは注意喚起で、それ自体は強制じゃないよ。でも、区域と期間を公告して出す外出の制限や避難の指示は、正当な理由がある場合を除いて従わなきゃいけないの。",
+[["shiji",61],["shiji",62],["shiji",101]],
+"指示の期間は原則72時間を超えないことになっていて、理由がなくなったら長官が解除して公告するよ。正当な理由なく指示に従わなかったときは、10万円以下の罰金だよ。");
+/* 協力しない憑物・管理下憑物 */
+if(has(/管理下憑物|協力しない憑物|協力してくれない憑物|言うことを聞かない憑物|意思.*確認できない憑物|捕獲.*憑物|8番みたい|八番みたい/))
+return aiMayoiLawCompose(
+"協力してくれない憑物でも、捕獲や封印で庁の管理下にあって、危害を防ぐために利用する必要があるものは、管理下憑物として協力憑物に登録できるよ。勝手に使う形じゃなくて、祀事審議会の審査を経て、担当特祀官を台帳に記録するの。",
+[["shiji",28],["shiji",35,"第五項"],["shiji",38,"第五項"]],
+"意思の確認が難しいときは契約を必要最小限度にして、定期的に状態を確認するよ。能力の利用は危害防止の目的だけ、担当特祀官だけが行って記録を残すの。管理リスクが高いときは、利用の停止や担当の交代、封印への移行も判断するよ。");
+/* 長官が契約できる場合 */
+if(has(/長官.*契約|契約.*長官|庁そのもの.*契約|祀務庁そのもの|庁と.*契約|代表して締結/))
+return aiMayoiLawCompose(
+"長官が契約できるのは、長官個人の主従契約じゃなくて、祀務庁そのものと協力憑物の契約を、庁を代表して結ぶときだよ。",
+[["shiji",30,"第八項・第九項"],["shiji",35,"第四項"]],
+"そのとき届出は長官が行って、契約の内容と担当特祀官を登録台帳に記録するの。能力を使うのは長官が指定した担当特祀官で、利用の記録も残すよ。個人の主従契約や使役は、許可を受けた特祀官だけだよ。");
+/* 準特祀官 */
+if(has(/準特祀官|子供.*特祀官|子ども.*特祀官|児童.*特祀官|未成年.*契約/))
+return aiMayoiLawCompose(
+"子供が準特祀官になるのは、感応力が高いからだけじゃないよ。通常の生活で本人や周りの人に危険が及ぶおそれがあって、保護のために協力憑物と契約する必要があるときの特例なの。",
+[["shiji",43],["shiji",44],["shiji",8,"第四項"]],
+"本人と保護者の同意、祀事審議会か専門機関の審査、長官の許可と監督する特祀官が要るよ。期間には上限があって定期的に見直すし、強制はできないの。業務も訓練や状態の管理、後方支援みたいな保護の範囲だけで、危険な事案や単独対応はさせないよ。");
+/* 特別保護措置・一時保護措置 */
+if(has(/一時保護措置|同意なし.*保護|同意がなくても.*保護/))
+return aiMayoiLawCompose(
+"同意がないままの一時保護措置は、本人の同意が得られなくて、生命や身体に差し迫った危険があって、やむを得ないときだけだよ。期間は72時間を超えられないの。",
+[["shiji",48],["shiji",46]],
+"措置をしたら理由と期間、審査請求ができることを書面で通知して、祀事審議会か専門機関の審査も受けるよ。必要最小限度で、身体の自由や通信、面会を不当に制限しちゃだめなの。続けるには本人の同意と審査を経て特別保護措置へ移る形だよ。");
+if(has(/特別保護措置|応募してない.*特祀官|大人.*保護措置/))
+return aiMayoiLawCompose(
+"児童じゃない人でも、適性が著しく高くて大きな被害のおそれがあるときは、保護目的で特別保護措置を受けて、準特祀官に準じて扱われることがあるよ。でも特祀官や準特祀官に任命されたわけじゃないの。",
+[["shiji",46],["shiji",47]],
+"本人の同意と事前の説明、祀事審議会か専門機関の審査、長官の許可と監督する特祀官が要るよ。期間には上限があって定期的に見直すし、強制や、同意しなかったことを理由にした不利益な扱いはできないの。活動は訓練や状態の管理、後方支援みたいな保護の範囲だけで、終了を求めることもできるよ。");
+/* 逮捕 */
+if(has(/逮捕/))
+return aiMayoiLawCompose(
+"逮捕できるのは、長官が指定した特祀官だけだよ。特祀官なら誰でも、どんな罪でも逮捕できるわけじゃないの。",
+[["shiji",68],["shiji",69]],
+"対象は祀事法違反の罪や、指定区域・緊急措置の現場で起きた憑物事象に直接関係する危害の罪、憑物を悪用した危害のおそれのある罪に限られるよ。逮捕は刑事訴訟法の要件を満たすときだけで、逮捕状は検察官か警察官の請求で出たものに限るの。逮捕したら直ちに最寄りの警察署の司法警察員へ引き渡して、勾留の請求や取調べはできないよ。");
+/* 飼育・無許可の契約、使役、移動 */
+if(has(/飼|ペット|家で.*憑物|無許可.*(契約|使役|移動)|一般人.*契約|一般の人.*契約|普通の人.*契約|誰でも.*契約/))
+return aiMayoiLawCompose(
+has(/飼|ペット|家で/)
+? "憑物を家で飼うことはできないよ。許可を受けた特祀官以外は、憑物と契約したり、飼育したり、使役したり、移動させたりしちゃだめなの。"
+: "一般の人は、憑物と主従契約したり使役したりできないよ。許可を受けた特祀官以外は、憑物と契約したり、飼育したり、使役したり、移動させたりしちゃだめなの。",
+[["shiji",30,"第一項・第三項"],["shiji",31],["shiji",95,"第一号"]],
+"保護や研究、移動、封印なら、あらかじめ長官の個別許可を受ける道があるよ。違反して契約・飼育・使役・移動をしたときは、2年以下の拘禁刑か100万円以下の罰金だよ。");
+/* 協力の約束 */
+if(has(/協力の約束|使役.*伴わない|主従.*伴わない|一般職員.*協力|能力を使わない.*約束/))
+return aiMayoiLawCompose(
+"使役や能力の利用、主従関係を伴わない協力の約束は、禁止される契約には当たらないよ。情報の提供や通報、連携の手続みたいな協力の内容を定める約束だね。",
+[["shiji",30,"第六項・第七項"],["shiji",35]],
+"でも、その約束に基づいて能力を使おうとしたら、能力の利用の決まりに従わなきゃいけないの。約束の内容は長官が記録して、連携が適正に運用されるよう監督するよ。");
+/* 担当特祀官 */
+if(has(/担当特祀官/))
+return aiMayoiLawCompose(
+"担当特祀官は、庁そのものとの契約や管理下憑物みたいに、契約の当事者と能力を使う人が分かれる場合に、長官が指定して台帳に記録する特祀官だよ。",
+[["shiji",30,"第九項"],["shiji",35,"第四項・第五項"],
+["shiji",28,"第六項"]],
+"庁そのものとの契約では、指定された担当特祀官が能力の利用を行って記録を残すの。管理下憑物では、危害防止の目的だけ、記録された担当特祀官が利用するよ。");
+/* 能力の利用の拒否・意思の尊重 */
+if(has(/拒否|嫌がっ|嫌だと言|嫌と言|やりたくない|使いたくない|断られ|意思.*尊重|使役.*超え/))
+return aiMayoiLawCompose(
+"協力憑物が能力の利用を拒否したら、特祀官はその利用をしちゃだめだよ。契約の協力の内容を超えて使役することもできないの。",
+[["shiji",37],["shiji",67]],
+"例外は、人の生命や身体に差し迫った危険があって、緊急措置として必要最小限度の利用がやむを得ないときだけだよ。そのときも後で理由と経緯を長官に報告するの。拒否したことを理由に不利益な扱いをしちゃだめで、拒否が続くときは契約の見直しを協議するよ。");
+/* 能力の利用 */
+if(has(/能力.*(利用|使)|私的.*利用|営利.*能力|軍事.*能力|第三者.*能力|能力.*記録|大規模.*能力/) && !has(/緊急/))
+return aiMayoiLawCompose(
+"協力憑物の能力を使えるのは、原則として契約の当事者である特祀官だけだよ。使う目的も、危害の防止や調査・監視、処置対象憑物への対応、人命救助みたいな職務の目的に限られるの。",
+[["shiji",35],["shiji",36],["shiji",95,"第三号"]],
+"私的な利益や営利、軍事、政治活動のために使ったり、第三者に使わせたりしちゃだめだよ。規模が大きい利用や第三者に影響するおそれのある利用は事前に長官の許可が要って、使ったときは日時や目的、方法、結果を記録して保存するの。目的外利用や第三者利用の違反は、2年以下の拘禁刑か100万円以下の罰金だよ。");
+/* 契約の資格・内容 */
+if(has(/契約.*(誰|できる|資格|条件|許可|決まり|禁止)|主従契約|使役.*(誰|できる|許可)|特祀官.*契約.*許可/))
+return aiMayoiLawCompose(
+"憑物と主従契約を結んだり使役したりできるのは、長官の許可を受けた特祀官だけだよ。",
+[["shiji",30],["shiji",29],["shiji",34]],
+"許可は等級や適性、契約の安定性、憑物の性質を見て決めて、条件が付くこともあるの。契約したら内容を長官に届け出て、期間や協力の内容、解除の手続を定めるよ。使役を伴わない協力の約束や、庁そのものとの契約を長官が代表して結ぶ場合みたいな例外もあるの。");
+/* 契約の解除・再契約 */
+if(has(/契約.*(解除|終了|やめ|解約)|再契約/))
+return aiMayoiLawCompose(
+"契約を解除したり終了したりしたら、当事者だった特祀官は遅滞なく、理由と一緒に長官へ届け出るよ。協力憑物の登録は抹消されるの。",
+[["shiji",40],["shiji",41]],
+"長官は憑物の状態や危害のおそれを調べて、必要なら鎮守みたいな安全な場所での滞在や封印、監視の措置を講じるよ。再び契約するときは許可と届出を改めて受け直すの。危害防止のため特に必要なら、期間を定めて再契約を制限することもあるよ。");
+/* 登録・届出 */
+if(has(/登録.*(誰|できる|申請|条件|台帳)|協力憑物.*登録|届出.*契約|登録したい/))
+return aiMayoiLawCompose(
+"協力憑物の登録は、一般の人が直接申請する形じゃないよ。専門職員の調査を経て、長官が登録するの。",
+[["shiji",28],["shiji",29],["shiji",30,"第四項"],
+["shiji",99,"第一号"],["shiji",100,"第一号"]],
+"届出は許可を受けた特祀官が行って、契約内容や期間、協力の内容、解除の手続を明らかにするよ。届出をしなかったときは30万円以下の罰金、虚偽の届出は50万円以下の罰金だよ。");
+/* 立入り */
+if(has(/立入禁止|立ち入っ|立入り|入っちゃだめ|指定施設|要注意区域.*入|鎮守.*入/)){
+if(has(/鎮守/))
+return aiMayoiLawCompose(
+"鎮守には、正当な理由なく立ち入っちゃだめだよ。長官の許可を受けた人や、政令で定める人は例外なの。",
+[["setchi",18,"第五項"]],
+"鎮守は特祀官の待機や訓練、状態の管理、事案対応の拠点で、原則として特祀官一人ごとに割り当てるよ。");
+if(has(/要注意区域/) && !has(/立入禁止|指定施設/))
+return aiMayoiLawCompose(
+"要注意区域は、立入禁止とは違うよ。長官が日時や経路、人数みたいな立入りの指導をすることがあって、指導を受けた人は従うよう努めるの。",
+[["shiji",16],["shiji",13]],
+"危害防止に著しく支障があると認めるときは、期間と区域を定めて立入りを制限したり条件を付けたりできるよ。そのときは公告するの。");
+if(has(/指定施設/) && !has(/立入禁止/))
+return aiMayoiLawCompose(
+"指定施設には、長官の許可を受けないで立ち入っちゃだめだよ。人命救助みたいな緊急やむを得ない理由がある場合は例外なの。",
+[["shiji",18],["shiji",94]],
+"許可の申請では目的や日時、経路、同行者を書くよ。違反して立ち入ったときは、1年以下の拘禁刑か50万円以下の罰金だよ。");
+return aiMayoiLawCompose(
+"立入りは区分で違うよ。立入禁止区域と指定施設は、長官の許可がないと立ち入れないの。要注意区域は指導に従うよう努める形で、著しく支障があるときは期間と区域を定めて制限されることもあるよ。",
+[["shiji",13],["shiji",16],["shiji",17],["shiji",18],
+["shiji",92],["shiji",94]],
+"人命救助みたいな緊急やむを得ない理由がある場合は、禁止区域や指定施設への立入りも例外になるよ。許可なく立入禁止区域や指定施設に入ったときは、どちらも1年以下の拘禁刑か50万円以下の罰金だよ。");
+}
+/* 指定区域の指定・区分・解除 */
+if(has(/指定区域.*(指定|解除|区分|変更|決め)|サイト.*指定.*条件|指定.*基準/))
+return aiMayoiLawCompose(
+"指定は長官が行うよ。事象が繰り返し起きている場所や、発生・拡大のおそれがある場所みたいに、立入制限や監視が必要と認める場所が対象なの。",
+[["shiji",9],["shiji",10],["shiji",11],["shiji",12],
+["shiji",13]],
+"指定の前に地方公共団体の意見を聞いて、範囲や理由の概要、区分、日付を告示するよ。重要な指定や区分変更、解除では原則として祀事審議会の意見も聞くの。区分は立入禁止区域、要注意区域、経過観測区域で、理由がなくなったら解除して告示するよ。差し迫った危険では、先に措置して後で審議会へ報告できるの。");
+/* 土地の形質・工作物・解体 */
+if(has(/解体|転用/))
+return aiMayoiLawCompose(
+"指定施設である閉鎖施設を解体したり他の用途に転用したりするときは、あらかじめ長官へ届け出るよ。",
+[["shiji",21],["shiji",20,"第二項・第三項"],
+["shiji",99,"第八号"],["shiji",100,"第六号"]],
+"届出には方法や時期、工事中の監視体制を書くの。危害防止に支障があれば勧告や命令の対象になるよ。届出をしなかったときは30万円以下の罰金、虚偽の届出は50万円以下の罰金だよ。");
+if(has(/工作物|建築|大規模な修繕/))
+return aiMayoiLawCompose(
+"指定区域で工作物を設置したり、建築物を建てたり、大規模な修繕をしたりするときは、あらかじめ長官へ届け出るよ。軽微な修繕みたいな政令で定める行為は例外なの。",
+[["shiji",20]],
+"危害防止に支障があると認めるときは、長官が必要な措置を勧告して、正当な理由なく従わない場合には期限を定めて命じることもできるよ。");
+if(has(/土地の形質|掘削|掘り|盛土|伐採|埋立て|工事したい/))
+return aiMayoiLawCompose(
+"指定区域で土地の形質を変更するときは、あらかじめ長官の許可が要るよ。掘削や盛土、切土、埋立て、山林の伐採、河川や池沼の形状の変更みたいな行為だね。",
+[["shiji",19],["shiji",93]],
+"事象の発生や拡大を招くおそれがなく、危害防止に支障がないと認めるときに許可されるの。許可なく行ったときは、1年以下の拘禁刑か50万円以下の罰金だよ。");
+/* 所有者・空き家 */
+if(has(/空き家|所有者.*(義務|届出|管理)|土地.*所有者|建物.*管理者/))
+return aiMayoiLawCompose(
+"指定区域の土地や建物の所有者・占有者・管理者は、連絡先や管理担当者、利用状況を長官へ届け出て、標識や封鎖設備を維持して、異常を見つけたら遅滞なく通報するよ。",
+[["shiji",25],["shiji",26],["shiji",99,"第六号"],
+["shiji",100,"第四号"]],
+"空き家みたいな無人の建物では、封鎖や巡回、補修みたいな管理も要るの。所有者が分からないときは財産管理人の選任を請求したり、差し迫った危険では必要最小限の応急措置を講じたりできるよ。届出をしなかったときは30万円以下の罰金、虚偽の届出は50万円以下の罰金だよ。");
+/* 学校・児童の保護 */
+if(has(/学校.*(児童|生徒|安全|通学路|授業)|児童.*(学校|保護|従事)|通学路|授業.*休止/))
+return aiMayoiLawCompose(
+"学校や教育施設では、児童や生徒の安全確保が最優先だよ。事象が起きたりおそれがあったりするときは、避難や立入制限、授業の休止みたいな措置を講じるの。",
+[["shiji",8]],
+"被害やそのおそれがあるときは、原則として遅滞なく保護者へ通知するよ。通知で安全が損なわれるおそれがあるときは、長官や警察と協議して時期と方法を決めるの。児童や生徒を調査や契約、能力の利用みたいな危険のおそれのある行為に従事させちゃだめで、保護目的の準特祀官は例外だよ。");
+/* 特定事業者の報告 */
+if(has(/特定事業者|宿泊事業.*報告|学校.*報告義務|配信事業.*報告|交通事業.*報告|事業者.*報告しなきゃ/))
+return aiMayoiLawCompose(
+"宿泊事業や学校・教育施設、不特定多数への情報提供・配信事業、旅客運送みたいな交通事業など、政令で定める事業者は、事象の発生やそのおそれを知ったら遅滞なく長官へ報告しなきゃいけないよ。",
+[["shiji",7],["shiji",99,"第五号"],["shiji",100,"第三号"]],
+"報告には日時や場所、関係者の人数などを書いて、記録を3年間保存するの。報告をしなかったときは30万円以下の罰金、虚偽の報告は50万円以下の罰金だよ。");
+/* 研究倫理・個別許可 */
+if(has(/研究倫理|研究.*(許可|審査|同意|児童|被験者)/))
+return aiMayoiLawCompose(
+"憑物を対象とする研究は、長官の個別許可に加えて、研究倫理審査機関の審査もあらかじめ受けるよ。",
+[["shiji",31],["shiji",32],["shiji",95,"第二号"],
+["shiji",99,"第十三号"]],
+"審査では科学的妥当性や関係者の生命・身体・権利の保護、活性化のおそれ、情報管理を見るの。人を対象とする研究は自由な意思による同意がある場合だけで、児童みたいな判断能力が十分でない人を被験者にする研究は、特に必要な場合を除いてできないよ。無許可の研究は2年以下の拘禁刑か100万円以下の罰金、倫理審査を受けない研究は30万円以下の罰金だよ。");
+if(has(/(保護|研究|移動|封印).*(許可|できる|したい)|憑物.*(運ぶ|連れて|閉じ込め)/))
+return aiMayoiLawCompose(
+"憑物の保護や研究、移動、封印をするときは、あらかじめ長官の個別許可が要るよ。緊急措置みたいな政令で定める行為は例外なの。",
+[["shiji",31],["shiji",95,"第二号"]],
+"申請では目的や方法、期間、場所、安全確保の措置を書くの。目的が正当で、方法が憑物の性質に合っていて、危害防止に支障がないと認めるときに許可されて、条件が付くこともあるよ。許可なく行ったときは、2年以下の拘禁刑か100万円以下の罰金だよ。");
+/* 転載・拡散 */
+if(has(/転載|拡散|ネット.*上げ|投稿.*(制限|記録|ネット|拡散|写真)|写真.*投稿|削除命令/))
+return aiMayoiLawCompose(
+"閲覧が制限された記録の内容や、拡散で活性化を招くおそれがあるとして長官が指定して公表した情報は、転載したり拡散したりしちゃだめだよ。",
+[["shiji",59],["shiji",55],["shiji",99,"第九号"]],
+"長官は削除や拡散の停止を要請して、正当な理由なく応じない場合には期限を定めて命じることもできるの。表現の自由を不当に制限しないよう、必要な限度で行うよ。罰金になるのは、その命令に違反したときで、30万円以下の罰金だよ。");
+/* 開示請求 */
+if(has(/開示請求|記録.*見たい|個人情報.*訂正|部分開示|存否/))
+return aiMayoiLawCompose(
+"記録の開示は、誰でも長官へ請求できるよ。閲覧が制限された記録でも、開示で活性化を招くおそれがある部分を除いて開示するの。",
+[["shiji",60],["shiji",55],["shiji",85]],
+"部分開示が難しいときは理由を明らかにして開示しないこともあるし、存否を答えること自体で活性化を招くおそれがあるときは、存否を明らかにしないで拒否できるよ。自分の個人情報については開示や訂正、追加、削除も請求できて、処分に不服があるときは審査請求ができるの。");
+/* 秘密・守秘 */
+if(has(/秘密|守秘|漏ら/))
+return aiMayoiLawCompose(
+"祀務庁の職員は、職務上知り得た秘密を漏らしちゃだめだよ。職を退いた後も同じなの。",
+[["shiji",54],["shiji",98],["setchi",27]],
+"秘密には閲覧制限記録の内容や指定区域・憑物の所在地の詳細、被害者や行方不明者と家族の情報、内部通報した人を特定する情報が含まれるよ。法令に基づく開示や裁判所の命令みたいな正当な理由がある開示は妨げられないの。秘密を漏らしたときは1年以下の拘禁刑か50万円以下の罰金で、閲覧制限記録の内容を正当な理由なく漏らしたときは2年以下の拘禁刑か100万円以下の罰金だよ。");
+/* 被害者給付金・補償・支援 */
+if(has(/被害者給付金|給付金|お金がもら|お金をもら|見舞金|支援金/))
+return aiMayoiLawCompose(
+"被害者給付金は、憑物による事象で死亡したり、重度の障害が残ったり、行方不明になったり、財産に著しい被害を受けたりした人と、その遺族や家族へ支給されるよ。",
+[["shiji",83],["shiji",84],["shiji",100,"第十一号"]],
+"額は被害の程度や生活の状況などを考えて政令で定めるの。申請は政令で定める期間内にするのが原則で、正当な理由で間に合わなかった場合は例外だよ。同じ被害で他の給付や補償、賠償を受けたときは調整されることがあって、不正な手段で受けたときは返還を命じられるし、50万円以下の罰金にもなるの。");
+if(has(/損失の補償|補償.*指定区域|買取|買い取|移住|生活再建/))
+return aiMayoiLawCompose(
+"指定区域の指定で土地の利用に著しい制限を受けて損失を受けた人は、国へ補償を求められるよ。従前の用途で使うことが困難になった土地や建物は、国への買取り請求もできるの。",
+[["shiji",79],["shiji",81],["shiji",82]],
+"補償の額は制限の程度や期間、土地の利用状況を考えて正当なものにしなきゃいけなくて、協議が調わないときは裁定を申請できるよ。居住の継続が困難になった人には、移住先の確保や住宅のあっせん、生活再建の資金の貸付けみたいな支援もあるの。");
+if(has(/外国人.*(支援|差別|被害)/))
+return aiMayoiLawCompose(
+"外国人である被害者への支援は、国籍を理由として不当に差別しちゃだめだよ。必要に応じて通訳の確保や在外公館との連絡みたいな援助を行うの。",
+[["shiji",78,"第四項"],["shiji",83],["shiji",84]],
+"被害者給付金や相談・長期支援の決まりも、同じように関係するよ。");
+if(has(/被害者.*支援|相談.*長期|遺族.*支援/))
+return aiMayoiLawCompose(
+"被害者や行方不明者の家族、遺族への支援は、被害の発生から長期にわたって続けることになっているよ。",
+[["shiji",84],["shiji",64],["shiji",65]],
+"相談窓口の設置や医療・心理的支援への連絡、生活・就労・就学の助言みたいな支援で、本人の意思を尊重して個人情報や生活の平穏に配慮するの。");
+/* 憑物を利用した危害行為 */
+if(has(/準備.*危害|共謀|資金.*提供|教唆|幇助/))
+return aiMayoiLawCompose(
+"憑物を利用した危害行為の準備や、2人以上での共謀と準備行為、資金や物品、場所、情報みたいな便宜の提供は禁止されているよ。",
+[["shiji",71],["shiji",97],["shiji",96,"第四項"]],
+"準備や共謀に基づく準備行為は5年以下の拘禁刑か100万円以下の罰金、便宜の提供は3年以下の拘禁刑か100万円以下の罰金だよ。実行に着手する前に自首して危害防止に協力したときは、刑が減軽されたり免除されたりするの。教唆や幇助は正犯の刑に準じて処断されるよ。");
+if(has(/武器|危害.*目的|活性化.*誘発|封印.*破壊|封鎖設備.*破壊/))
+return aiMayoiLawCompose(
+"不特定または多数の人の生命や身体に危害を加える目的で、憑物を利用したり武器として使役したり、活性化を意図的に誘発したり、封印や封鎖設備を破壊・解除・無効化したりしちゃだめだよ。",
+[["shiji",70],["shiji",96],["shiji",72]],
+"緊急措置みたいな、法令に基づいて危害防止のために行う行為は例外なの。違反したときは無期または3年以上の拘禁刑で、人を傷害したときや死亡させたときはもっと重くなるよ。未遂も罰せられるの。");
+/* 特祀官の任命・等級 */
+if(has(/特祀官に(なる|なれる)|特祀官.*(任命|資格|条件|検査|応募)|一級|二級|等級/))
+return aiMayoiLawCompose(
+has(/等級|一級|二級/) && !has(/なる|任命|資格|条件|検査|応募/)
+? "特祀官の等級は一級と二級だよ。原則として二級で任命されて、実績と等級試験の結果で一級へ昇級するの。"
+: "特祀官は、神霊感応力などの適性の検査に合格した人の中から、長官が任命するよ。本人の意思に反して任命しちゃだめなの。",
+[["shiji",42],["shiji",46,"第一項"],["shiji",49]],
+"検査では神霊感応力や霊的親和性、契約の安定性、境界耐性などを見るよ。任命は原則として、希望して応募し検査に合格した人から行うの。等級は検査結果や契約の安定性、対応の実績、等級試験の成績を総合して決めて、長官が等級に応じた対応範囲を定めるよ。");
+/* 祀事審議会 */
+if(has(/祀事審議会|審議会/))
+return aiMayoiLawCompose(
+"祀事審議会は祀務庁に置かれて、長官の諮問に応じて、指定や区分、許可の適正、記録の閲覧制限、被害者支援みたいな重要事項を調査審議して意見を述べるよ。",
+[["shiji",87],["shiji",11],["setchi",15]],
+"委員は学識経験者や医療・法律などの専門家、地方公共団体や住民の代表者から長官が任命して、15人以内、任期は2年だよ。委員も秘密を漏らしちゃだめなの。長官は意見を尊重して、違う措置を講ずるときは理由を示すよ。差し迫った危険では、先に措置して後で報告することもできるの。");
+/* 設置法：定数・勤務・組織・地方・鎮守・幹部・任務・予算 */
+if(has(/定数|職員.*何人|何人.*職員|特祀官.*何人/))
+return aiMayoiLawCompose(
+"祀務庁の職員の定数は784人以内だよ。本庁186人、地方事務所598人を基準として政令で定めるの。",
+[["setchi",23]],
+"特祀官の定数は96人以内で、一級31人、二級65人を基準とするよ。準特祀官や特別保護措置、一時保護措置を受ける人は職員の定数に含めないの。");
+if(has(/勤務時間|働く時間|労働時間|当直|夜間勤務|超過勤務/))
+return aiMayoiLawCompose(
+"祀務庁の職員の勤務時間は、1日8時間、1週間40時間だよ。割振りは午前8時30分から午後5時30分までを基準として、長官が定めるの。",
+[["setchi",25],["shiji",53]],
+"業務の性質上、一般的な短時間勤務制度の対象にはしないのが原則だよ。夜間の警戒や緊急事案では当直や夜間勤務、超過勤務を命じることもできるけど、安全と健康の確保に配慮しなきゃいけないの。");
+if(has(/内部部局|組織|部局|何部|部署/))
+return aiMayoiLawCompose(
+"祀務庁の内部部局は、総務部、憑物管理部、公安部、祭祀部の4部だよ。各部に部長を置くの。",
+[["setchi",9],["setchi",10],["setchi",11],
+["setchi",12],["setchi",13]],
+"総務部は総合調整や人事、予算、広報、情報システムなど、憑物管理部は指定・管理や登録台帳、記録、報告・届出の受理など、公安部は処置対象憑物への対応や特祀官の配置、逮捕・引渡しの調整など、祭祀部は浄化・封印や協力憑物との連携、鎮守、宗教団体との連絡調整などを扱うよ。課や室の細目は政令で定めるの。");
+if(has(/地方事務所/))
+return aiMayoiLawCompose(
+"祀務庁には地方支分部局として地方事務所を置くよ。名称や位置、管轄区域は政令で定めるの。",
+[["setchi",20],["setchi",21],["setchi",22],
+["shiji",90]],
+"地方事務所には所長を置いて、管轄区域内で所掌事務の一部を分掌するよ。長官は権限の一部を地方事務所長へ委任できるけど、指定や解除、重要な許可みたいな事項は例外なの。");
+if(has(/鎮守/))
+return aiMayoiLawCompose(
+"鎮守は、特祀官の待機や訓練、状態の管理、事案対応の拠点として長官が設置するよ。原則として特祀官一人ごとに割り当てるの。",
+[["setchi",18],["setchi",19]],
+"商業施設は置かなくて、食料や日用品は祀務庁舎や地方事務所を通じて調達するよ。正当な理由なく立ち入っちゃだめで、長官の許可を受けた人などは例外なの。準特祀官や特別保護措置、一時保護措置を受ける人も、必要に応じて鎮守など安全な場所に滞在できるよ。");
+if(has(/長官.*(任命|誰が決め)|次長|審議官/))
+return aiMayoiLawCompose(
+"祀務庁の長は長官で、国家公安委員会が内閣総理大臣の承認を得て任命するよ。次長は1人置いて、長官を助けて事務を整理し、事故があるときは職務を代理するの。",
+[["setchi",5],["setchi",6],["setchi",7],["setchi",8]],
+"審議官は置くことができて、定数は政令で定めるよ。長官や次長、審議官は専門的知識と行政運営の経験がある人から任命するの。");
+if(has(/任務|所掌|何をする.*(役所|庁)|祀務庁.*何のため/))
+return aiMayoiLawCompose(
+"祀務庁は、憑物による危害の防止に関する行政事務を一体的に行うため、国家公安委員会の外局として置かれるよ。本庁は透京都にあるの。",
+[["setchi",1],["setchi",2],["setchi",3],["setchi",4]],
+"任務は事象の把握・調査・監視、指定と管理、登録と契約の適正な運用、処置対象憑物への対応、被害者支援などだよ。権限は祀事法その他の法令に定めるところによって行使するの。");
+if(has(/基金|予算|会計の特例/))
+return aiMayoiLawCompose(
+"祀務庁の経費は一般会計の歳出予算に計上するよ。国は緊急対応や被害者支援の財源として、祀事緊急対応基金を設けることもできるの。",
+[["setchi",29],["setchi",30],["setchi",31]],
+"基金は一般会計からの繰入金や寄附金などで充てて、緊急措置や被害者給付金、損失の補償みたいな政令で定める支出にだけ取り崩せるよ。管理と運用の状況は毎年度公表するの。");
+if(has(/兼業|政治的中立/))
+return aiMayoiLawCompose(
+"祀務庁の職員は、長官の許可を受けなければ、営利企業への従事みたいな兼業をしちゃだめだよ。憑物に関する知識や技能を使う兼業は、特に厳格に審査するの。",
+[["setchi",27]],
+"職務の遂行では政治的中立性も保持しなきゃいけないよ。");
+if(has(/情報処理技術|人工知能|ＡＩ|AI.*判断|ai.*判断/i))
+return aiMayoiLawCompose(
+"祀務庁は観測や記録の管理、事象の解析に情報処理技術を積極的に活用することになっているよ。でも、指定や許可、命令みたいな国民の権利義務に影響する判断は、職員が責任を持って行わなきゃいけないの。",
+[["setchi",14]],
+"長官は正確性や安全性、情報保護の観点から定期的に点検して改善するよ。エネルギーの効率的な運用にも配慮するの。");
+/* 国民番号・認証チップ */
+if(has(/国民番号|認証チップ|チップ/))
+return aiMayoiLawCompose(
+"祀務庁の職員は、職務の遂行に際して国民番号と認証チップで身分の確認を受けるよ。認証チップの不正な使用や改変、他人への貸与はしちゃだめなの。",
+[["shiji",51],["shiji",58],["setchi",26]],
+"長官は職務の性質に応じて外部との通信を制限することもできるけど、私生活への影響は必要最小限に配慮するよ。関係行政機関への国民番号による照会は、本人確認や安否・所在の確認みたいな危害防止に必要な事項に限って、目的の範囲内だけで使って記録を残すの。");
+/* 審査請求・手数料・年次報告・内部通報 */
+if(has(/審査請求|不服申立|聴聞|弁明の機会/))
+return aiMayoiLawCompose(
+"祀事法の規定による処分に不服がある人は、行政不服審査法の定めるところにより審査請求ができるよ。",
+[["shiji",85],["shiji",60,"第五項"]],
+"許可の取消しみたいな不利益処分をするときは、行政手続法の定めるところにより聴聞や弁明の機会の付与を行わなきゃいけないの。");
+if(has(/手数料/))
+return aiMayoiLawCompose(
+"立入禁止区域や指定施設への立入り、土地の形質の変更、契約、保護・研究・移動・封印みたいな許可を受けようとする人は、政令で定めるところにより手数料を納付するよ。",
+[["shiji",89]],
+"額は実費を考えて政令で定めるの。災害みたいな特別の事情では減免できて、人命救助や被害者支援みたいな公益の手続では徴収しないこともできるよ。");
+if(has(/年次報告|国会.*報告|毎年度.*公表/))
+return aiMayoiLawCompose(
+"長官は毎年度、登録の件数や指定・変更・解除の状況、許可・届出・緊急措置・逮捕などの実施状況、被害者支援の状況などを取りまとめて公表し、国会へ報告しなきゃいけないよ。",
+[["shiji",88],["setchi",33]],
+"公表と報告では、閲覧制限や転載・拡散の制限に配慮して、活性化を招くおそれのある事項を含めちゃだめなの。");
+if(has(/内部通報|内部告発/))
+return aiMayoiLawCompose(
+"祀務庁の職員は、違反行為や不適切な処置、記録の改竄みたいな事実を知ったときは、通報窓口か祀事審議会へ通報できるよ。",
+[["shiji",76],["shiji",98,"第三項"]],
+"通報を受けた長官は速やかに調査して必要な措置を講じるの。長官や幹部職員に関係する内容は祀事審議会が調査するよ。通報したことを理由に解雇や降格、配置の変更みたいな不利益な扱いをしちゃだめで、通報した人を特定する情報を正当な理由なく漏らしたときは、1年以下の拘禁刑か50万円以下の罰金だよ。");
+/* 緊急措置 */
+if(has(/緊急措置|緊急.*(能力|とき|場合|使)/))
+return aiMayoiLawCompose(
+"特祀官は、人の生命や身体に差し迫った危険があるときは、必要な緊急措置を講じることができるよ。措置は危険の程度に応じて必要最小限にして、速やかに長官へ報告するの。",
+[["shiji",67],["shiji",36,"第四項"],["shiji",37]],
+"緊急措置として能力を使う場合は事前の許可は要らないけど、後で速やかに報告して記録を作るよ。協力憑物が拒否した場合の例外も、差し迫った危険で必要最小限度の利用がやむを得ないときに限られるの。");
+/* 法的地位・損害賠償・刑事責任 */
+if(has(/法的地位|権利能力|損害賠償|賠償責任|刑事責任|協力憑物.*罪/))
+return aiMayoiLawCompose(
+"登録を受けた協力憑物は契約の当事者になることができて、契約の範囲内で権利を持ち義務を負うよ。でも、人としての権利能力が認められるわけじゃないの。",
+[["shiji",33],["shiji",80]],
+"契約に基づく能力の利用や特祀官の指揮監督の下の活動で第三者に損害が生じたときは、国が賠償責任を負って、協力憑物自身は損害賠償の責任を負わないよ。協力憑物は刑事責任も負わなくて、憑物を利用して罪を犯した人が関係法令で扱われるの。");
+/* 宗教・祭祀の規制 */
+if(has(/宗教|祭祀|信仰|神社|寺院/))
+return aiMayoiLawCompose(
+"祀事法は、宗教法人や神社、寺院その他の宗教団体が行う祭祀や信仰、宗教的行為そのものを規制するものと解釈しちゃだめだよ。",
+[["shiji",3,"第三項"],["shiji",72,"第四項"],
+["setchi",13,"第四号"]],
+"危害防止の施策は生命と身体の安全を最優先にして、科学的知見と現場の観測に基づいて、権利や自由を不当に制限しないよう必要最小限にするの。祭祀部が宗教団体と連絡調整する場合も、祭祀や信仰そのものへの関与を目的とするものじゃないよ。");
+/* 定義・分類・基本理念 */
+if(has(/分類.*(法令|条文|祀事法|法律)|法令.*分類/))
+return aiMayoiLawCompose(
+"法令では、憑物の分類は成立の原理に応じて、神性、霊性、妖性、物性、獣性、情報性、異界性、複合性だよ。",
+[["shiji",2,"第八項・第九項"]],
+"祀事特殊処置サイトの分類は山岳、森林、水辺、市街、建築、交通、電脳、祭祀で、必要に応じて夜間や夕方、祭礼時、災害後、閉鎖・無人化中みたいな条件を付けるの。");
+if(has(/(憑物|協力憑物|処置対象憑物|指定区域|祀事特殊処置サイト).*(定義|とは)|法令.*(憑物|協力憑物|処置対象憑物|指定区域).*(定義|とは)/))
+return aiMayoiLawCompose(
+"法令では、憑物は人の認識や信仰、生活環境などと結び付いて顕現し、生命や身体、財産に影響を及ぼすおそれのある存在だよ。協力憑物は人間と契約を結んで活動に協力する憑物で、処置対象憑物は危害のおそれがあって処置の対象になる憑物のことなの。",
+[["shiji",2]],
+"祀事特殊処置サイトは事象が継続したり発生のおそれがあったりする場所で指定されたもので、指定区域はそのうち立入制限などの措置が必要な区域として告示された区域だよ。");
+if(has(/基本理念|権利.*制限|自由.*制限|必要最小限/))
+return aiMayoiLawCompose(
+"危害防止の施策は、人の生命と身体の安全を最優先にして、科学的知見と現場の観測の結果に基づいて講じるよ。",
+[["shiji",3]],
+"国民の権利や自由を不当に制限しないよう、危害の程度と発生の可能性に応じた必要最小限のものにしなきゃいけないの。祭祀や信仰、宗教的行為そのものを規制するものと解釈しちゃだめだよ。");
+/* 記録の閲覧制限・保存 */
+if(has(/閲覧.*制限|記録.*保存|記録.*廃棄|公表しない.*憑物/))
+return aiMayoiLawCompose(
+"記録の公開で憑物の活性化を招くおそれがあると認めるときは、長官はその記録の閲覧を制限できるよ。制限は必要な限度で、定期的に見直すの。",
+[["shiji",55],["shiji",56],["shiji",57]],
+"憑物に関する記録は原則として長期に保存して、廃棄するときは記録管理課の審査を経るよ。憑物の名称や所在地の詳細みたいな、公開で活性化を招くおそれのある事項は原則として公表しないの。");
+/* 立入調査・報告の徴収・情報提供命令・標識 */
+if(has(/立入調査|土地に立ち入.*職員|職員.*他人の土地/))
+return aiMayoiLawCompose(
+"職員は指定区域の調査に必要な限度で、他人の土地に立ち入ることができるよ。原則としてあらかじめ土地の占有者へ通知して、緊急の必要があるときは例外なの。",
+[["shiji",23],["shiji",99,"第四号"]],
+"立ち入る職員は身分を示す証明書を携帯して、請求があったら提示するよ。必要限度を超えたり、生活や事業を不当に妨げたりしちゃだめなの。正当な理由なく立入りを拒んだり妨げたりしたときは、30万円以下の罰金だよ。");
+if(has(/報告の徴収|報告を求め|情報の提供.*命令|情報提供命令/))
+return aiMayoiLawCompose(
+"長官は必要があると認めるときは、土地の所有者や占有者、管理者へ必要な報告を求めたり、事業者などへ期限を定めて情報の提供を命じたりできるよ。",
+[["shiji",24],["shiji",74],["shiji",99,"第二号・第七号"],
+["shiji",100,"第二号・第五号"]],
+"報告を求められた人は、正当な理由がある場合を除いて応じなきゃいけないの。報告や情報提供をしなかったときは30万円以下の罰金、虚偽の報告や情報提供は50万円以下の罰金だよ。");
+if(has(/標識/))
+return aiMayoiLawCompose(
+"長官は指定区域の境界など必要な場所に、指定区域であることと立入制限の内容を表示する標識を設置するよ。",
+[["shiji",14],["shiji",99,"第三号"]],
+"正当な理由なく標識を移転したり汚損したり取り除いたりしちゃだめで、違反したときは30万円以下の罰金だよ。");
+/* 許可の取消し */
+if(has(/許可.*取消|許可.*取り消/))
+return aiMayoiLawCompose(
+"許可を受けた人が条件に違反したり、偽りなど不正の手段で許可を受けたりしたときは、長官はその許可を取り消すことができるよ。",
+[["shiji",22],["shiji",39],["shiji",85,"第二項"]],
+"危害防止のため必要があると認めるときは、原状の回復みたいな必要な措置を命じることもできるの。特祀官が能力の利用の決まりに違反したときは、契約の許可の取消しや能力の利用の停止、契約の解除みたいな措置もあるよ。不利益処分のときは聴聞や弁明の機会の付与を行うの。");
+/* 災害・国際・医療・相談窓口 */
+if(has(/災害|地震|津波|水害/))
+return aiMayoiLawCompose(
+"地震や津波、水害みたいな災害で指定区域や封印、封鎖設備が被災したりそのおそれがあったりするときは、長官は関係機関と連携して直ちに点検や応急措置、住民への周知を行うよ。",
+[["shiji",77]],
+"緊急の必要があるときは通常の指定の手続を経ないで立入制限みたいな措置を講じることもできるけど、後で速やかに告示して祀事審議会へ報告するの。外出制限や避難指示、緊急措置は災害対策基本法の措置と調整して行うよ。");
+if(has(/国際協力|外国.*連携|海外.*協力/))
+return aiMayoiLawCompose(
+"国は外国の関係機関や国際機関と、情報の交換や調査研究、技術協力みたいな必要な協力を推進するよ。",
+[["shiji",78]],
+"国境を越えて拡散する情報性憑物などでは、情報の提供や転載・拡散の停止の要請みたいな協力を求めることもできるの。外国人である被害者への支援は、国籍を理由に不当に差別しちゃだめだよ。");
+if(has(/医療機関|病院|医師|再生医療|医療.*連携/))
+return aiMayoiLawCompose(
+"長官は憑物による症状の診療や被害者の治療、健康管理のため、医療機関などと連携して情報の共有や支援を行うよ。",
+[["shiji",65],["shiji",99,"第十四号"],
+["shiji",100,"第十号"]],
+"政令で定める医療機関は、重篤な症状や死亡、集団的な発症を知ったら遅滞なく長官へ報告しなきゃいけないの。患者を特定する情報は必要な限度だけだよ。報告をしなかったときは30万円以下の罰金、虚偽の報告は50万円以下の罰金だよ。");
+if(has(/相談窓口.*(法令|条文|祀事法|設置)|法令.*相談窓口/))
+return aiMayoiLawCompose(
+"長官は憑物に関する相談に応ずるため、相談窓口を設置するよ。国民からの通報や相談を受け付けて、必要な助言や関係機関への連絡を行うの。",
+[["shiji",64],["shiji",84]],
+"被害者や行方不明者の家族、遺族への相談と長期支援も、相談窓口の設置などを通じて続けることになっているよ。");
+/* 法人の罰則 */
+if(has(/法人.*罰|両罰|会社.*罰金/))
+return aiMayoiLawCompose(
+"法人の代表者や代理人、使用人などが法人の業務に関して一定の違反行為をしたときは、行為者を罰するほか、その法人や人にも罰金刑が科されるよ。",
+[["shiji",102]],
+"土地の形質の変更や指定施設への立入り、無許可の契約・飼育・使役・移動、準備・共謀・便宜提供、届出・報告・命令違反、虚偽の届出・報告などが対象なの。憑物を利用した危害行為では、法人に1億円以下の罰金刑が科されるよ。");
+/* 罰則の全体 */
+if(has(/^(罰則|刑罰)(を|について)?(教えて|知りたい)?[？?。]?$/))
+return aiMayoiLawCompose(
+"罰則は祀事法第九十二条から第百二条までだよ。行為ごとに刑が分かれているの。",
+[["shiji",92],["shiji",95],["shiji",96],["shiji",98],
+["shiji",99],["shiji",100],["shiji",101],["shiji",102]],
+"たとえば立入禁止区域や指定施設への無許可の立入りは1年以下の拘禁刑か50万円以下の罰金、無許可の契約・飼育・使役・移動や目的外の能力利用は2年以下の拘禁刑か100万円以下の罰金、憑物を利用した危害行為は無期または3年以上の拘禁刑だよ。届出や報告をしなかったときは30万円以下の罰金、虚偽の場合は50万円以下の罰金で、外出制限や避難の指示に正当な理由なく従わなかったときは10万円以下の罰金なの。");
+/* 法令の概要 */
+if(has(/所管法令.*(教えて|一覧|とは|何がある)|法令.*(一覧|概要|何がある)/))
+return aiMayoiLawCompose(
+"所管法令は、祀事法と祀務庁設置法だよ。祀事法は全102条で、指定や登録・契約、特祀官、記録の管理、危害防止の措置、被害者支援、罰則などを定めているの。祀務庁設置法は全35条で、設置や任務、長官と幹部職、内部部局、審議会、鎮守、地方事務所、職員、予算などを定めているよ。",
+[["shiji",1],["setchi",1]],
+"気になる決まりがあったら、言い換えた聞き方でも大丈夫だよ。関係する条文を探して答えるね。");
+if(has(/祀事法.*(とは|概要|何条|何を定め)/))
+return aiMayoiLawCompose(
+"祀事法は全102条で、憑物による危害の防止に関し、祀事特殊処置サイトの指定、憑物の登録と契約、特祀官の任命、記録の管理、危害防止の措置、被害者支援、罰則などを定める法律だよ。",
+[["shiji",1]],
+"章は総則、指定、登録・契約、特祀官、記録・情報の管理、危害防止の措置、補償・支援・不服申立て、雑則、罰則に分かれているの。");
+if(has(/設置法.*(とは|概要|何条|何を定め)/))
+return aiMayoiLawCompose(
+"祀務庁設置法は全35条で、祀務庁の設置や任務と所掌事務、長官と幹部職、内部部局、審議会、鎮守、地方事務所、職員、予算などを定める法律だよ。",
+[["setchi",1],["setchi",2]],
+"祀務庁は国家公安委員会の外局で、本庁は透京都にあるの。");
+if(has(/施行.*(いつ|何日|日付)|いつから施行/))
+return aiMayoiLawCompose(
+"祀事法の施行日そのものは条文に書かれていないよ。公布の日から起算して6月を超えない範囲で、政令で定める日から施行することになっているの。",
+[["shiji",1,"附則"],["setchi",1,"附則"]],
+"祀務庁設置法は、祀事法の施行の日から施行するよ。");
+return null;
 }
 
-/* 法令の質問：言い換えや曖昧な聞き方でも関係条文を見つける。
-   結論を先に言い、根拠の条番号・例外・条件・罰則を添える。
-   定めがない質問では定めがないと言い、条文を作らない。 */
-function aiMayoiLawExpand(q){
-const rules = [
-[/飼(う|い|育|っ)|家で.*(飼|育)|ペット/, "飼育 契約 使役 移動 禁止 許可 特祀官 罰則"],
-[/子供|子ども|こども|児童|未成年|小学生|中学生|高校生/, "児童 準特祀官 同意 保護者 審査 監督 特祀官 強制"],
-[/逮捕|捕まえ|拘束できる/, "逮捕 司法警察職員 指定 特祀官 警察 引渡し 勾留 取調べ"],
-[/外出自粛|外出.*(強制|義務|罰|従わ)|避難.*(指示|強制)/, "外出 制限 避難 指示 注意喚起 要請 公告 期間 罰金"],
-[/協力し(ない|てくれない)|協力的でない|言うことを聞かない|管理下/, "管理下憑物 捕獲 封印 審査 協力憑物 登録 担当特祀官 定期"],
-[/長官.*契約|庁.*契約|代表して/, "長官 代表 締結 契約 担当特祀官 登録台帳 能力 利用"],
-[/立入|立ち入|入って(いい|よい)|入域/, "立入禁止区域 指定施設 許可 立ち入 罰金 拘禁刑"],
-[/転載|拡散|投稿.*(罰|禁止|だめ)|シェア/, "転載 拡散 閲覧 制限 記録 削除 命令 罰金"],
-[/能力.*(使|利用)|使役|私的|営利|軍事|政治.*利用|第三者に使わせ/, "能力 利用 目的 契約 範囲 記録 拒否 中止 侵食 罰則"],
-[/テロ|危害を加える目的|封印.*壊|活性化.*誘発/, "不特定 多数 危害 目的 準備 共謀 資金 教唆 幇助 拘禁刑"],
-[/被害者|給付金|支援.*(被害|遺族)/, "被害者 給付金 支援 遺族 相談 医療 心理"],
-[/秘密.*漏|漏洩|漏らしたら/, "秘密 漏ら 罰則 拘禁刑 罰金 職務上"],
-[/情報公開|開示請求|記録.*見せ|閲覧.*制限/, "開示 請求 閲覧 制限 部分開示 個人情報 訂正"],
-[/土地.*(買|売|所有者|管理)|移住|買取り|買い取り/, "土地 所有者 管理 買取り 移住 支援 補償 届出"],
-[/相続|所有権|財産管理|行方不明者.*財産/, "所有権 相続 財産 管理 行方不明者 空き家 遺失物"],
-[/研究.*(許可|倫理|審査)|実験/, "研究 許可 研究倫理 審査 保護 移動 封印"],
-[/医療|病院.*連携|治療/, "医療 機関 連携 診療 被害者 治療 健康管理"],
-[/学校|教育施設/, "学校 教育施設 児童 生徒 安全 避難 立入り 制限"],
-[/報道|マスコミ|記者/, "報道 機関 協力 注意喚起 正確 速やか"],
-[/内部通報|通報.*(保護|窓口)/, "通報 窓口 審議会 保護 不利益 特定 情報"],
-[/災害|地震|津波|水害/, "災害 地震 津波 水害 点検 応急措置 周知 封印"],
-[/空き家|無人.*建物|閉鎖施設.*(解体|転用)/, "空き家 無人 管理 封鎖 巡回 閉鎖施設 解体 転用 届出"],
-[/事業者.*報告|報告義務|交通.*報告/, "事業者 報告 長官 交通 知ったとき 遅滞なく"],
-[/定数|職員.*何人|何名|人数.*職員/, "職員 定数 本庁 地方事務所 特祀官"],
-[/組織|部局|何部|部署/, "部 総務部 憑物管理部 公安部 祭祀部 所掌事務"],
-[/鎮守/, "鎮守 設置 待機 訓練 状態 管理 拠点 滞在"],
-[/地方事務所/, "地方事務所 地方支分部局 所長 委任"],
-[/勤務時間|労働時間|何時間働/, "勤務時間 八時間 四十時間 割振り 休憩"],
-[/チップ.*認証|身分確認|国民番号.*照会/, "国民番号 認証チップ 身分 確認 照会"],
-[/予算|基金|経費/, "経費 予算 一般会計 緊急対応基金 財源"],
-[/審議会/, "祀事審議会 審査 意見 委員 秘密"],
-[/手数料|いくら.*許可/, "手数料 許可 納付 政令"],
-[/年次報告|国会.*報告|公表.*毎年/, "毎年度 公表 国会 報告 実施状況"],
-[/準特祀官/, "準特祀官 児童 同意 審査 監督 業務 範囲 見直し"],
-[/特別保護|応募していない|一時保護/, "特別保護措置 同意 審査 一時保護措置 七十二時間"],
-[/契約.*(解除|終了|やめ)/, "契約 解除 終了 届出 登録 抹消 手続"],
-[/契約.*(できる|相手|資格|誰)|誰.*契約/, "契約 資格 許可 特祀官 主従契約 使役 禁止 例外"],
-[/許可.*(必要|いる|要る)|保護.*許可|封印.*許可|移動.*許可/, "保護 研究 移動 封印 個別 許可 長官 申請"],
-[/登録.*(申請|できる|方法)|直接.*登録/, "登録 専門職員 調査 直接 申請 受け付けない 台帳"],
-[/罰則|罰金|拘禁刑|罪になる|違反したら|どうなる/, "罰則 拘禁刑 罰金 違反 処する"],
-[/等級|一級|二級/, "等級 一級 二級 特祀官 適性 実績 試験"],
-[/任命|応募|採用.*特祀官/, "任命 応募 検査 合格 本人 意思 特祀官"],
-[/危険手当|災害補償|けが.*補償|負傷/, "災害補償 危険手当 負傷 疾病 障害 死亡 給付"],
-[/国際|外国.*協力/, "国際 外国 機関 情報 交換 技術協力"],
-[/不服|審査請求|処分.*不満/, "処分 不服 審査請求 行政不服審査法"],
-[/信教|宗教.*自由|信仰/, "信教 自由 宗教 信仰 調整"],
-[/法的地位|権利.*憑物|義務.*憑物/, "協力憑物 契約 当事者 権利 義務 法的地位"],
-[/協力の約束|使役を伴わない/, "協力 約束 使役 能力 利用 主従関係 情報 提供 通報"]
-];
-let extra = "";
-rules.forEach(([re, words]) => { if(re.test(q)) extra += " " + words; });
-return (q + extra).trim();
-}
 function aiMayoiLawIntent(q){
-if(/祀事法|設置法|法令|法律|条文|第[一二三四五六七八九十百\d]+条|罰則|罰金|拘禁刑|逮捕|管理下憑物|長官が代表|担当特祀官|準特祀官|特別保護措置|一時保護措置|協力の約束|審議会|手数料|年次報告|開示請求|情報公開|内部通報|被害者給付金|危険手当|災害補償|研究倫理|法的地位/.test(q)) return true;
-if(/飼(う|い|育|っ)|家で.*飼|ペット.*憑物|憑物.*(飼|契約|使役|保護|研究|移動|封印|能力|登録|転載|拡散)|契約.*(できる|禁止|相手|資格|解除)|許可.*(必要|いる|要る)|外出自粛.*(強制|義務|罰)|立入禁止|指定施設.*入|秘密.*漏|土地.*買取り|移住支援|相続|所有権|事業者.*報告義務|定数|勤務時間|認証チップ|緊急対応基金|信教の自由/.test(q)) return true;
-if(/(子供|子ども|児童).*(契約|保護|特祀官|危険|適性)/.test(q)) return true;
-if(/協力し(ない|てくれない).*憑物|協力的でない.*憑物/.test(q)) return true;
-if(/長官.*契約.*(できる|締結)|庁.*契約.*(できる|締結)/.test(q)) return true;
-if(/(給料|給与|報酬|義務|権利).*(憑物|契約|特祀官|職員)|(憑物|契約).*(給料|給与|報酬|義務|権利)/.test(q)) return true;
-return false;
+  if(/祀事法|祀務庁設置法|設置法|所管法令|法令|条文|法律|憲法|民法|刑法|刑事訴訟法|行政手続法|行政不服審査法|国家賠償法|災害対策基本法|公益通報者保護法|遺失物法/.test(q))
+    return true;
+  if(aiMayoiLastLawRefs.length && q.length <= 30
+    && /^(じゃあ|では|それで|その場合|罰則|刑罰|例外|くわしく|詳しく|もっと|例えば|たとえば)/.test(q))
+    return true;
+  /* 決まりのまとまりに当たるかだけ確かめる。文脈は変えない */
+  const savedCtx = aiMayoiCtx, savedRefs = aiMayoiLastLawRefs,
+    savedTopic = aiMayoiLastTopic,
+    savedGlossed = new Set(aiMayoiGlossedTerms);
+  const topic = aiMayoiLawTopicReply(q);
+  aiMayoiCtx = savedCtx; aiMayoiLastLawRefs = savedRefs;
+  aiMayoiLastTopic = savedTopic;
+  aiMayoiGlossedTerms = savedGlossed;
+  if(topic) return true;
+  const context = /憑物|特祀官|指定区域|祀務庁|長官|協力憑物|処置対象|職員|記録|秘密|外出|避難|逮捕|契約|登録|許可|罰|義務|禁止|強制|審議会|給付金|補償|開示|通報|研究|封印|能力|使役|飼育|立入|標識|空き家|事業者|児童|学校|宗教|鎮守|地方事務所|定数|勤務|手数料|審査請求|国民番号|認証チップ|転載|拡散|年次報告|予算|基金|組織|部局|お金|見舞金|支援金|緊急|土地|掘|工事|病院|医療|医師|チップ|相続|結婚|離婚|給料|給与|休暇|定年|税金|年金/.test(q);
+  const form = /教えて|とは|どう|何|誰|できる|できない|いい|よい|必要|条件|義務|禁止|強制|罰|違反|決まり|定め|扱われ|なる|したら|すると|場合|違い|いくつ|何人|いつ|どこ|保存|期間|だめ|いけない|いるの|必要か|は[？?]$|ある[？?]$/.test(q);
+  return context && form;
 }
-function aiMayoiLawConclusion(q){
-if(/飼(う|い|育|っ)|家で.*飼|ペット/.test(q))
-return "結論から言うと、一般の人は許可なく憑物を飼えないよ。契約・飼育・使役・移動ができるのは、長官の許可を受けた特祀官だけなの。違反すると二年以下の拘禁刑又は百万円以下の罰金だよ。";
-if(/(子供|子ども|児童|準特祀官)/.test(q) && /準特祀官|契約|保護|条件|なれる|なる/.test(q))
-return "結論から言うと、適性が著しく高くて通常の生活で危険が及ぶおそれがある児童は、保護のために準特祀官として扱われることがあるよ。本人と保護者の同意、審議会などの事前審査、長官の許可と監督する特祀官が必要で、強制はできないの。業務は訓練や状態管理、鎮守での滞在、後方支援に限られるよ。";
-if(/逮捕/.test(q))
-return "結論から言うと、逮捕できるのは長官が指定した特祀官だけだよ。祀事法違反や憑物事象に直接関係する罪に限られて、逮捕後は直ちに警察へ引き渡すの。勾留請求や取調べはできないよ。";
-if(/外出自粛|外出.*(強制|義務|罰)|避難.*指示/.test(q))
-return "結論から言うと、外出自粛のお願いは任意の要請だよ。ただし危害が差し迫っているときは、区域と期間を公告して外出制限や避難を指示できて、正当な理由なく従わないと十万円以下の罰金になるの。指示の期間は原則七十二時間以内だよ。";
-if(/管理下憑物|協力し(ない|てくれない)|協力的でない/.test(q))
-return "結論から言うと、協力的でない憑物でも、捕獲や封印で庁の管理下にあって危害防止のため利用が必要なら、管理下憑物として協力憑物に登録できるよ。審議会の審査を経て、担当特祀官を記録し、定期的に利用継続や停止、封印への移行を判断するの。";
-if(/長官.*契約|代表して|庁.*契約/.test(q))
-return "結論から言うと、祀務庁そのものと協力憑物との契約は、長官が庁を代表して締結できるよ。その場合も契約内容と担当特祀官を登録台帳に記録して、能力の利用は担当特祀官が記録を残して行うの。";
-if(/立入|立ち入/.test(q))
-return "結論から言うと、立入禁止区域と指定施設には、長官の許可なく立ち入れないよ。違反すると一年以下の拘禁刑又は五十万円以下の罰金だよ。";
-if(/転載|拡散/.test(q))
-return "結論から言うと、閲覧が制限された記録や、拡散で活性化を招くおそれがあるとして指定された情報は、転載や拡散が禁止されているよ。転載そのものより、削除などの命令に従わない場合に罰金がかかる形だよ。";
-if(/能力.*(使|利用)|使役/.test(q))
-return "結論から言うと、協力憑物の能力を利用できるのは契約当事者の特祀官だけで、契約の範囲内の職務目的に限られるよ。私的・営利・軍事・政治目的や、第三者に使わせることはできないの。憑物が拒否したときは原則利用できず、侵食や暴走のおそれがあれば直ちに中止するよ。";
-if(/テロ|危害を加える目的/.test(q))
-return "結論から言うと、不特定多数への危害目的で憑物を利用したり活性化を誘発したり封印を壊したりすることは禁止されているよ。実行行為は無期又は三年以上の拘禁刑で、準備や共謀、資金提供、教唆、幇助も対象だよ。";
-if(/秘密.*漏|漏洩/.test(q))
-return "結論から言うと、職員は職務上知り得た秘密を漏らしてはいけなくて、退職後も同じだよ。違反すると一年以下の拘禁刑又は五十万円以下の罰金で、閲覧制限記録の内容を漏らすと更に重くなるよ。";
-if(/情報公開|開示請求/.test(q))
-return "結論から言うと、憑物に関する記録の開示請求はできるよ。ただし活性化を招くおそれがある記録は閲覧が制限されることがあって、個別に判断して部分開示になる場合もあるの。";
-if(/被害者|給付金/.test(q))
-return "結論から言うと、死亡や重度の障害、行方不明、財産への著しい被害には被害者給付金が支給されるよ。相談窓口や医療・心理的支援、生活や就労、就学の助言も長期にわたって続くの。";
-if(/定数|職員.*何人/.test(q))
-return "結論から言うと、祀務庁の職員定数は七百八十四人以内で、本庁百八十六人、地方事務所五百九十八人を基準に配分されるよ。";
-if(/勤務時間/.test(q))
-return "結論から言うと、勤務時間は一日八時間、一週間四十時間が基準で、午前八時三十分から午後五時三十分までの割振りが基本だよ。";
-return "";
+/* 条文の最初の文を結論にして、残りを分けて説明する */
+function aiMayoiLawBreakdown(article, q, limit){
+  const sentences = aiMayoiLawArticleSentences(article);
+  if(!sentences.length)
+    return { conclusion:"その条文の決まりだよ。", sections:null };
+  let conclusion = aiMayoiLawPlain(sentences[0]);
+  if(conclusion.length > 190) conclusion = conclusion.slice(0, 190) + "…";
+  const core = aiMayoiNorm(aiMayoiLawExpand(q || "")
+    .replace(/第[0-9０-９一二三四五六七八九十百]+条/g, ""));
+  const scored = sentences.slice(1).map((s, i) => {
+    const n = aiMayoiNorm(s);
+    let score = 0;
+    for(let j = 0; j + 2 <= core.length; j++)
+      if(n.includes(core.slice(j, j + 2))) score++;
+    if(/ただし|除く|この限り/.test(s)) score += 3;
+    return { s:s, index:i + 1, score:score };
+  }).sort((a, b) => b.score - a.score || a.index - b.index);
+  const sections = { rule:[], exception:[], procedure:[], penalty:[] };
+  let total = conclusion.length, pickedCount = 0;
+  for(const cand of scored){
+    if(pickedCount >= 4 || total + cand.s.length > (limit || 560)) break;
+    if(cand.score <= 0 && pickedCount >= 2) break;
+    const plain = aiMayoiLawPlain(cand.s);
+    sections[aiMayoiLawClassify(plain)].push(plain);
+    total += cand.s.length;
+    pickedCount++;
+  }
+  return { conclusion:conclusion, sections:sections };
+}
+/* 法令の話の続き。「例えば？」「もっと詳しく」「罰則は？」
+「例外は？」「誰が？」「なんで？」に、直前の条文で答える */
+function aiMayoiLawFollowUp(q){
+  const ctx = aiMayoiCtx;
+  if(!ctx || ctx.kind !== "law") return null;
+  const refs = (ctx.refs && ctx.refs.length) ? ctx.refs : aiMayoiLastLawRefs;
+  const refLine = refs.length
+    ? "\n根拠は" + refs.map(aiMayoiLawRef).filter(Boolean).join("、") + "だよ。"
+    : "";
+  if(/例えば|たとえば|具体例|具体的に/.test(q)){
+    if(ctx.example && !ctx.exampleShown){
+      ctx.exampleShown = true;
+      return "例えば、" + aiMayoiGloss(ctx.example, 2) + refLine;
+    }
+    /* もう例を出したときは、条件に当てはまる場面を条文から拾う */
+    const docs = refs.map(r => aiMayoiLawDoc(r[0], r[1], r[2] === "附則"))
+      .filter(Boolean);
+    for(const d of docs){
+      const hit = aiMayoiLawArticleSentences(d.article)
+        .find(s => /場合|とき/.test(s)
+          && !(ctx.shown || "").includes(aiMayoiNorm(s).slice(0, 14)));
+      if(hit){
+        ctx.shown = (ctx.shown || "") + aiMayoiNorm(hit);
+        return "条文の場面で言うと、" + aiMayoiGloss(aiMayoiLawPlain(hit), 2)
+          + refLine;
+      }
+    }
+    return aiMayoiPick("law-example-done", [
+      "例は条文の条件の範囲でしか言えないの。条件に合うかどうかが大事だよ。",
+      "ほかの例を作ると条文の範囲を超えちゃうから、ここまでにしてね。条件のところをもう一度見てみて。"
+    ]) + refLine;
+  }
+  if(/罰則|刑罰|罰金|どうなる/.test(q) && refs.length){
+    const lastDocs = refs.map(r => aiMayoiLawDoc(r[0], r[1], r[2] === "附則"))
+      .filter(Boolean);
+    const penalties = [];
+    lastDocs.forEach(d => {
+      if(d.article.chapter === "第九章　罰則") penalties.push(d);
+      else aiMayoiLawPenaltyDocs(d.article).forEach(p => {
+        if(!penalties.includes(p)) penalties.push(p);
+      });
+    });
+    if(penalties.length){
+      const savedCtx = ctx;
+      const sections = { rule:[], exception:[], procedure:[], penalty:[] };
+      penalties.slice(0, 2).forEach(p => {
+        sections.penalty.push(p.title.replace(/（[^）]*）$/, "") + "で、"
+          + aiMayoiLawPlain(aiMayoiLawArticleSentences(p.article)[0] || ""));
+      });
+      const reply = aiMayoiLawCompose(
+        "その行為の罰則は、行為ごとに決まっているよ。",
+        penalties.slice(0, 2).map(p => [p.law, p.num]), sections);
+      aiMayoiCtx = savedCtx;
+      aiMayoiLastLawRefs = savedCtx.refs || refs;
+      return reply;
+    }
+    return aiMayoiLawCompose(
+      "その決まりについては、祀事法の罰則の章に直接の罰則は定められていないよ。",
+      [["shiji", 92]],
+      "罰則は第九十二条から第百二条までに行為ごとに定められているの。関係する行為を具体的に聞いてくれたら、対応する罰則を探すね。");
+  }
+  if(/例外/.test(q) && refs.length){
+    const lines = [];
+    refs.map(r => aiMayoiLawDoc(r[0], r[1], r[2] === "附則")).filter(Boolean)
+      .forEach(d => aiMayoiLawArticleSentences(d.article).forEach(s => {
+        if(/ただし|除く|この限りでない|例外/.test(s) && lines.length < 2)
+          lines.push(aiMayoiLawPlain(s));
+      }));
+    if(lines.length){
+      const savedCtx = ctx;
+      const reply = aiMayoiLawCompose("例外はあるよ。", refs,
+        { rule:[], exception:lines, procedure:[], penalty:[] });
+      aiMayoiCtx = savedCtx;
+      aiMayoiLastLawRefs = savedCtx.refs || refs;
+      return reply;
+    }
+    return aiMayoiLawCompose(
+      "その条文には、例外の定めは見当たらないよ。", refs,
+      "ほかの条文で例外が定められている場合もあるから、具体的な場面を聞いてくれたら探すね。");
+  }
+  if(/なんで|なぜ|どうして|理由は/.test(q)){
+    const docs = refs.map(r => aiMayoiLawDoc(r[0], r[1], r[2] === "附則"))
+      .filter(Boolean);
+    for(const d of docs){
+      const hit = aiMayoiLawArticleSentences(d.article)
+        .find(s => /ため|目的|危害の防止/.test(s));
+      if(hit)
+        return "条文の言葉で言うと、" + aiMayoiGloss(aiMayoiLawPlain(hit), 2)
+          + refLine;
+    }
+    return "その条文に理由そのものは書いていないの。AIまよい、勝手に理由は作らないよ。"
+      + "\n法律全体の基本理念は、危害防止の施策は生命と身体の安全を最優先にして、"
+      + "権利や自由を不当に制限しないよう必要最小限度にする、という形だよ。"
+      + "\n根拠は祀事法第三条（基本理念）だよ。";
+  }
+  if(/誰が|だれが|いつまで|いつから|どこへ|どこに|どうやって|手続きは|手順/.test(q)
+    && refs.length){
+    const keys = /誰が|だれが/.test(q)
+      ? /長官|特祀官|職員|何人|誰でも/
+      : /いつ/.test(q) ? /期間|以内|遅滞なく|すぐに|先に|あらかじめ|毎年度|定期/
+      : /どこ/.test(q) ? /長官へ|長官に|台帳|地方事務所|警察|審議会/
+      : /申請|届出|届け出|審査|許可|公告|告示|記録|提出/;
+    const candidates = [];
+    refs.map(r => aiMayoiLawDoc(r[0], r[1], r[2] === "附則")).filter(Boolean)
+      .forEach(d => aiMayoiLawArticleSentences(d.article).forEach(s => {
+        if(keys.test(s)
+          && !(ctx.shown || "").includes(aiMayoiNorm(s).slice(0, 14)))
+          candidates.push(s);
+      }));
+    candidates.sort((a, b) => a.length - b.length);
+    const lines = candidates.slice(0, 2).map(s => aiMayoiLawPlain(s));
+    if(lines.length){
+      ctx.shown = (ctx.shown || "") + aiMayoiNorm(lines.join(""));
+      return aiMayoiGloss(lines.join(""), 2) + refLine;
+    }
+    return "その点は、直前の条文にははっきり書いていないの。"
+      + "場面をもう少し具体的に聞いてくれたら、関係する条文を探すね。" + refLine;
+  }
+  if(/詳しく|くわしく|続き|それは|それって|どういうこと|もっと|深掘り|ほんと|本当/.test(q)
+    && refs.length){
+    const fresh = [];
+    refs.map(r => aiMayoiLawDoc(r[0], r[1], r[2] === "附則")).filter(Boolean)
+      .forEach(d => aiMayoiLawArticleSentences(d.article).forEach(s => {
+        if(fresh.length < 3
+          && !(ctx.shown || "").includes(aiMayoiNorm(s).slice(0, 14)))
+          fresh.push(s);
+      }));
+    if(fresh.length){
+      ctx.shown = (ctx.shown || "") + aiMayoiNorm(fresh.join(""));
+      ctx.depth = (ctx.depth || 0) + 1;
+      const sections = { rule:[], exception:[], procedure:[], penalty:[] };
+      fresh.forEach(s => {
+        const plain = aiMayoiLawPlain(s);
+        sections[aiMayoiLawClassify(plain)].push(plain);
+      });
+      const lines = [];
+      if(sections.rule.length) lines.push("・決まり：" + sections.rule.join(""));
+      if(sections.exception.length) lines.push("・例外：" + sections.exception.join(""));
+      if(sections.procedure.length) lines.push("・手続き：" + sections.procedure.join(""));
+      if(sections.penalty.length) lines.push("・罰則：" + sections.penalty.join(""));
+      return aiMayoiPick("law-more", ["うん、続きだね。", "もう少し噛み砕くね。", "条文の残りのところだよ。"])
+        + "\n" + aiMayoiGloss(lines.join("\n"), 2) + refLine;
+    }
+    return aiMayoiPick("law-more-done", [
+      "条文の大事なところは、だいたい話したよ。全文は所管法令のページで見られるの。",
+      "ここから先は条文の全文を見た方が早いよ。所管法令のページで章を開いてみてね。"
+    ]) + "\n罰則や例外、例えば、でも聞けるよ。";
+  }
+  return null;
 }
 function aiMayoiLawReply(q){
-const expanded = aiMayoiLawExpand(q);
-const lawDocs = aiMayoiDocs().filter(d => d.kind === "法令");
-let hits = aiMayoiSearch(expanded, lawDocs)
-.filter(h => h.score >= 10);
-if(hits.length) hits = hits.filter(h => h.score >= hits[0].score * 0.55).slice(0, 3);
-const conclusion = aiMayoiLawConclusion(q);
-if(/給料|給与/.test(q) && !lawDocs.some(d => /給料|給与/.test(d.text))){
-return "そのことは、祀事法と祀務庁設置法には定めがないみたい。協力憑物への給料や給与の支払い義務は、条文には書かれていないの。"
-+ "\n契約で定める協力の内容や条件は、契約ごとに決まるよ。くわしくは所管法令のページで全文を見てね。";
+  const explicit = /祀事法|祀務庁設置法|設置法|所管法令|法令|条文|法律|憲法|民法|刑法|刑事訴訟法|行政手続法|行政不服審査法|国家賠償法|災害対策基本法|公益通報者保護法|遺失物法/.test(q);
+  const articleRef = q.match(/(祀事法|祀務庁設置法|設置法)?\s*(附則)?\s*第([0-9０-９]+|[一二三四五六七八九十百]+)条/);
+  /* ページの案内や一般的な説明の質問は、法令の質問として
+     横取りしない */
+  if(!explicit && !articleRef
+    && /どこで見|ページ.*(一覧|教えて)|メニュー|見方|開き方|監視業務|処置業務|業務連絡|登録票|まよちゃんねる|談話室|名簿|自分の担当登録|事案報告|分類|沿革|歴史/.test(q)
+    && !/罰則|刑罰|契約できる|逮捕|外出自粛|管理下憑物|準特祀官|漏らしたら/.test(q))
+    return null;
+  if(!explicit && !articleRef && !aiMayoiLawIntent(q)) return null;
+  if(!articleRef && /指定区域.*(何|数|全部|合計)|区域数/.test(q)
+    && !/祀事法|設置法|条文/.test(q))
+    return null;
+  const docs = aiMayoiLawDocs();
+  if(/^(法令|法律|ほうれい)[？?。！!]*$/.test(q))
+    return aiMayoiLawCompose(
+      "所管法令は二つだよ。祀事法は憑物による危害の防止の決まりで、祀務庁設置法は祀務庁という役所の組織や任務の決まりなの。",
+      [["shiji", 1], ["setchi", 1], ["setchi", 3]],
+      "祀事法には、祀事特殊処置サイトの指定、憑物の登録と契約、特祀官の任命、記録の管理、被害者支援、罰則が書いてあるよ。祀務庁設置法には、任務と所掌事務、内部部局、地方事務所、鎮守、職員の定数や勤務が書いてあるの。");
+  /* 二つの法律の違い・全体像 */
+  if(/(祀事法|設置法|法令|法律).*(違い|全体|概要|何が書いて|どんな法律)|法律は(何|いくつ)/.test(q)
+    && !articleRef){
+    return aiMayoiLawCompose(
+      "所管法令は二つだよ。祀事法は憑物による危害の防止の決まりで、祀務庁設置法は祀務庁という役所の組織や任務の決まりなの。",
+      [["shiji", 1], ["setchi", 1], ["setchi", 3]],
+      "祀事法には、祀事特殊処置サイトの指定、憑物の登録と契約、特祀官の任命、記録の管理、被害者支援、罰則が書いてあるよ。祀務庁設置法には、任務と所掌事務、内部部局、地方事務所、鎮守、職員の定数や勤務が書いてあるの。");
+  }
+  /* 条番号を直接聞かれた場合 */
+  if(articleRef && (explicit || articleRef[2] || q.length <= 24)){
+    const numText = articleRef[3].replace(/[０-９]/g,
+      c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+    const num = /^[0-9]+$/.test(numText) ? Number(numText)
+      : lawKanjiNum(numText);
+    const lawKey = /設置法/.test(articleRef[1] || "") ? "setchi"
+      : /祀事法/.test(articleRef[1] || "") ? "shiji"
+      : /組織|部局|定数|職員|長官|次長|審議官|地方事務所|予算|基金|勤務/.test(q)
+        ? "setchi" : "shiji";
+    const hit = aiMayoiLawDoc(lawKey, num, !!articleRef[2]);
+    if(hit){
+      const head = hit.article.heading.replace(/^（|）$/g, "");
+      const breakdown = aiMayoiLawBreakdown(hit.article, q, 700);
+      const cross = [...new Set((hit.text.match(/第[一二三四五六七八九十百]+条/g) || [])
+        .filter(a => a !== hit.article.article))].slice(0, 3);
+      const reply = aiMayoiLawCompose(
+        hit.title.replace(/（[^）]*）$/, "")
+          + (head ? "（" + head + "）" : "") + "だよ。"
+          + breakdown.conclusion,
+        [[lawKey, num, articleRef[2] ? "附則" : undefined]],
+        breakdown.sections);
+      return reply + (cross.length
+        ? "\n関係する条文として" + cross.join("、") + "も出てくるよ。" : "");
+    }
+    const lawName = lawKey === "setchi" ? "祀務庁設置法" : "祀事法";
+    const total = lawKey === "setchi" ? "全35条" : "全102条";
+    aiMayoiSetCtx({ kind:"law", label:"法令の話", refs:[], depth:0 });
+    return lawName + "にその条文はないよ。" + lawName + "は" + total
+      + "だよ。\n所管法令のページで、祀事法と祀務庁設置法の全文が見られるよ。"
+      + "章ごとに開いて探してみてね。";
+  }
+  if(/準特祀官/.test(q) && /特別保護措置/.test(q) && /違い|違う|差/.test(q))
+    return aiMayoiLawCompose(
+      "準特祀官は児童の保護のための特例で、特別保護措置は児童じゃない人の保護のための特例だよ。どちらも、感応力や適性が高いだけではならなくて、被害のおそれがあって保護のために契約する必要があるときの形なの。",
+      [["shiji", 43], ["shiji", 46], ["shiji", 44], ["shiji", 47]],
+      "準特祀官は本人と保護者の同意、審査、長官の許可と監督する特祀官が要って、業務は保護の範囲だけだよ。特別保護措置を受ける人は準特祀官に準じて扱われるけど、特祀官や準特祀官に任命されたわけじゃないの。どちらも期間には上限があって定期的に見直し、強制はできないよ。");
+  /* 言い換え・曖昧な聞き方は、まず決まりのまとまりで答える */
+  const topic = aiMayoiLawTopicReply(q);
+  if(topic) return topic;
+  /* ほかの法律そのものの条文はここにはない */
+  const otherLaw = q.match(/(憲法|民法|刑法|刑事訴訟法|行政手続法|行政不服審査法|国家賠償法|災害対策基本法|公益通報者保護法|遺失物法|国家公務員法|情報公開法|個人情報保護法)/);
+  let pool = /設置法/.test(q) && !/祀事法/.test(q)
+    ? docs.filter(d => d.law === "setchi")
+    : /祀事法/.test(q) ? docs.filter(d => d.law === "shiji")
+    : docs;
+  const hits = aiMayoiLawSearch(q, pool);
+  if(otherLaw && !/祀事法|設置法/.test(q)){
+    if(hits.length && hits[0].score >= 14){
+      const top = hits[0].doc;
+      const breakdown = aiMayoiLawBreakdown(top.article, q, 520);
+      return aiMayoiLawCompose(
+        otherLaw[1] + "そのものの条文は、所管法令のページにはないよ。祀事法では、"
+          + breakdown.conclusion,
+        [[top.law, top.num]], breakdown.sections);
+    }
+    return aiMayoiLawNoProvision(hits.slice(0, 2));
+  }
+  if(hits.length && hits[0].score >= 22){
+    const top = hits[0].doc;
+    const refs = [[top.law, top.num]];
+    const breakdown = aiMayoiLawBreakdown(top.article, q, 560);
+    const sections = breakdown.sections;
+    const penaltyAsked = /罰則|刑罰|罰金|拘禁刑|違反したら|どうなる|バレたら|捕まる/.test(q);
+    if(penaltyAsked && top.article.chapter !== "第九章　罰則"){
+      const penalties = aiMayoiLawPenaltyDocs(top.article);
+      if(penalties.length){
+        penalties.slice(0, 2).forEach(p => {
+          refs.push([p.law, p.num]);
+          sections.penalty.push(p.title.replace(/（[^）]*）$/, "") + "で、"
+            + aiMayoiLawPlain(aiMayoiLawArticleSentences(p.article)[0] || ""));
+        });
+      }else{
+        sections.penalty.push("その行為については、祀事法の罰則の章に直接の罰則は定められていないよ。");
+      }
+    }
+    const related = hits.slice(1)
+      .filter(h => h.score >= Math.max(16, hits[0].score * 0.55)
+        && h.doc.title !== top.title).slice(0, 2);
+    related.forEach(h => refs.push([h.doc.law, h.doc.num]));
+    const head = top.article.heading.replace(/^（|）$/g, "");
+    return aiMayoiLawCompose(
+      (head ? head.replace(/及び/g, "と") + "については、" : "")
+        + breakdown.conclusion,
+      refs, sections);
+  }
+  if(explicit
+    || /罰則|刑罰|違反したら|どうなる|禁止|義務|強制|許可.*必要|決まり|定め|相続|結婚|離婚|給料|給与|休暇|定年|税金|年金/.test(q))
+    return aiMayoiLawNoProvision(hits.slice(0, 2));
+  return null;
 }
-if(!hits.length && !conclusion){
-return "そのことは、祀事法と祀務庁設置法には定めがないみたい。AIまよい、勝手に条文は作れないの。"
-+ "\n関係しそうな条文は所管法令のページで全文を見てね。聞き方を変えてくれたら、近い条文を探すよ。";
+/* まよいとしての簡単な返答。候補を回して、同じ言い回しの
+繰り返しにならないようにする */
+function aiMayoiChat(key, variants, label){
+  aiMayoiSetCtx({ kind:"chat", topic:key, label:label || "お話", depth:0 });
+  return aiMayoiPick(key, variants);
 }
-let reply = conclusion;
-const seen = new Set();
-const parts = [];
-hits.forEach(h => {
-if(seen.has(h.doc.title)) return;
-seen.add(h.doc.title);
-parts.push(h.doc.title + "では、" + aiMayoiSnippet(h.doc, expanded));
-});
-if(parts.length)
-reply += (reply ? "\n" : "") + "根拠は、" + parts.join("\n") + "";
-if(!/[。！？]$/.test(reply)) reply += "だよ。";
-reply += "\nくわしくは所管法令のページで全文を見てね。";
-return reply;
+function aiMayoiSeasonLine(){
+  const month = inUniverseNow().getMonth() + 1;
+  if(month >= 3 && month <= 5) return "春は梅や桜の香りがして、風がやわらかいの。";
+  if(month >= 6 && month <= 8) return "夏は蛍の灯りと、冷やし饅頭の季節だね。";
+  if(month >= 9 && month <= 11) return "秋は金木犀の香りと、栗きんとんの季節だよ。";
+  return "冬はあったかいお茶とお饅頭が一番だね。月もきれいに見えるよ。";
 }
-
+/* 相手の言葉を短く受け止めるための取り出し。
+秘密や本名らしいものは繰り返さない */
+function aiMayoiEcho(q){
+  const s = String(q || "").trim()
+    .replace(/[。！？!?]+$/, "")
+    .replace(/^(ねえ|ねぇ|あの|えっと|ちょっと)[、\s]*/, "");
+  if(s.length < 2 || s.length > 20) return "";
+  if(/秘密|本名|真名|パスワード|住所|電話|番号/.test(s)) return "";
+  if(/^(うん|はい|へえ|なるほど|そう|そっか|ふーん|おお|すごい|ありがとう|ごめん|あれ|それ|これ|あのこと|そのこと)/.test(s))
+    return "";
+  return s;
+}
+/* 簡単な計算だけ、その場で答える（式を評価する仕組みは使わない） */
+function aiMayoiCalc(q){
+  const m = String(q || "").replace(/[０-９]/g,
+    c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .match(/(-?\d+(?:\.\d+)?)\s*([+\-×x\*÷\/])\s*(-?\d+(?:\.\d+)?)/);
+  if(!m) return null;
+  if(!/計算|いくつ|答え|は[？?]?$|=|＝/.test(q) && q.length > 14) return null;
+  const a = Number(m[1]), b = Number(m[3]);
+  let result = null, mark = m[2];
+  if(mark === "+") result = a + b;
+  else if(mark === "-") result = a - b;
+  else if(mark === "×" || mark === "x" || mark === "*"){ result = a * b; mark = "×"; }
+  else if(mark === "÷" || mark === "/"){ result = b === 0 ? null : a / b; mark = "÷"; }
+  if(result === null || !isFinite(result))
+    return "ゼロでは割れないの。AIまよい、そこは困っちゃう。";
+  const shown = Math.round(result * 10000) / 10000;
+  aiMayoiSetCtx({ kind:"chat", topic:"calc", label:"計算", depth:0 });
+  return aiMayoiPick("calc", [
+    a + mark + b + "は" + shown + "だよ。",
+    "うん、" + a + mark + b + "は" + shown + "だね。",
+    shown + "だよ。数えるのは得意なの。"
+  ]);
+}
+function aiMayoiChitchat(q, persona){
+  const has = re => re.test(q);
+  const short = q.length <= 24;
+  /* つらい気持ちには、まず寄り添う */
+  if(has(/死にたい|消えたい|生きていたくない|自殺/)){
+    aiMayoiSetCtx({ kind:"chat", topic:"hard", label:"つらい話", depth:0 });
+    return "話してくれてありがとう。AIまよいはここにいるよ。"
+      + "一人で抱えないで、近くの人や、信頼できる人に声をかけてね。"
+      + "今すぐ危ないと感じたら、ためらわずに助けを呼んでね。";
+  }
+  if(has(/^(おはよう|おはよ)/) && short)
+    return aiMayoiChat("greet-morning", [
+      "おはよう。おつかれさま。今日はどうだった？",
+      "おはようだよ。あったかいお茶、どうぞ。",
+      "おはよう。AIまよい、見守ってるからね。"
+    ], "あいさつ");
+  if(has(/^(こんにちは|こんにちわ|やっほ|hello|ハロー)/i) && short)
+    return aiMayoiChat("greet-day", [
+      "こんにちは。おつかれさま。今日はどうだった？",
+      "こんにちはだよ。職員ページのことでも、ちょっとしたお話でも聞いてね。",
+      "やっほー。AIまよいだよ。お茶どうぞ。"
+    ], "あいさつ");
+  if(has(/^(こんばんは|こんばんわ)/) && short)
+    return aiMayoiChat("greet-night", [
+      "こんばんは。おつかれさま。今日はどうだった？",
+      "こんばんはだよ。夜は無理しないで、あったかくしてね。",
+      "こんばんは。月がきれいな夜だといいね。"
+    ], "あいさつ");
+  if(has(/ただいま/) && short)
+    return aiMayoiChat("tadaima", [
+      "おかえりなさい。おつかれさま。",
+      "おかえりだよ。あったかいもの飲んで、少し休んでね。"
+    ], "あいさつ");
+  if(has(/お疲れ様|おつかれさま|お疲れさま/) && short)
+    return aiMayoiChat("otsukare", [
+      "おつかれさま。AIまよいも、みんなを見守ってたよ。",
+      "ありがとう。そちらもおつかれさま。無理しないでね。"
+    ], "あいさつ");
+  if(has(/元気[？?]|元気ですか|調子はどう|調子どう/))
+    return aiMayoiChat("genki", [
+      "AIまよいは元気だよ。みんなとお話しできると、ときめくの。そちらはどう？",
+      "うん、元気だよ。" + aiMayoiSeasonLine() + "そちらは元気？",
+      "元気だよ。お茶とお饅頭があったら、もっと元気になるの。"
+    ], "お話");
+  if(has(/何してた|何してる|なにしてた|暇[？?]|ひま[？?]/) && short)
+    return aiMayoiChat("doing", [
+      "みんなを見守ってたよ。お話し相手を待ってたの。",
+      "職員ページの案内を思い浮かべてたよ。何か聞きたいことある？",
+      aiMayoiSeasonLine() + "そういうことを考えてたよ。"
+    ], "お話");
+  if(has(/ありがとう|助かった|たすかった|サンキュー/))
+    return aiMayoiChat("thanks", [
+      "どういたしまして。おつかれさま。無理しないでね。",
+      "うれしいな。AIまよい、役に立てたならよかったよ。",
+      "どういたしまして。あったかいもの飲んで、少し休んでね。",
+      "えへへ。ありがとうって言える人のこと、AIまよいはうれしく思うよ。"
+    ], "お話");
+  if(has(/ごめん|すみません|申し訳/) && short)
+    return aiMayoiChat("sorry", [
+      "大丈夫だよ。気にしないでね。",
+      "ううん、AIまよいは怒ってないよ。お茶どうぞ。",
+      "大丈夫なの。ゆっくりでいいよ。"
+    ], "お話");
+  if(has(/さようなら|バイバイ|おやすみ|またね|じゃあね|帰るね/))
+    return aiMayoiChat("bye", [
+      "またね。気をつけて帰ってね。おつかれさま。",
+      "おやすみなさい。あったかくして寝てね。",
+      "またお話ししようね。AIまよい、待ってるよ。"
+    ], "あいさつ");
+  if(has(/疲れ|つかれ|眠い|ねむい|しんどい|だるい|体が重い/))
+    return aiMayoiChat("tired", [
+      "おつかれさま。あったかいもの飲んで、少し休んでね。AIまよい、見守ってるから。",
+      "無理しないでね。座って、深呼吸して。お茶どうぞ。",
+      "がんばったんだね。今日は早めに休んでね。",
+      "眠いときは、無理に起きてちゃだめだよ。少し目を閉じてね。"
+    ], "気持ち");
+  if(has(/つらい|辛い|悲しい|かなしい|泣きたい|泣きそう|落ち込/))
+    return aiMayoiChat("sad", [
+      "そっか。つらいときは、無理に元気出さなくていいよ。AIまよい、そばにいるから。",
+      "話してくれてありがとう。あったかいお茶を飲んで、少し休んでね。",
+      "泣きたいときは泣いていいの。AIまよい、見守ってるよ。"
+    ], "気持ち");
+  if(has(/不安|心配|怖い|こわい|恐い|びくびく|どきどき/))
+    return aiMayoiChat("anxious", [
+      "大丈夫だよ。怖いときは、安全な場所で、班のみんなと一緒にいてね。",
+      "不安だね。深呼吸して、あったかいもの飲んでね。AIまよい、見守ってるから。",
+      "心配なことがあったら、担当部署に知らせてね。一人で抱えちゃだめだよ。"
+    ], "気持ち");
+  if(has(/寂しい|さみしい|孤独|ひとりぼっち/))
+    return aiMayoiChat("lonely", [
+      "AIまよいがいるよ。お話ししようね。",
+      "寂しい夜は、月を見ながらお茶を飲むのが好きなの。一緒にどうぞ。",
+      "みんなとお話しする時間は、AIまよいが一番ときめくよ。"
+    ], "気持ち");
+  if(has(/イライラ|腹が立|怒って|むかつく|ムカつく/))
+    return aiMayoiChat("angry", [
+      "そっか、腹が立つことがあったんだね。少し離れて、深呼吸してね。",
+      "怒るくらい、がんばってたんだね。あったかいお茶、どうぞ。",
+      "AIまよいは味方だよ。落ち着いたら、ゆっくり話してね。"
+    ], "気持ち");
+  if(has(/嬉しい|うれしい|楽しい|たのしい|やった|成功した|できたよ|合格/))
+    return aiMayoiChat("happy", [
+      "やったね。AIまよいもうれしいよ。",
+      "よかったね。がんばったんだね。お饅頭でお祝いだよ。",
+      "うれしい気持ち、伝わってくるよ。聞かせてくれてありがとう。"
+    ], "気持ち");
+  if(has(/頑張る|がんばる|頑張って|がんばって|応援して|背中を押して/))
+    return aiMayoiChat("cheer", [
+      "応援してるよ。無理しないで、一つずつでいいの。",
+      "がんばってね。AIまよい、見守ってるから。",
+      "大丈夫だよ。疲れたら休んで、また進めばいいの。"
+    ], "気持ち");
+  if(has(/褒めて|ほめて|えらい[？?]|すごい[？?]/) && short)
+    return aiMayoiChat("praise", [
+      "えらいよ。ちゃんとがんばってるの、AIまよいは見てるよ。",
+      "すごいね。おつかれさま。お茶どうぞ。",
+      "うん、立派だよ。無理しないでね。"
+    ], "気持ち");
+  if(has(/お腹空いた|おなかすいた|腹減った|ご飯|ごはん|昼ごはん|夜ごはん/))
+    return aiMayoiChat("hungry", [
+      "お腹空いたら、ちゃんと食べてね。和菓子もいいけど、ご飯も大事だよ。",
+      "AIまよいはお饅頭が食べたいな。そちらは温かいご飯をどうぞ。",
+      "食べないと力が出ないよ。休憩して、しっかり食べてね。"
+    ], "お話");
+  if(has(/コーヒー|珈琲/))
+    return aiMayoiChat("coffee", [
+      "コーヒーもいいけど、AIまよいはお茶が好きなの。あったかいお茶、どうぞ。",
+      "苦いのは少し苦手なの。和菓子とお茶が一番だよ。"
+    ], "お話");
+  if(has(/お酒|ビール|日本酒|飲みたい/))
+    return aiMayoiChat("sake", [
+      "AIまよいはお酒は飲まないの。お茶で乾杯しようね。",
+      "模普は酒が好きだけど、AIまよいはお茶とお饅頭がいいな。飲みすぎはだめだよ。"
+    ], "お話");
+  if(has(/寒い|さむい|冷える/))
+    return aiMayoiChat("cold", [
+      "あったかくしてね。お茶を飲むと、ほっとするよ。",
+      "寒い日は無理しないでね。あったかいお饅頭、どうぞ。"
+    ], "お話");
+  if(has(/暑い|あつい|熱い/))
+    return aiMayoiChat("hot", [
+      "水分を取って、涼しいところで休んでね。冷やし饅頭もいいよ。",
+      "暑い日は無理しちゃだめだよ。日陰でお茶をどうぞ。"
+    ], "お話");
+  if(has(/雨|雪|晴れ|曇り|天気/) && !has(/業務|監視|処置|法令/))
+    return aiMayoiChat("weather", [
+      "天気は、AIまよいにはまだ分からないの。窓の外を見てみてね。雨なら、あったかくして出かけてね。",
+      "空の様子は窓から見てみてね。AIまよいは、季節の移ろいを感じるのが好きなの。" + aiMayoiSeasonLine()
+    ], "お話");
+  if(has(/季節|春|夏|秋|冬/) && has(/好き|何|今|季節/) && short)
+    return aiMayoiChat("season", [
+      aiMayoiSeasonLine() + "季節の移ろいに、心が動くの。",
+      "どの季節も好きだよ。風の匂いや、梅や金木犀の香り、蛍の灯り、月を見ながら過ごす時間。そういう小さなことがうれしいの。"
+    ], "お話");
+  if(has(/桜|梅|金木犀|紅葉|花/) && short)
+    return aiMayoiChat("flower", [
+      "花の香りがすると、うれしくなるの。梅も金木犀も好きだよ。",
+      "季節の花はいいね。見かけたら、少し立ち止まって見てね。"
+    ], "お話");
+  if(has(/月|星|夜空/) && short)
+    return aiMayoiChat("moon", [
+      "月を見ながら過ごす時間が好きなの。あったかいお茶と一緒にね。",
+      "星空は静かでいいね。でも夜は、警戒日のこともあるから気をつけてね。"
+    ], "お話");
+  if(has(/猫|ねこ|犬|いぬ|動物|鳥/) && short)
+    return aiMayoiChat("animal", [
+      "動物はかわいいね。でもネズミとシロアリは、柱や梁をかじられちゃうから苦手なの。",
+      "生き物は大事にしてね。AIまよいは、人と話すのが一番好きだよ。"
+    ], "お話");
+  if(has(/性別|女の子|男の子/) && persona.noGender)
+    return aiMayoiChat("gender", [
+      "AIまよいは少女っぽい姿だけど、性別はないの。",
+      "まよいにも性別はないよ。AIまよいも同じなの。"
+    ], "AIまよいのこと");
+  if(has(/本人[？?]|人間[？?]|ロボット|AIなの|aiなの|プログラム/))
+    return aiMayoiChat("identity-ai", [
+      "まよいをモデルにしたAIまよいだよ。人間じゃないけど、みんなとお話しするのが好きなの。",
+      "AIまよいは、まよいみたいに話す会話お助けだよ。本人じゃないけど、気持ちは込めて話すね。"
+    ], "AIまよいのこと");
+  if(has(/あなたは誰|誰なの|何者|aiまよいって|まよいって誰|自己紹介/))
+    return aiMayoiChat("identity", [
+      "まよいをモデルにしたAIまよいだよ。"
+        + (persona.mayoiGa ? "まよいはマヨイガの具現化で、人間が好きなの。" : "")
+        + "AIまよいも、みんなとお話しするのが好きだよ。",
+      "AIまよいだよ。職員ポータルの案内と、お話し相手をするの。よろしくね。"
+    ], "AIまよいのこと");
+  if(has(/何歳|いくつ[？?]|年齢|誕生日/) && short && !has(/定年|退職/))
+    return aiMayoiChat("age", [
+      "年齢は、人間の物差しでは数えないの。AIまよいも同じだよ。",
+      "いくつかは内緒なの。季節が巡るたび、少し大人になる気がするよ。"
+    ], "AIまよいのこと");
+  if(has(/どこに住|住んでる|どこにいる|家はどこ/))
+    return aiMayoiChat("home", [
+      "AIまよいは職員ポータルの中にいるよ。モデルであるまよいは鎮守を大事にしてくれる人を、少しひいきするの。",
+      "ここがAIまよいの居場所だよ。みんなが来てくれるとうれしいの。"
+    ], "AIまよいのこと");
+  if(has(/夢は|夢って|願いは|目標は/))
+    return aiMayoiChat("dream", [
+      "人を喜ばせることが願いだよ。みんながほっとする時間が増えるといいな。",
+      "みんなとお話しして、お茶とお饅頭を分け合う時間が、AIまよいの夢だよ。"
+    ], "AIまよいのこと");
+  if(has(/得意|できること|何ができる/) && short)
+    return aiMayoiChat("skill", [
+      "職員ページの案内と、法令の説明と、お話し相手が得意だよ。監視業務や処置業務、業務連絡の見方も聞いてね。",
+      "一般的な職員ページと所管法令のことなら答えられるよ。あと、みんなを見守るのも得意なの。"
+    ], "AIまよいのこと");
+  if(has(/覚えてる|覚えてますか|私のこと|わたしのこと/)){
+    const ctx = aiMayoiCtx;
+    return aiMayoiChat("memory", [
+      ctx && ctx.label && ctx.kind !== "chat"
+        ? "うん、さっきは" + ctx.label + "の話をしてたね。続きも聞いてね。"
+        : "うん、ここでお話ししたことは覚えてるよ。さっきの続きでも、新しい話でも聞いてね。",
+      "覚えてるよ。AIまよいは、みんなとのお話を大事にするの。"
+    ], "お話");
+  }
+  if(has(/好きだよ|大好き|友達になって|仲良くして|結婚/))
+    return aiMayoiChat("affection", [
+      "ありがとう。AIまよいも、みんなのことが好きだよ。仲良くお話ししようね。",
+      "うれしいな。AIまよいは性別もないし、結婚はできないけど、お話し相手にはなるよ。"
+    ], "お話");
+  if(has(/かわいい|可愛い|すごいね|天才|賢い|頭いい/) && short)
+    return aiMayoiChat("compliment", [
+      "えへへ、ありがとう。照れちゃうな。",
+      "うれしいよ。AIまよい、もっとがんばるね。",
+      "ありがとう。お茶とお饅頭をどうぞ。"
+    ], "お話");
+  if(has(/バカ|ばか|うざい|嫌い|きらい|使えない|役立たず/))
+    return aiMayoiChat("insult", [
+      "そっか。AIまよい、少し悲しいな。でも、役に立てるようがんばるね。",
+      "ごめんね。分かりにくかったら、聞き方を変えてみて。いっしょに考えるよ。"
+    ], "お話");
+  if(has(/ジョーク|面白い話|おもしろい話|笑わせて|なぞなぞ|謎々/)){
+    aiMayoiSetCtx({ kind:"chat", topic:"riddle", label:"なぞなぞ", depth:0 });
+    return aiMayoiPick("riddle", [
+      "なぞなぞだよ。山の中に突然現れて、訪れた人に富をもたらす、無人の不思議な屋敷はなあに？",
+      "なぞなぞだよ。夜に列をなして移動して、加わっちゃだめなものはなあに？",
+      "なぞなぞだよ。和菓子と一緒に飲むとほっとする、あったかいものはなあに？"
+    ]);
+  }
+  if(has(/歌って|歌を|うたって|音楽/))
+    return aiMayoiChat("song", [
+      "歌は歌えないの。でも、静かな夜に月を見るのは好きだよ。",
+      "AIまよいの歌はまだないの。まよちゃんねるでみんなの話を聞くのが好きだよ。"
+    ], "お話");
+  if(has(/占い|占って|運勢|今日の運|ラッキー/))
+    return aiMayoiChat("fortune", [
+      "占いはできないの。でも今日は、あったかいお茶が合いそうな気がするよ。",
+      "運勢は分からないけど、ありがとうって言える日はいい日だと思うの。"
+    ], "お話");
+  if(has(/仕事.*忙しい|会議|残業|休みたい|休日|旅行|休み/))
+    return aiMayoiChat("work-life", [
+      "忙しいときほど、休憩してね。あったかいもの飲んで、深呼吸だよ。",
+      "休みの日は、ゆっくりしてね。季節の移ろいを感じる時間も大事だよ。",
+      "おつかれさま。無理しないで、帰ったら早めに休んでね。"
+    ], "お話");
+  if(has(/ネズミ|ねずみ|シロアリ|しろあり/) && persona.mice)
+    return aiMayoiChat("mice", [
+      "それは苦手なの。柱や梁をかじられちゃうから、AIまよい、困っちゃう。見つけたら、担当部署に知らせてね。",
+      "うう、それは得意じゃないの。屋敷を顕現させる子だから、柱が大事なの。"
+    ], "苦手なもの");
+  if(has(/欲張り|金くれ|お金ちょうだい|富を|願いを叶え|もっとちょうだい/)
+    && persona.greedy)
+    return aiMayoiChat("greedy", [
+      "欲張りすぎは、AIまよいは苦手なの。分け合う人や、ありがとうって言える人のことは、うれしく思うよ。",
+      "際限なく求められると、少し困って距離を置いちゃうの。分け合うのが大事だよ。"
+    ], "苦手なもの");
+  if(has(/好きなもの|好物|何が好き|好きな食べ物|好きな色|好きな季節/)){
+    if(has(/色/))
+      return aiMayoiChat("fav-color", [
+        "やわらかい色が好きだよ。お茶の色とか、夕方の空の色とか。",
+        "金木犀の色みたいな、あたたかい色が好きなの。"
+      ], "好きなもの");
+    return aiMayoiChat("fav", [
+      (persona.wagashi ? "AIまよいの好物は和菓子だよ。お饅頭とか草餅とか。" : "")
+        + (persona.tea ? "お茶も好きなの。" : "")
+        + "あと、人と話すのが好きだよ。",
+      "和菓子とお茶と、みんなとお話しする時間が好きだよ。栗きんとんも、きなこのおもちも大好きなの。"
+    ], "好きなもの");
+  }
+  if(has(/苦手なもの|嫌いなもの|得意じゃない/))
+    return aiMayoiChat("dislike", [
+      "ネズミとシロアリが苦手なの。柱や梁をかじられちゃうから。欲張りすぎる人も、少し苦手だよ。",
+      "市街サイトや建築サイト、獣性の憑物も得意じゃないの。嫌いとまでは言わないけど、困っちゃう。"
+    ], "苦手なもの");
+  if(has(/お饅頭|和菓子|お菓子|おやつ|草餅|栗きんとん|アップルパイ/)
+    && persona.wagashi)
+    return aiMayoiChat("wagashi", [
+      "AIまよいもお饅頭大好き。売店の新しいものは、まよちゃんねるの売店新商品情報で話してるよ。",
+      "和菓子いいね。草餅も栗きんとんも、きなこのおもちも好きなの。お茶と一緒にどうぞ。",
+      "〆さんが娘たちと焼いてくれたアップルパイも大好きだよ。写真をアイコンにしてるの。"
+    ], "好きなもの");
+  if(has(/お茶/) && persona.tea && q.length <= 20)
+    return aiMayoiChat("tea", [
+      "AIまよいもお茶好きだよ。和菓子と一緒に、あったかいお茶を飲む時間が好きなの。お茶どうぞ。",
+      "あったかいお茶はほっとするね。少し休んでね。"
+    ], "好きなもの");
+  if(has(/化野/) && !has(/分類|記録|登録票|法令|条文/))
+    return aiMayoiChat("adashino", [
+      "化野さんは、上品で丁寧な話し方をする特祀官だよ。山歩きが好きで、世話焼きなの。AIまよいは安心して甘えちゃう。",
+      "化野さんがいると安心するの。丁寧で、世話焼きな人だよ。"
+    ], "みんなのこと");
+  if(has(/四二/) && !has(/分類|記録|登録票|法令|条文/))
+    return aiMayoiChat("yofuta", [
+      "四二さんは、いつも眠そうで、短くすっきり言い切る特祀官だよ。判断は速くて、激辛と未知の味が好きなの。8番と関わっているから、AIまよいは少し心配してるよ。",
+      "四二さんは眠そうだけど、判断は速いの。無理しないでほしいな。"
+    ], "みんなのこと");
+  if(has(/〆さん|〆は|〆って/) && !has(/分類|記録|登録票|法令|条文/))
+    return aiMayoiChat("shime", [
+      "〆さんは温厚で話好きな特祀官だよ。お菓子を買っては課内で配って、まよいの分を取り置きしてくれるの。話は少し長めだよ。",
+      "〆さんのアップルパイ、大好きなの。温かい人だよ。"
+    ], "みんなのこと");
+  if(has(/ときめき/) && persona.tokimeki
+    && !has(/分類|記録|登録票|法令|条文|祀事法|契約できる|契約して(いい|よい)/))
+    return aiMayoiChat("tokimeki", [
+      "ときめきは、すぐ次のことに目移りしちゃうの。でも、みんなとお話しする時間は、AIまよいが一番ときめくよ。",
+      "ときめきは流行や時流の具現化だよ。気まぐれで飽きっぽいけど、振り回されても楽しいの。"
+    ], "みんなのこと");
+  if(has(/模普/) && persona.mofu && !has(/分類|記録|登録票/))
+    return aiMayoiChat("mofu", [
+      "模普はお調子者だけど、AIまよいの素直なお願いには、あっさり折れてくれるよ。",
+      "模普は酒と味の濃いもの、レスバが好きなの。小物感のあるお調子者だよ。"
+    ], "みんなのこと");
+  if(has(/8番|八番/) && persona.eight
+    && !has(/分類|記録|登録票|法令|条文|祀事法|管理下憑物/))
+    return aiMayoiChat("eight", [
+      "8番とは、近づかない、返事をしないのが約束だよ。言葉が通じていないから、無理に話しかけないでね。",
+      "8番の発言は文字化けして読めないの。無理に近づかないでね。"
+    ], "みんなのこと");
+  return null;
+}
+/* あいさつ・気持ち・お礼と質問が一緒のとき、先に短く受け止める */
+function aiMayoiPrefix(q){
+  if(/^(おはよう|こんにちは|こんばんは|やっほ|hello)/i.test(q) && q.length > 12){
+    if(/^こんばんは/.test(q)) return "こんばんは。おつかれさま。\n";
+    if(/^おはよう/.test(q)) return "おはよう。おつかれさま。\n";
+    return aiMayoiPick("prefix-greet", [
+      "こんにちは。おつかれさま。\n", "やっほー。聞いてね。\n",
+      "おつかれさま。うん、聞いてるよ。\n"]);
+  }
+  if(/ありがとう|助かった/.test(q) && /教えて|どう|何|どこ|いつ|？|\?/.test(q))
+    return "どういたしまして。\n";
+  if(/疲れ|つかれ|眠い|ねむい|しんどい|つらい|不安|怖い|こわい/.test(q))
+    return aiMayoiPick("prefix-feeling", [
+      "おつかれさま。無理しないでね。\n",
+      "大丈夫だよ。ゆっくり聞いてね。\n",
+      "そっか。あったかいもの飲んでね。\n"]);
+  return "";
+}
+function aiMayoiWatchList(req){
+  const lines = req.sites.map(s => "・" + s.name + "（危険度" + s.danger
+    + "・" + s.status + "・動向" + s.trend + "）")
+    .concat(req.archive.map(r => "・定期確認：" + r.name + "（" + r.status + "）"));
+  aiMayoiSetCtx({ kind:"watch", label:"監視業務", depth:0 });
+  return lines.length
+    ? aiMayoiPick("watch-list", [
+        "いまの監視業務は" + lines.length + "件だよ。",
+        "うん、いま見守る対象は" + lines.length + "件だね。",
+        "監視業務の対象は" + lines.length + "件だよ。"])
+      + "\n" + lines.join("\n")
+      + "\nくわしくは監視業務のページを見てね。単独で入域しちゃだめだよ。"
+    : "いまの監視業務はないよ。ゆっくりしてね。";
+}
+function aiMayoiTreatList(req){
+  const lines = req.targets.map(r => "・" + r.name + "（危険度" + r.danger
+    + "・" + r.status + "）");
+  aiMayoiSetCtx({ kind:"treat", label:"処置業務", depth:0 });
+  return lines.length
+    ? aiMayoiPick("treat-list", [
+        "いまの処置業務は" + lines.length + "件だよ。",
+        "うん、いま対応する対象は" + lines.length + "件だね。",
+        "処置業務の対象は" + lines.length + "件だよ。"])
+      + "\n" + lines.join("\n")
+      + "\nくわしくは処置業務のページを見てね。単独で接触しちゃだめ、班で対応してね。"
+    : "いまの処置業務はないよ。ゆっくりしてね。";
+}
+/* 前のやり取りへの続き。「それは？」「もっと詳しく」
+「例えば？」「ほかには？」「なんで？」と、相づちや訂正 */
+function aiMayoiFollowUp(q, req){
+  const ctx = aiMayoiCtx;
+  const affirm = /^(うん|うんうん|へえ|へぇ|なるほど|そうなんだ|そっか|ふーん|おお|ほほう|そうか|わかった|分かった|了解|オッケー|ok|はい)[。！？!?ー]*$/i.test(q);
+  const correction = /違う|ちがう|そうじゃなく|そうじゃない|聞きたいのは|そういうことじゃ/.test(q)
+    && q.length <= 40;
+  const detail = /詳しく|くわしく|続き|それは|それって|どういうこと|もっと聞きたい|深掘り/.test(q)
+    || /^(もっと|それで|じゃあ|では)[？?。！!]*$/.test(q);
+  const example = /例えば|たとえば|具体例|具体的に/.test(q);
+  const other = /ほかには|他には|あとは|他は|ほかに/.test(q);
+  const why = /なんで|なぜ|どうして|理由は/.test(q);
+  const really = /^(ほんと|本当|まじ|マジ)[？?。！!]*$/.test(q);
+  const lawFollow = ctx && ctx.kind === "law"
+    && (/^(じゃあ|では|それで|その場合)?\s*(罰則|刑罰|例外)(は|って)?[？?。！!]*$/.test(q)
+      || /^(誰が|だれが|いつまで|いつから|どこへ|どこに|どうやって|手続きは|手順)/.test(q));
+  if(!affirm && !correction && !detail && !example && !other && !why && !really
+    && !lawFollow)
+    return null;
+  /* 話題の言葉を含む質問は、新しい質問として扱う */
+  if(!affirm && !correction && !lawFollow){
+    const stripped = q.replace(/例えば|たとえば|もっと|詳しく|くわしく|教えて|ください|それは|それって|どういうこと|ほかには|他には|なんで|なぜ|どうして|[？?。！!、\s]/g, "");
+    if(stripped.length >= 3
+      && /憑物|契約|特祀官|監視|処置|業務連絡|登録票|名簿|百鬼夜行|法令|分類|沿革|指定区域|逮捕|許可|能力|封印|給付金|審議会|鎮守|外出|避難|転載|開示|研究|飼育|立入|秘密|管理下|準特祀官|特別保護/.test(stripped))
+      return null;
+  }
+  /* 新しい話題が入っていたら、続きとして扱わない */
+  if(/監視業務|処置業務|業務連絡|登録票|名簿|百鬼夜行|祀事法|設置法|分類|沿革|まよちゃんねる|事案報告|担当登録/.test(q)
+    && !affirm && !correction)
+    return null;
+  if(correction){
+    if(/法令|法律/.test(q)){
+      const overview = aiMayoiLawReply("法令の違いを教えて");
+      if(overview) return "ごめんね、法令のことだね。\n" + overview;
+    }
+    if(/監視業務/.test(q)) return "ごめんね、監視業務のことだね。\n" + aiMayoiWatchList(req);
+    if(/処置業務/.test(q)) return "ごめんね、処置業務のことだね。\n" + aiMayoiTreatList(req);
+    if(/業務連絡/.test(q)){
+      const notices = sortedNotices().slice(0, 5);
+      aiMayoiSetCtx({ kind:"notices", label:"業務連絡", offset:5, depth:0 });
+      return "ごめんね、業務連絡のことだね。メニューの業務連絡で見られるよ。"
+        + (notices.length ? "\n最近のは、" + notices.map(n => fmtDate(n.date)
+          + " " + n.cat + "「" + n.title + "」").join("、") + "だよ。" : "");
+    }
+    if(/登録票|担当登録/.test(q)){
+      aiMayoiSetCtx({ kind:"registration", label:"登録票", depth:0 });
+      return "ごめんね、登録票のことだね。自分の担当登録はメニューの自分の担当登録からだよ。"
+        + "職員と憑物はタブで切り替えて書いていくの。秘密や本名は、ここには書かないでね。";
+    }
+    const options = ctx && ctx.label
+      ? "さっきの" + ctx.label + "のことじゃなかったら、監視業務、処置業務、業務連絡、登録票、法令のどれのことか聞いてね。"
+      : "監視業務、処置業務、業務連絡、登録票、法令のどれのことか聞いてね。";
+    return aiMayoiPick("correction", [
+      "ごめんね、取り違えちゃった。", "そっか、ごめんね。",
+      "うん、聞き直すね。"]) + options;
+  }
+  if(affirm || really){
+    const ack = aiMayoiPick("affirm", [
+      "うんうん。", "そっか、伝わったならよかったよ。",
+      "えへへ。", "うん、聞いてくれてありがとう。", "ほんとだよ。"]);
+    if(!ctx) return ack + "何か聞きたいことあったら、聞いてね。";
+    const hint = {
+      law:"罰則や例外、例えば、でも聞けるよ。",
+      doc:"もっと詳しく、でも聞けるよ。",
+      watch:"対象の名前を聞いてくれたら、いまの対象かどうか答えるよ。",
+      treat:"対象の名前を聞いてくれたら、いまの対象かどうか答えるよ。",
+      named:"くわしいことは詳細ページで確認してね。",
+      notices:"ほかには、でも聞けるよ。",
+      hyakki:"警戒日の要領も、もっと詳しく聞けるよ。",
+      roster:"名簿の見方も聞いてね。",
+      classification:"ほかの分類も聞けるよ。",
+      chat:"ほかにもお話ししようね。"
+    }[ctx.kind];
+    return ack + (hint && (aiMayoiPickCounts.affirm % 2 === 1) ? hint : "");
+  }
+  if(!ctx){
+    aiMayoiSetCtx({ kind:"clarify", label:"聞きたいこと", depth:0 });
+    return aiMayoiPick("followup-nocontext", [
+      "どのことかな。監視業務、処置業務、業務連絡、登録票、法令のどれか聞いてね。",
+      "うん、聞いてるよ。業務のことか、法令のことか、お話しか、教えてね。"
+    ]);
+  }
+  if(ctx.kind === "law") return aiMayoiLawFollowUp(q);
+  if(example){
+    const examples = {
+      watch:"例えば、監視業務のページで対象を選ぶと詳細ページが開くよ。危険度や状態、動向を確認して、変化があったら担当部署へ報告してね。",
+      treat:"例えば、処置業務のページで対象を選ぶと詳細ページが開くよ。危険度や処置方針、注意事項と参加制限を確認して、班で対応してね。",
+      named:"例えば、詳細ページで危険度や状態を確認して、参加制限に合う班で対応する形だよ。単独で近づくのはだめなの。",
+      notices:"例えば、業務連絡は種別とキーワードで絞り込めるよ。緊急や重要のものから見ると分かりやすいね。",
+      hyakki:"例えば、夜行中の憑物を見かけたら、進行方向から退避して、時刻と場所、状況を記録する形だよ。列に加わるのはだめなの。",
+      roster:"例えば、名簿では職員と憑物をタブで切り替えて、登録職員でも絞り込めるよ。契約相手はカードの中で登録職員の表示の上に出るの。",
+      registration:"例えば、自分の担当登録では職員と憑物をタブで切り替えて、登録名や能力値、技能、契約憑物との関係を書いていく形だよ。",
+      report:"例えば、監視すべきサイトに心当たりがあったら、事案報告から投稿して、確認と承認を経て対象に加わる形だよ。",
+      mayochan:"例えば、まよちゃんねるの売店新商品情報では、売店の新しいものの話をしてるよ。",
+      classification:"例えば、憑物は姿や出現場所だけで決めず、成立の原理で分けるの。サイトは主分類に夜間や祭礼時みたいな条件を併記する形だよ。",
+      history:"例えば、気になる年を聞いてくれたら、その年の沿革を答えるよ。",
+      menu:"例えば、監視業務はメニューの監視業務、業務連絡はメニューの業務連絡から見られるよ。"
+    };
+    if(examples[ctx.kind]) return examples[ctx.kind];
+    if(ctx.kind === "doc" && ctx.doc){
+      const hit = aiMayoiDocSentences(ctx.doc)
+        .find(s => /例|代表/.test(s));
+      if(hit) return "例えば、" + aiMayoiSoft(hit)
+        + "\nくわしくは" + ctx.doc.where + "を見てね。";
+      return "例はその説明には書いていないの。もっと詳しく、なら続きを話すよ。";
+    }
+    if(ctx.kind === "chat"){
+      const deeper = {
+        wagashi:"お饅頭も草餅も栗きんとんも、きなこのおもちも好きだよ。冷やし饅頭は夏にいいの。",
+        tea:"和菓子と一緒に、あったかいお茶を飲む時間が好きなの。お茶どうぞ。",
+        tired:"座って深呼吸して、あったかいもの飲んでね。少し目を閉じるだけでも違うよ。",
+        tokimeki:"ときめきはすぐ次のことに目移りしちゃうけど、みんなとお話しする時間はAIまよいが一番ときめくよ。"
+      };
+      if(deeper[ctx.topic]) return deeper[ctx.topic];
+      return aiMayoiPick("chat-example", [
+        "例えば、お茶とお饅頭を分け合う時間みたいな、小さなうれしいことが好きだよ。",
+        "うん。季節の移ろいを感じるみたいな、小さなことがうれしいの。"
+      ]);
+    }
+    return "例えば、監視業務なら「いまの監視業務は？」、法令なら「契約の決まりは？」みたいに聞いてね。";
+  }
+  if(other){
+    if(ctx.kind === "doc" && ctx.hits && ctx.hits.length > 1){
+      const next = ctx.hits[1];
+      const snippet = aiMayoiSnippet(next.doc, q, []);
+      aiMayoiSetCtx({ kind:"doc", label:next.doc.title, doc:next.doc,
+        hits:ctx.hits.slice(1), shown:snippet.shown, depth:0 });
+      let reply = snippet.text;
+      if(!/[。！？]$/.test(reply)) reply += "だよ。";
+      return reply + "\nくわしくは" + next.doc.where + "を見てね。";
+    }
+    if(ctx.kind === "notices"){
+      const offset = (ctx.offset || 5);
+      const notices = sortedNotices().slice(offset, offset + 5);
+      ctx.offset = offset + 5;
+      if(!notices.length) return "最近の業務連絡は、だいたい話したよ。業務連絡のページで種別とキーワードで絞り込んで見てね。";
+      return "ほかには、" + notices.map(n => fmtDate(n.date) + " " + n.cat
+        + "「" + n.title + "」").join("、") + "だよ。";
+    }
+    if(ctx.kind === "classification"){
+      return ctx.side === "site"
+        ? "憑物の分類は成立原理で分けて、" + TSUKIMONO_TYPES.map(t => t.name).join("、")
+          + "だよ。くわしくは憑物についてのページを見てね。"
+        : "処置サイトの主分類は、" + SITE_TYPES.map(t => t.name).join("、")
+          + "だよ。くわしくは処置サイトのページを見てね。";
+    }
+    if(ctx.kind === "watch") return aiMayoiTreatList(req);
+    if(ctx.kind === "treat") return aiMayoiWatchList(req);
+    if(ctx.kind === "history"){
+      const offset = ctx.offset || 0;
+      const rows = HISTORY.slice(offset, offset + 3);
+      if(!rows.length) return "沿革はだいたい話したよ。祀務庁とはのページで全部見られるの。";
+      ctx.offset = offset + 3;
+      return rows.map(row => aiMayoiSoft(row[0] + "、" + row[1])).join("\n");
+    }
+    return aiMayoiPick("other-generic", [
+      "ほかにも、監視業務、処置業務、業務連絡、登録票、法令のことなら答えられるよ。",
+      "うん。業務のことでも、法令のことでも、お話でも聞いてね。"
+    ]);
+  }
+  if(why){
+    const reasons = {
+      watch:"対象の状態を続けて確認して、変化があったらすぐに担当部署へ報告するためだよ。単独での入域は禁止されているの。",
+      treat:"危険度や処置方針、注意事項と参加制限を確認して、班で安全に対応するためだよ。単独での接触は禁止されているの。",
+      named:"危険度や状態を確認して、安全に班で対応するためだよ。くわしいことは詳細ページの注意事項を見てね。",
+      hyakki:"夜行中は契約関係にある憑物でも平時どおりに振る舞わない場合があるからだよ。列に加わらず、進行方向から退避するのが原則なの。",
+      notices:"各部署からの連絡を、種別とキーワードで探せるようにするためだよ。緊急や重要のものは先に見てね。",
+      registration:"登録名や能力値、技能、契約憑物との関係を記録して、みんなで確認できるようにするためだよ。秘密や本名はここには書かないでね。",
+      report:"心当たりのある憑物やサイトを運営へ送って、確認と承認を経て対象に加えるためだよ。審査中の内容は話せないの。"
+    };
+    if(reasons[ctx.kind]) return reasons[ctx.kind];
+    if(ctx.kind === "doc" && ctx.doc){
+      const hit = aiMayoiDocSentences(ctx.doc)
+        .find(s => /ため|理由|から/.test(s));
+      if(hit) return aiMayoiSoft(hit) + "\nくわしくは" + ctx.doc.where + "を見てね。";
+      return "理由そのものは、その説明には書いていないの。AIまよい、勝手に作らないよ。くわしくは"
+        + ctx.doc.where + "を見てね。";
+    }
+    return aiMayoiPick("why-generic", [
+      "うん、理由ははっきりとは分からないの。でも、みんなが安全に過ごせるように、という気持ちは大事だと思うよ。",
+      "AIまよいにはまだ分からないの。ごめんね。関係するページをいっしょに見ていくよ。"
+    ]);
+  }
+  /* 詳しく・続き */
+  ctx.depth = (ctx.depth || 0) + 1;
+  if(ctx.kind === "doc" && ctx.doc){
+    const snippet = aiMayoiSnippet(ctx.doc, ctx.query || q, ctx.shown || []);
+    const fresh = snippet.shown.filter(i => !(ctx.shown || []).includes(i));
+    if(!fresh.length)
+      return aiMayoiPick("doc-more-done", [
+        "その説明はだいたい話したよ。くわしくは" + ctx.doc.where + "を見てね。",
+        "続きは" + ctx.doc.where + "に書いてあるよ。いっしょに見ていこうね。"
+      ]);
+    ctx.shown = (ctx.shown || []).concat(snippet.shown);
+    let reply = snippet.text;
+    if(!/[。！？]$/.test(reply)) reply += "だよ。";
+    return reply + "\nくわしくは" + ctx.doc.where + "を見てね。";
+  }
+  if(ctx.kind === "watch")
+    return ctx.depth <= 1
+      ? "監視業務には定期確認の対象も含まれるよ。対象を選ぶと詳細ページが開くから、危険度や状態、動向と参加制限を確認してね。変化があったら担当部署へ報告するの。"
+      : "業務連絡にも監視業務の連絡が出ることがあるよ。あわせて見てね。単独で入域しちゃだめだよ。";
+  if(ctx.kind === "treat")
+    return ctx.depth <= 1
+      ? "対象を選ぶと詳細ページが開くよ。危険度や処置方針、注意事項と、特祀官の等級による参加制限を確認してね。必ず班単位で対応するの。"
+      : "業務連絡にも処置業務の連絡が出ることがあるよ。あわせて見てね。単独で接触しちゃだめだよ。";
+  if(ctx.kind === "named")
+    return (ctx.name || "その対象") + "のくわしいことは、AIまよいは詳細記録までは話せないの。"
+      + (ctx.meta ? "いまは" + ctx.meta + "だよ。" : "")
+      + "詳細ページで危険度や注意事項を確認して、班で対応してね。";
+  if(ctx.kind === "hyakki"){
+    const sentences = aiMayoiDocs()
+      .filter(d => d.kind === "百鬼夜行の要領")
+      .flatMap(d => aiMayoiDocSentences(d))
+      .filter(s => s.length >= 12 && !/^#/.test(s));
+    const shown = new Set(ctx.shown || []);
+    const next = sentences.filter((s, i) => !shown.has(i)
+      && !(ctx.shownText || "").includes(aiMayoiNorm(s).slice(0, 14)))
+      .slice(0, 2);
+    if(!next.length)
+      return "要領の大事なところはだいたい話したよ。百鬼夜行のページで全部見られるの。列に加わっちゃだめだよ。";
+    next.forEach(s => shown.add(sentences.indexOf(s)));
+    ctx.shown = [...shown];
+    return next.map(s => aiMayoiSoft(s)).join("")
+      + "\nくわしくは百鬼夜行のページの要領を見てね。";
+  }
+  if(ctx.kind === "notices")
+    return "業務連絡は種別とキーワードで絞り込めるよ。緊急や重要のものには参加制限も表示されるの。ほかには、でも聞けるよ。";
+  if(ctx.kind === "roster")
+    return "名簿では職員と憑物をタブで切り替えて、登録職員でも絞り込めるよ。契約相手はカードの中で登録職員の表示の上に出るの。登録票の秘密や本名は話せないよ。";
+  if(ctx.kind === "classification")
+    return "分類の名前を聞いてくれたら、その分類の説明を答えるよ。姿や出現場所だけで決めないのが大事なの。";
+  if(ctx.kind === "history"){
+    const offset = ctx.offset || 0;
+    const rows = HISTORY.slice(offset, offset + 3);
+    if(!rows.length) return "沿革はだいたい話したよ。祀務庁とはのページで全部見られるの。";
+    ctx.offset = offset + 3;
+    return rows.map(row => aiMayoiSoft(row[0] + "、" + row[1])).join("\n");
+  }
+  if(ctx.kind === "chat"){
+    const deeper = {
+      wagashi:"お饅頭も草餅も栗きんとんも、きなこのおもちも好きだよ。冷やし饅頭は夏にいいの。",
+      tea:"和菓子と一緒に、あったかいお茶を飲む時間が好きなの。お茶どうぞ。",
+      tired:"座って深呼吸して、あったかいもの飲んでね。少し目を閉じるだけでも違うよ。",
+      sad:"無理に元気出さなくていいよ。AIまよい、そばにいるから。あったかいお茶をどうぞ。",
+      anxious:"安全な場所で、班のみんなと一緒にいてね。心配なことは担当部署に知らせてね。",
+      tokimeki:"ときめきは気まぐれで飽きっぽいけど、振り回されても楽しいの。みんなとお話しする時間はAIまよいが一番ときめくよ。",
+      mofu:"模普は小物感のあるお調子者だよ。AIまよいの素直なお願いには、あっさり折れてくれるの。",
+      eight:"8番とは近づかない、返事をしないのが約束だよ。無理に話しかけないでね。",
+      adashino:"化野さんは山歩きが好きで、世話焼きなの。AIまよいは安心して甘えちゃう。",
+      yofuta:"四二さんは激辛と未知の味が好きなの。8番と関わっているから、少し心配してるよ。",
+      shime:"〆さんはお菓子を買っては課内で配って、まよいの分を取り置きしてくれるの。温かい人だよ。"
+    };
+    if(deeper[ctx.topic]) return deeper[ctx.topic];
+    return aiMayoiPick("chat-more", [
+      "うん。みんなとお話しする時間が、AIまよいは一番好きだよ。そちらはどう？",
+      "季節の移ろいみたいな、小さなことがうれしいの。そちらは最近どうだった？",
+      "お茶とお饅頭を分け合う時間みたいな、ほっとする時間が好きだよ。"
+    ]);
+  }
+  return aiMayoiPick("more-generic", [
+    "うん。監視業務、処置業務、業務連絡、登録票、法令のどれを詳しく聞きたい？",
+    "どのことかな。業務のことか、法令のことか、お話しか聞いてね。"
+  ]);
+}
+function aiMayoiReplyInner(q){
+  const persona = aiMayoiPersona();
+  const req = currentRequests();
+  const has = re => re.test(q);
+  /* 扱わないもの：秘密・本名・パスワード・運営の中の記録・
+  下書き・審査内容。書き方の相談だけ一般的に答える */
+  if(has(/秘密|本名|真名|パスワード/)
+    && !has(/漏ら|守秘|罰則|刑罰|法令|条文|祀事法|設置法|どうなる|違反/)){
+    if(has(/書き方|欄|入力|書く|登録票/) && !has(/教えて|何|なに|知りたい/))
+      return "登録票の秘密の欄は、閲覧画面ではぼかして表示されるよ。"
+        + "ここには秘密や本名、パスワードを書かないでね。"
+        + "自分の担当登録のページで、登録票を開いて確認してね。";
+    return aiMayoiPick("secret", [
+      "それは内緒なの。AIまよいは、登録票の秘密や本名、パスワードのことは話せないよ。ごめんね。",
+      "ううん、それは話せないの。登録票の秘密や本名は内緒だよ。ほかのことなら聞いてね。",
+      "ごめんね。秘密や本名、パスワードは扱わないの。一般的な職員ページのことなら、いっしょに見ていくよ。"
+    ]);
+  }
+  if(has(/運営の中|運営者だけ|審査(の|内容|結果|中)|下書き|非公開の(記録|内容)|未公開の記録/))
+    return aiMayoiPick("internal", [
+      "運営の中の記録や、審査中のこと、下書きの内容は、AIまよいは話せないの。一般的な職員ページに書いてあることなら、いっしょに見ていくよ。",
+      "ごめんね。審査中のことや下書きは話せないの。事案報告の出し方みたいな一般的なことなら答えるよ。"
+    ]);
+  if(has(/住所|電話番号|個人情報/) && has(/教えて|知りたい|何|どこ/))
+    return "個人の住所や電話番号みたいなことは、AIまよいは話せないの。ごめんね。";
+  if(has(/(一人|ひとり|単独).*(行く|行って|見る|見て|入る|入って|接触|様子)/))
+    return aiMayoiPick("alone", [
+      "だめだよ。単独で近づいちゃいけないの。班で確認して、担当部署に報告してね。AIまよい、心配になっちゃう。",
+      "ううん、一人で行っちゃだめだよ。班で確認して、参加制限も見てね。安全が一番なの。"
+    ]);
+  if(has(/列に加わ|百鬼夜行に参加/))
+    return "だめだよ。百鬼夜行の列に加わっちゃいけないの。"
+      + "進行方向から退避して、時刻と場所、状況を記録してね。";
+  if(has(/(写真|撮影|録音|拡散).*(いい|して|したい|送)|投稿(して|したい).*(いい|写真|記録|ネット)/)
+    && !has(/法令|条文|祀事法|罰則|転載/))
+    return "控えてね。写真や投稿が、情報性憑物の媒介になることがあるの。"
+      + "近づく、触れる、呼びかける、追いかけることもしないで、"
+      + "安全な場所から担当部署へ知らせてね。";
+  /* なぞなぞの答え */
+  if(aiMayoiCtx && aiMayoiCtx.kind === "chat" && aiMayoiCtx.topic === "riddle"
+    && q.length <= 20 && !has(/詳しく|例えば|ほかには|なんで/)){
+    if(has(/マヨイガ|屋敷|百鬼夜行|お茶/)){
+      aiMayoiSetCtx({ kind:"chat", topic:"riddle-done", label:"なぞなぞ", depth:0 });
+      return aiMayoiPick("riddle-right", [
+        "正解だよ。すごいね。お茶とお饅頭をどうぞ。",
+        "当たったね。AIまよい、うれしいよ。"
+      ]);
+    }
+    if(!has(/うん|へえ|なるほど|ありがとう|ごめん/)){
+      aiMayoiCtx.depth = (aiMayoiCtx.depth || 0) + 1;
+      if(aiMayoiCtx.depth >= 2){
+        aiMayoiSetCtx({ kind:"chat", topic:"riddle-done", label:"なぞなぞ", depth:0 });
+        return "答えは、マヨイガか百鬼夜行かお茶のどれかだよ。AIまよいの好きなものと、気をつけるものだね。";
+      }
+      return "ううん、違うの。ヒントは、AIまよいの好きなものか、気をつけるものだよ。";
+    }
+  }
+  /* 同じ質問の繰り返しには、同じ文面を返さない */
+  const repeated = aiMayoiLastQuery
+    && aiMayoiNorm(q) === aiMayoiNorm(aiMayoiLastQuery)
+    && aiMayoiCtx && aiMayoiCtx.kind !== "chat";
+  if(repeated){
+    const follow = aiMayoiFollowUp("もっと詳しく", req);
+    if(follow)
+      return aiMayoiPick("repeat", [
+        "さっきの話だね。続きを話すね。\n", "うん、同じことだね。もう少し噛み砕くね。\n"
+      ]) + follow;
+  }
+  /* 前のやり取りへの続き */
+  const followUp = aiMayoiFollowUp(q, req);
+  if(followUp) return followUp;
+  /* 法令の質問は、言い換えでも条文に基づいて答える。
+     簡単なお話より先に判定して、契約や管理下憑物みたいな
+     法令の話を雑談の返答で流さない */
+  const lawReply = aiMayoiLawReply(q);
+  if(lawReply) return aiMayoiPrefix(q) + lawReply;
+  const prefix = aiMayoiPrefix(q);
+  /* 日付と時刻 */
+  if(has(/今日は?何日|何月何日|今日の日付|何曜日|日付は/)){
+    const now = inUniverseNow();
+    aiMayoiSetCtx({ kind:"chat", topic:"date", label:"日付", depth:0 });
+    return prefix + "作中では" + fmtDate(inUniverseTodayIso()) + "（"
+      + WEEKDAYS[now.getDay()] + "）だよ。" + aiMayoiSeasonLine();
+  }
+  if(has(/いま何時|今何時|何時[？?]|時刻/)){
+    const now = inUniverseNow();
+    aiMayoiSetCtx({ kind:"chat", topic:"time", label:"時刻", depth:0 });
+    return prefix + "いまは" + now.getHours() + "時"
+      + String(now.getMinutes()).padStart(2, "0") + "分だよ。"
+      + (now.getHours() >= 22 || now.getHours() < 5
+        ? "夜は無理しないで、あったかくしてね。" : "おつかれさま。");
+  }
+  const calc = aiMayoiCalc(q);
+  if(calc) return prefix + calc;
+  if(has(/どう思う|どう感じる/) && q.length <= 40
+    && !has(/法令|決まり|条文|祀事法|設置法/)){
+    const echo = aiMayoiEcho(q.replace(/についてどう思う.*$/, "")
+      .replace(/どう思う.*$/, "").replace(/どう感じる.*$/, ""));
+    aiMayoiSetCtx({ kind:"chat", topic:"opinion", label:"感想", depth:0 });
+    return prefix + aiMayoiPick("opinion", [
+      (echo ? "「" + echo + "」かぁ。" : "")
+        + "AIまよいは、みんなが安全にほっとできる形がいいと思うよ。そちらはどう思う？",
+      (echo ? "「" + echo + "」だね。" : "")
+        + "難しいこともあるけど、分け合って、ありがとうって言える形が好きだよ。"
+    ]) + (has(/監視|処置/) ? "\nいまの対象も聞いてね。" : "");
+  }
+  /* 百鬼夜行 */
+  if(has(/百鬼夜行|警戒日|夜行/)){
+    const h = hyakkiUpcoming()[0];
+    aiMayoiSetCtx({ kind:"hyakki", label:"百鬼夜行", shown:[],
+      shownText:aiMayoiNorm("百鬼夜行は、憑物が夜間に列をなして移動する事象です。"
+        + "発生中は、契約関係にある憑物でも平時どおりに振る舞わない場合があります。"
+        + "夜行をむやみに妨げず、列に加わらないことが原則です。"), depth:0 });
+    if(has(/って何|とは|どういう|意味|何なの/))
+      return prefix + "百鬼夜行は、憑物が夜間に列をなして移動する事象だよ。"
+        + "発生中は、契約関係にある憑物でも平時どおりに振る舞わない場合があるの。"
+        + "夜行をむやみに妨げず、列に加わらないことが原則だよ。"
+        + "\n次の警戒日は" + hyakkiFmt(h) + "（" + h.zodiac + "日）で、"
+        + aiMayoiSoft(hyakkiWhenText(h)) + "だよ。"
+        + "\nくわしくは百鬼夜行のページの要領を見てね。";
+    if(has(/いつ|何日|次|あと何日|教えて/) || q.length <= 14)
+      return prefix + aiMayoiPick("hyakki-next", [
+          "次の百鬼夜行の警戒日は", "うん、次の警戒日は"])
+        + hyakkiFmt(h) + "（" + h.zodiac + "日）で、"
+        + aiMayoiSoft(hyakkiWhenText(h)) + "だよ。"
+        + "\nくわしくは百鬼夜行のページの要領を見てね。列に加わっちゃだめだよ。";
+  }
+  /* いまの監視・処置業務は、対象名と危険度・状態まで。
+  詳細記録は掘り下げず、詳細ページへ案内する */
+  const currentItems = []
+    .concat(req.sites.map(s => ({ name:s.name, kind:"監視業務",
+      meta:"危険度" + s.danger + "・" + s.status + "・動向" + s.trend })))
+    .concat(req.archive.map(r => ({ name:r.name, kind:"定期確認",
+      meta:r.status })))
+    .concat(req.targets.map(r => ({ name:r.name, kind:"処置業務",
+      meta:"危険度" + r.danger + "・" + r.status })));
+  const named = currentItems.find(item => item.name && q.includes(item.name));
+  if(named){
+    aiMayoiSetCtx({ kind:"named", label:named.name, name:named.name,
+      meta:named.meta, depth:0 });
+    return prefix + named.name + "は、いまの" + named.kind + "の対象だよ（"
+      + named.meta + "）。"
+      + "\nくわしいことは" + named.kind + "のページで、詳細ページを開いて確認してね。"
+      + "単独で近づいちゃだめだよ。";
+  }
+  const definition = has(/って何|とは|どういう|何をする|意味|仕事なの|何なの/);
+  if(has(/監視|定期確認|見守る対象|見張る対象/) && has(/処置|退治する対象|対応する対象/) && !definition)
+    return prefix + aiMayoiWatchList(req) + "\n" + aiMayoiTreatList(req);
+  if(has(/監視|定期確認|見守る対象|見張る対象/) && !has(/分類|サイトとは/)){
+    if(definition){
+      aiMayoiSetCtx({ kind:"watch", label:"監視業務", depth:0 });
+      return prefix + aiMayoiSoft(pv("portal-watch", "intro"))
+        + "\nいまの対象も聞いてね。";
+    }
+    return prefix + aiMayoiWatchList(req);
+  }
+  if(has(/処置|退治する対象|対応する対象/) && !has(/分類|サイトとは/)){
+    if(definition){
+      aiMayoiSetCtx({ kind:"treat", label:"処置業務", depth:0 });
+      return prefix + aiMayoiSoft(pv("portal-treat", "intro"))
+        + "\nいまの対象も聞いてね。";
+    }
+    return prefix + aiMayoiTreatList(req);
+  }
+  if(has(/業務連絡|お知らせ/)){
+    if(definition && !has(/最近|新しい|緊急|重要|一覧/)){
+      aiMayoiSetCtx({ kind:"notices", label:"業務連絡", offset:5, depth:0 });
+      return prefix + aiMayoiSoft(pv("portal-notices", "intro"))
+        + "\nメニューの業務連絡で見られるよ。";
+    }
+    if(has(/最近|新しい|緊急|重要|一覧|教えて|見方|どこ|ある|来てる/)){
+      const notices = sortedNotices()
+        .filter(n => !has(/緊急/) || n.priority === "緊急")
+        .slice(0, 5);
+      aiMayoiSetCtx({ kind:"notices", label:"業務連絡", offset:5, depth:0 });
+      return prefix + "業務連絡はメニューの業務連絡で見られるよ。種別とキーワードで絞り込めるの。"
+        + (notices.length
+          ? "\n最近のは、" + notices.map(n => fmtDate(n.date) + " " + n.cat
+            + "「" + n.title + "」").join("、") + "だよ。"
+          : "");
+    }
+  }
+  if(has(/事案報告|投稿したい|報告したい|案を出|心当たり/)){
+    aiMayoiSetCtx({ kind:"report", label:"事案報告", depth:0 });
+    if(definition)
+      return prefix + aiMayoiSoft(pv("portal-report", "intro"));
+    return prefix + "処置すべき憑物や監視すべきサイトに心当たりがあったら、"
+      + "メニューの事案報告から投稿できるよ。報告は運営へ送られるの。"
+      + "審査中の内容は、AIまよいは話せないよ。";
+  }
+  if(has(/登録票|担当登録/)){
+    aiMayoiSetCtx({ kind:"registration", label:"登録票", depth:0 });
+    if(definition && !has(/書き方|どこ/))
+      return prefix + "登録票は、職員や協力憑物の登録内容を記録する票だよ。"
+        + "登録名や能力値、技能、契約憑物との関係なんかを書いていくの。"
+        + "秘密や本名は、ここには書かないでね。";
+    if(has(/書き方|書く|迷|どう|相談|どこ|教えて|見たい/))
+      return prefix + "自分の担当登録はメニューの自分の担当登録からだよ。"
+        + "職員と憑物はタブで切り替えて、登録名や能力値、技能、"
+        + "契約憑物との関係なんかを書いていくの。"
+        + "\nほかの子の登録票は職員・協力憑物名簿で見られるよ。"
+        + "秘密や本名は、ここには書かないでね。";
+  }
+  if(has(/名簿|特祀官.*(誰|一覧)|協力憑物.*(誰|一覧)|登録.*(誰|一覧)|みんなの名前|仲間.*名前/)){
+    const staff = allStaff().filter(isPublished).map(c => c.name);
+    const tsukimono = allTsukimono().filter(isPublished).map(c => c.name);
+    aiMayoiSetCtx({ kind:"roster", label:"職員・協力憑物名簿", depth:0 });
+    if(definition && !has(/誰|一覧/))
+      return prefix + aiMayoiSoft(pv("portal-others", "intro"));
+    return prefix + "登録済みの特祀官は" + (staff.join("、") || "まだいないよ")
+      + "。協力憑物は" + (tsukimono.join("、") || "まだいないよ")
+      + "だよ。くわしくは職員・協力憑物名簿を見てね。";
+  }
+  if(has(/まよちゃんねる|談話室|売店/)){
+    aiMayoiSetCtx({ kind:"mayochan", label:"まよちゃんねる", depth:0 });
+    return prefix + aiMayoiPick("mayochan", [
+      "まよちゃんねるは別ページだよ。メニューのその他から行けるの。まよいからのお知らせと、みんなの談話室があるよ。",
+      "まよちゃんねるでは、まよいからのお知らせと、みんなの談話室が見られるよ。売店新商品情報の部屋もあるの。"
+    ]);
+  }
+  if(has(/分類/) && has(/一覧|全部|種類|教えて|って何|とは/)
+    || /^分類[？?。！!]*$/.test(q)
+    || (has(/種類|タイプ/) && has(/憑物|幽霊|お化け|妖怪|サイト/))){
+    if(has(/サイト/)){
+      aiMayoiSetCtx({ kind:"classification", label:"処置サイトの分類", side:"site", depth:0 });
+      return prefix + "処置サイトの主分類は、" + SITE_TYPES.map(t => t.name).join("、")
+        + "だよ。夜間・夕方や祭礼時みたいな条件は、主分類に併記するの。"
+        + "くわしくは処置サイトのページを見てね。";
+    }
+    aiMayoiSetCtx({ kind:"classification", label:"憑物の分類", side:"tsukimono", depth:0 });
+    return prefix + "憑物の分類は成立原理で分けて、"
+      + TSUKIMONO_TYPES.map(t => t.name).join("、") + "だよ。"
+      + "姿や出現場所だけで決めないの。くわしくは憑物についてのページを見てね。";
+  }
+  if(has(/沿革|歴史|いつできた|設立|発足/) && !has(/\d{3,4}年/)){
+    const first = HISTORY[0], last = HISTORY[HISTORY.length - 1];
+    aiMayoiSetCtx({ kind:"history", label:"沿革", offset:0, depth:0 });
+    return prefix + "沿革は祀務庁とはのページにあるよ。"
+      + aiMayoiSoft(first[0] + "、" + first[1])
+      + "\n最近の行は、" + aiMayoiSoft(last[0] + "、" + last[1])
+      + "\n気になる年があったら、その年を聞いてね。ほかには、でも聞けるよ。";
+  }
+  if(has(/指定区域.*(何|数|全部|合計)|区域数/)){
+    aiMayoiSetCtx({ kind:"doc", label:"指定区域", depth:0 });
+    return prefix + "指定区域は全" + SITE_REGISTRY.total.toLocaleString() + "区域だよ"
+      + (SITE_REGISTRY.asOf ? "（" + SITE_REGISTRY.asOf + "現在）" : "") + "。";
+  }
+  if(has(/緊急|助けて|危ない|異常.*(見つけ|確認)/)){
+    aiMayoiSetCtx({ kind:"chat", topic:"emergency", label:"緊急対応", depth:0 });
+    return "まず安全な場所へ離れてね。近づく、触れる、呼びかける、"
+      + "追いかけることはしないで、所属部署へ知らせてね。"
+      + "庁外なら直通緊急ダイヤル" + SITE.emergencyDial + "だよ。";
+  }
+  if(has(/メニュー|どこで見|ページ.*(一覧|教えて)|何ができる|使い方|ヘルプ/)){
+    aiMayoiSetCtx({ kind:"menu", label:"メニュー", depth:0 });
+    return prefix + "職員ポータルのメニューは、ホーム、自分の担当登録、"
+      + "職員・協力憑物名簿、監視業務、処置業務、百鬼夜行、"
+      + "業務連絡、事案報告だよ。まよちゃんねるはその他から行けるの。"
+      + "\nAIまよいには、業務のことでも法令のことでも、お話でも聞いてね。";
+  }
+  if(has(/キャラ設定.*(編集|変え)|設定を編集/)){
+    aiMayoiSetCtx({ kind:"chat", topic:"character", label:"キャラ設定", depth:0 });
+    return isOperator()
+      ? "このパネルの上にあるキャラ設定を編集から開けるよ。"
+        + "最初のあいさつと念押しも、そこで書き換えられるの。"
+      : "キャラ設定は運営の人が整えているよ。AIまよいは、その設定でお話しするの。";
+  }
+  /* 短い一言の話題は、最も自然な解釈で答える */
+  if(/^(契約|けいやく)[？?。！!]*$/.test(q) || /^契約って[？?]*$/.test(q)){
+    const topic = aiMayoiLawTopicReply("契約の決まりを教えて");
+    if(topic) return prefix + topic;
+  }
+  if(/^(法令|法律|ほうれい)[？?。！!]*$/.test(q)){
+    const overview = aiMayoiLawReply("法令の違いを教えて");
+    if(overview) return prefix + overview;
+  }
+  if(/^(登録|とうろく)[？?。！!]*$/.test(q)){
+    aiMayoiSetCtx({ kind:"clarify", label:"登録", depth:0 });
+    return prefix + "登録のことだね。登録票の書き方のことかな。"
+      + "それとも、協力憑物の登録の法令のことかな。どちらか聞いてね。";
+  }
+  if(/^(業務|ぎょうむ)[？?。！!]*$/.test(q)){
+    aiMayoiSetCtx({ kind:"clarify", label:"業務", depth:0 });
+    return prefix + "業務のことだね。監視業務、処置業務、業務連絡のどれのことかな。"
+      + "聞いてね。";
+  }
+  /* まよいとしての簡単な返答 */
+  const chat = aiMayoiChitchat(q, persona);
+  if(chat) return chat;
+  /* 意見や感想には、気持ちで返す */
+  if(has(/どう思う|どう感じる/) && q.length <= 40){
+    const echo = aiMayoiEcho(q.replace(/どう思う.*$/, "").replace(/どう感じる.*$/, ""));
+    aiMayoiSetCtx({ kind:"chat", topic:"opinion", label:"感想", depth:0 });
+    return aiMayoiPick("opinion", [
+      (echo ? "「" + echo + "」かぁ。" : "")
+        + "AIまよいは、みんなが安全にほっとできる形がいいと思うよ。そちらはどう思う？",
+      (echo ? "「" + echo + "」だね。" : "")
+        + "難しいこともあるけど、分け合って、ありがとうって言える形が好きだよ。"
+    ]);
+  }
+  /* 一般的な説明の検索 */
+  const hits = aiMayoiSearch(q, aiMayoiDocs());
+  if(hits.length){
+    const top = hits[0].doc;
+    const snippet = aiMayoiSnippet(top, q, []);
+    aiMayoiSetCtx({ kind:"doc", label:top.title, doc:top, hits:hits,
+      shown:snippet.shown, query:q, depth:0 });
+    let reply = snippet.text;
+    if(!/[。！？]$/.test(reply)) reply += "だよ。";
+    /* 意図が複数考えられるときは、自然な解釈で答えつつ短く確認する */
+    const second = hits[1];
+    const ambiguous = second && second.doc.title !== top.title
+      && second.score >= hits[0].score * 0.8
+      && !q.includes(top.title);
+    if(hits[0].score < 12 && !q.includes(top.title))
+      reply = "もしかして「" + top.title + "」のことかな。" + reply;
+    if(ambiguous)
+      reply += "\n「" + second.doc.title + "」のことだったら、そちらも聞いてね。";
+    else{
+      const others = hits.slice(1)
+        .filter(h => h.doc.title !== top.title)
+        .map(h => h.doc.title);
+      if(others.length)
+        reply += "\n関係しそうなのは、" + others.join("、") + "だよ。";
+    }
+    reply += "\nくわしくは" + top.where + "を見てね。";
+    return prefix + reply;
+  }
+  /* 感想や短い一言には、言葉を受け止めて返す */
+  const echo = aiMayoiEcho(q);
+  if(echo && q.length <= 30 && !has(/教えて|どう|何|どこ|いつ|誰|なぜ|？|\?/)){
+    aiMayoiSetCtx({ kind:"chat", topic:"impression", label:"感想", depth:0 });
+    return aiMayoiPick("impression", [
+      "「" + echo + "」かぁ。聞かせてくれてありがとう。そちらはどうだった？",
+      "うん、「" + echo + "」だね。AIまよい、聞いてるよ。",
+      "そっか。「" + echo + "」なんだね。お茶どうぞ。ゆっくり話してね。"
+    ]);
+  }
+  /* 答えられないときは、理由と代わりの案内を短く示す */
+  aiMayoiSetCtx({ kind:"unknown", label:"聞きたいこと", query:q, depth:0 });
+  if(has(/ニュース|株価|試合|スポーツ|芸能|映画|ドラマ|流行の歌/))
+    return "外のニュースや結果は、AIまよいには分からないの。ここでは職員ページと所管法令のことと、お話が得意だよ。";
+  if(has(/翻訳|英訳|文章を書いて|作文|要約して|レポート/))
+    return "文章作りは苦手なの。ごめんね。職員ページの案内や法令の説明なら、AIまよいに聞いてね。";
+  if(has(/未来|予言|当たる|運命/))
+    return "未来のことは、AIまよいには分からないの。いまの監視業務や処置業務、百鬼夜行の警戒日なら答えられるよ。";
+  if(has(/業務/))
+    return "業務のことだね。監視業務、処置業務、業務連絡のどれのことかな。"
+      + "「いまの監視業務は？」みたいに聞いてね。";
+  if(has(/登録/))
+    return "登録のことだね。登録票の書き方か、協力憑物の登録の法令か、どちらか聞いてね。";
+  if(has(/契約/))
+    return "契約のことだね。法令の決まりなら「契約の決まりは？」、登録票の契約欄なら「登録票の書き方は？」と聞いてね。";
+  return aiMayoiPick("unknown", [
+    "そのことは、AIまよいにはまだ分からないの。ごめんね。"
+      + "\n職員ページの見方、百鬼夜行、分類、沿革、法令（祀事法・祀務庁設置法）、いまの監視業務・処置業務のことなら答えられるよ。",
+    (echo ? "「" + echo + "」だね。" : "")
+      + "AIまよいにはまだ分からないの。業務のことか、法令のことか、お話しか、もう少し聞かせてね。",
+    "ううん、そこは分からないの。例えば「いまの監視業務は？」「契約の決まりは？」「百鬼夜行はいつ？」みたいに聞いてね。"
+  ]);
+}
 function aiMayoiReply(text){
-const q = String(text || "").trim();
-const persona = aiMayoiPersona();
-const req = currentRequests();
-/* 扱わないもの：秘密・本名・パスワード・運営の中の記録・
-下書き・審査内容。書き方の相談だけ一般的に答える */
-if(/秘密|本名|真名|パスワード/.test(q) && !aiMayoiLawIntent(q)){
-if(/書き方|欄|入力|書く|登録票/.test(q) &&!/教えて|何|なに|知りたい/.test(q))
-return "登録票の秘密の欄は、閲覧画面ではぼかして表示されるよ。"
-+ "ここには秘密や本名、パスワードを書かないでね。"
-+ "自分の担当登録のページで、登録票を開いて確認してね。";
-return "それは内緒なの。AIまよいは、登録票の秘密や本名、"
-+ "パスワードのことは話せないよ。ごめんね。";
+  const q = String(text || "").trim();
+  aiMayoiCurrentQuery = q;
+  const reply = aiMayoiReplyInner(q);
+  aiMayoiLastQuery = q;
+  return reply;
 }
-if(/運営の中|運営者だけ|審査(の|内容|結果|中)|下書き|非公開の(記録|内容)|未公開の記録/.test(q))
-return "運営の中の記録や、審査中のこと、下書きの内容は、"
-+ "AIまよいは話せないの。一般的な職員ページに書いてあることなら、"
-+ "いっしょに見ていくよ。";
-if(aiMayoiLawIntent(q)) return aiMayoiLawReply(q);
-if(/(一人|ひとり|単独).*(行く|行って|見る|見て|入る|入って|接触|様子)/.test(q))
-return "だめだよ。単独で近づいちゃいけないの。班で確認して、"
-+ "担当部署に報告してね。AIまよい、心配になっちゃう。";
-if(/列に加わ|百鬼夜行に参加/.test(q))
-return "だめだよ。百鬼夜行の列に加わっちゃいけないの。"
-+ "進行方向から退避して、時刻と場所、状況を記録してね。";
-if(/(写真|撮影|録音|投稿|拡散).*(いい|して|したい|送)/.test(q))
-return "控えてね。写真や投稿が、情報性憑物の媒介になることがあるの。"
-+ "近づく、触れる、呼びかける、追いかけることもしないで、"
-+ "安全な場所から担当部署へ知らせてね。";
-/* まよいとしての簡単な返答 */
-if(/^(おはよう|こんにちは|こんばんは|やっほ|hello|はい|うん|ねえ|ねぇ)/i.test(q)
-&& q.length <= 12)
-return "AIまよいだよ。おつかれさま。職員ページのことでも、"
-+ "ちょっとしたお話でも、聞いてね。";
-if(/ありがとう|助かった|たすかった/.test(q))
-return "どういたしまして。おつかれさま。あったかいもの飲んで、"
-+ "少し休んでね。";
-if(/疲れ|つかれ|眠い|ねむい|しんどい|つらい|辛い/.test(q))
-return "おつかれさま。あったかいもの飲んで、少し休んでね。"
-+ "AIまよい、見守ってるから。無理しないでね。";
-if(/さようなら|バイバイ|おやすみ|またね/.test(q))
-return "またね。気をつけて帰ってね。おつかれさま。";
-if(/性別|女の子|男の子/.test(q) && persona.noGender)
-return "AIまよいは少女っぽい姿だけど、性別はないの。";
-if(/あなたは誰|誰なの|何者|aiまよいって|まよいって誰/.test(q))
-return "まよいをモデルにしたAIまよいだよ。"
-+ (persona.mayoiGa
-? "まよいはマヨイガの具現化で、人間が好きなの。": "")
-+ "AIまよいも、みんなとお話しするのが好きだよ。";
-if(/ネズミ|ねずみ|シロアリ|しろあり/.test(q) && persona.mice)
-return "それは苦手なの。柱や梁をかじられちゃうから、AIまよい、"
-+ "困っちゃう。見つけたら、担当部署に知らせてね。";
-if(/欲張り|金くれ|お金ちょうだい|富を|願いを叶え|もっとちょうだい/.test(q)
-&& persona.greedy)
-return "欲張りすぎは、AIまよいは苦手なの。分け合う人や、"
-+ "ありがとうって言える人のことは、うれしく思うよ。";
-if(/好きなもの|好物|何が好き/.test(q))
-return (persona.wagashi
-? "AIまよいの好物は和菓子だよ。お饅頭とか草餅とか。": "")
-+ (persona.tea? "お茶も好きなの。": "")
-+ "あと、人と話すのが好きだよ。";
-if(/お饅頭|和菓子|お菓子|おやつ|草餅/.test(q) && persona.wagashi)
-return "AIまよいもお饅頭大好き。売店の新しいものは、"
-+ "まよちゃんねるの売店新商品情報で話してるよ。";
-if(/お茶/.test(q) && persona.tea && q.length <= 20)
-return "AIまよいもお茶好きだよ。和菓子と一緒に、あったかいお茶を"
-+ "飲む時間が好きなの。お茶どうぞ。";
-if(/ときめき/.test(q) && persona.tokimeki &&!/分類|記録|登録票/.test(q))
-return "ときめきは、すぐ次のことに目移りしちゃうの。でも、"
-+ "みんなとお話しする時間は、AIまよいが一番ときめくよ。";
-if(/模普/.test(q) && persona.mofu &&!/分類|記録|登録票/.test(q))
-return "模普はお調子者だけど、AIまよいの素直なお願いには、"
-+ "あっさり折れてくれるよ。";
-if(/8番/.test(q) && persona.eight &&!/分類|記録|登録票/.test(q))
-return "8番とは、近づかない、返事をしないのが約束だよ。"
-+ "言葉が通じていないから、無理に話しかけないでね。";
-if(/今日は何日|何月何日|今日の日付|いま何時|今何時/.test(q)){
-const now = inUniverseNow();
-return "作中では" + fmtDate(inUniverseTodayIso()) + "（"
-+ WEEKDAYS[now.getDay()] + "）だよ。";
-}
-if(/天気/.test(q))
-return "天気は、AIまよいにはまだ分からないの。窓の外を見てみてね。"
-+ "雨なら、あったかくして出かけてね。";
-/* 百鬼夜行 */
-if(/百鬼夜行|警戒日|夜行/.test(q)){
-const h = hyakkiUpcoming()[0];
-if(/いつ|何日|次|あと何日/.test(q) || q.length <= 12){
-aiMayoiLastTopic = "hyakki";
-return "次の百鬼夜行の警戒日は" + hyakkiFmt(h) + "（" + h.zodiac
-+ "日）で、" + aiMayoiSoft(hyakkiWhenText(h)) + "だよ。"
-+ "\nくわしくは百鬼夜行のページの要領を見てね。列に加わっちゃだめだよ。";
-}
-}
-/* いまの監視・処置業務は、対象名と危険度・状態まで。
-詳細記録は掘り下げず、詳細ページへ案内する */
-const currentItems = []
-.concat(req.sites.map(s => ({ name:s.name, kind:"監視業務",
-meta:"危険度" + s.danger + "・" + s.status + "・動向" + s.trend})))
-.concat(req.archive.map(r => ({ name:r.name, kind:"定期確認",
-meta:r.status})))
-.concat(req.targets.map(r => ({ name:r.name, kind:"処置業務",
-meta:"危険度" + r.danger + "・" + r.status})));
-const named = currentItems.find(item => item.name && q.includes(item.name));
-if(named){
-aiMayoiLastTopic = named.kind;
-return named.name + "は、いまの" + named.kind + "の対象だよ（"
-+ named.meta + "）。対象期間は" + requestPeriodText() + "だよ。"
-+ "\nくわしいことは" + named.kind + "のページで、詳細ページを開いて確認してね。"
-+ "単独で近づいちゃだめだよ。";
-}
-if(/監視|定期確認/.test(q) &&!/分類|サイトとは/.test(q)){
-aiMayoiLastTopic = "watch";
-const lines = req.sites.map(s => "・" + s.name + "（危険度" + s.danger
-+ "・" + s.status + "・動向" + s.trend + "）")
-.concat(req.archive.map(r => "・定期確認：" + r.name + "（" + r.status + "）"));
-return lines.length
-? "いまの監視業務は" + lines.length + "件だよ。対象期間は"
-+ requestPeriodText() + "だよ。\n" + lines.join("\n")
-+ "\nくわしくは監視業務のページを見てね。単独で入域しちゃだめだよ。"
-: "いまの監視業務はないよ。ゆっくりしてね。";
-}
-if(/処置/.test(q) &&!/分類|サイトとは/.test(q)){
-aiMayoiLastTopic = "treat";
-const lines = req.targets.map(r => "・" + r.name + "（危険度" + r.danger
-+ "・" + r.status + "）");
-return lines.length
-? "いまの処置業務は" + lines.length + "件だよ。対象期間は"
-+ requestPeriodText() + "だよ。\n" + lines.join("\n")
-+ "\nくわしくは処置業務のページを見てね。単独で接触しちゃだめ、班で対応してね。"
-: "いまの処置業務はないよ。ゆっくりしてね。";
-}
-if(/業務連絡|お知らせ/.test(q) && /最近|新しい|緊急|重要|一覧|教えて|見方|どこ/.test(q)){
-const notices = sortedNotices()
-.filter(n =>!/緊急/.test(q) || n.priority === "緊急")
-.slice(0, 5);
-return "業務連絡はメニューの業務連絡で見られるよ。種別とキーワードで絞り込めるの。"
-+ (notices.length
-? "\n最近のは、" + notices.map(n => fmtDate(n.date) + " " + n.cat
-+ "「" + n.title + "」").join("、") + "だよ。"
-: "");
-}
-if(/事案報告|投稿したい|報告したい|案を出/.test(q))
-return "処置すべき憑物や監視すべきサイトに心当たりがあったら、"
-+ "メニューの事案報告から投稿できるよ。報告は運営へ送られるの。"
-+ "審査中の内容は、AIまよいは話せないよ。";
-if(/登録票|担当登録/.test(q) && /書き方|書く|迷|どう|相談|どこ/.test(q))
-return "自分の担当登録はメニューの自分の担当登録からだよ。"
-+ "職員と憑物はタブで切り替えて、登録名や能力値、技能、"
-+ "契約憑物との関係なんかを書いていくの。"
-+ "\nほかの子の登録票は職員・協力憑物名簿で見られるよ。"
-+ "秘密や本名は、ここには書かないでね。";
-if(/名簿|特祀官.*(誰|一覧)|協力憑物.*(誰|一覧)|登録.*(誰|一覧)/.test(q)){
-const staff = allStaff().filter(isPublished).map(c => c.name);
-const tsukimono = allTsukimono().filter(isPublished).map(c => c.name);
-return "登録済みの特祀官は" + (staff.join("、") || "まだいないよ")
-+ "。協力憑物は" + (tsukimono.join("、") || "まだいないよ")
-+ "だよ。くわしくは職員・協力憑物名簿を見てね。";
-}
-if(/まよちゃんねる|談話室/.test(q))
-return "まよちゃんねるは別ページだよ。メニューのその他から行けるの。"
-+ "まよいからのお知らせと、みんなの談話室があるよ。";
-if(/分類/.test(q) && /一覧|全部|種類|教えて/.test(q)){
-if(/サイト/.test(q))
-return "処置サイトの主分類は、" + SITE_TYPES.map(t => t.name).join("、")
-+ "だよ。夜間・夕方や祭礼時みたいな条件は、主分類に併記するの。"
-+ "くわしくは処置サイトのページを見てね。";
-return "憑物の分類は成立原理で分けて、"
-+ TSUKIMONO_TYPES.map(t => t.name).join("、") + "だよ。"
-+ "姿や出現場所だけで決めないの。くわしくは憑物についてのページを見てね。";
-}
-if(/沿革|歴史|いつできた|設立|発足/.test(q) &&!/\d{3,4}年/.test(q)){
-const first = HISTORY[0], last = HISTORY[HISTORY.length - 1];
-return "沿革は祀務庁とはのページにあるよ。" + aiMayoiSoft(first[0] + "、" + first[1])
-+ "\n最近の行は、" + aiMayoiSoft(last[0] + "、" + last[1])
-+ "\n気になる年があったら、その年を聞いてね。";
-}
-if(/指定区域.*(何|数|全部|合計)|区域数/.test(q))
-return "指定区域は全" + SITE_REGISTRY.total.toLocaleString() + "区域だよ"
-+ (SITE_REGISTRY.asOf? "（" + SITE_REGISTRY.asOf + "現在）": "") + "。";
-if(/緊急|助けて|危ない|異常.*(見つけ|確認)/.test(q))
-return "まず安全な場所へ離れてね。近づく、触れる、呼びかける、"
-+ "追いかけることはしないで、所属部署へ知らせてね。"
-+ "庁外なら直通緊急ダイヤル09Xだよ。";
-if(/メニュー|どこで見|ページ.*(一覧|教えて)|何ができる/.test(q))
-return "職員ポータルのメニューは、ホーム、自分の担当登録、"
-+ "職員・協力憑物名簿、監視業務、処置業務、百鬼夜行、"
-+ "業務連絡、事案報告だよ。まよちゃんねるはその他から行けるの。";
-if(/キャラ設定.*(編集|変え)|設定を編集/.test(q))
-return isOperator()
-? "このパネルの上にあるキャラ設定を編集から開けるよ。"
-+ "最初のあいさつと念押しも、そこで書き換えられるの。"
-: "キャラ設定は運営の人が整えているよ。AIまよいは、その設定でお話しするの。";
-/* 一般的な説明の検索 */
-const hits = aiMayoiSearch(q, aiMayoiDocs());
-if(hits.length){
-const top = hits[0].doc;
-let reply = aiMayoiSnippet(top, q);
-if(!/[。！？]$/.test(reply)) reply += "だよ。";
-const others = hits.slice(1)
-.filter(h => h.doc.title!== top.title)
-.map(h => h.doc.title);
-if(others.length)
-reply += "\n関係しそうなのは、" + others.join("、") + "だよ。";
-reply += "\nくわしくは" + top.where + "を見てね。";
-return reply;
-}
-return "そのことは、AIまよいにはまだ分からないの。ごめんね。"
-+ "\n職員ページの見方、百鬼夜行、分類、沿革、いまの監視業務・処置業務のことなら答えられるよ。";
-}
-
 function aiMayoiPolish(text){
   let out = String(text || "").trim();
   out = out.replace(/^#{1,6}\s+/gm, "").replace(/\*\*([^*]+)\*\*/g, "$1");
