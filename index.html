@@ -17794,7 +17794,7 @@ return '<button type="button" class="mayo-avatar sender mayo-avatar-btn"'
 function mayoProfileRows(kind,c){
 let rows;
 if(kind === "staff"){
-  rows = [["区分", "特祀官（"+c.id+"）"],
+  rows = [["区分", "特祀官"],
     ["所属", ((c.dept || "")+" "+(c.division || "")).trim()],
     ["役職・区分", c.role], ["年齢", c.age], ["性別", c.gender],
     ["専門・担当", c.specialty], ["概要", c.profile]];
@@ -17803,7 +17803,7 @@ if(kind === "staff"){
   const classification = (c.type || "")
     + (c.type === "複合性" && comps.length? "（"+comps.join("・")+"）"
       : (c.sub? "（"+c.sub+"）": ""));
-  rows = [["区分", "協力憑物（"+c.id+"）"], ["分類", classification],
+  rows = [["区分", "協力憑物"], ["分類", classification],
     ["危険度", tsukimonoDanger(c)], ["現在の管理リスク", tsukimonoRisk(c)],
     ["顕現形態", c.manifestation],
     ["場所・事案サイト", ((c.site || "")+(c.area? "（"+c.area+"）": ""))],
@@ -17830,13 +17830,12 @@ if(key === "mayoi"){
     /* 登録票が引けなかった発言。開く時点で改めて名前で引き直し、
        それでも見つからなければ名前だけでも見せる（無反応にしない） */
     const parts = id.split("|");
-    let fromName = "", speakerNo = "";
+    let fromName = "";
     try{ fromName = decodeURIComponent(parts[0] || ""); }catch(e){ fromName = parts[0] || ""; }
-    try{ speakerNo = decodeURIComponent(parts[1] || ""); }catch(e){ speakerNo = parts[1] || ""; }
     const found = mayoFindCharByName(fromName);
     if(found) return mayoProfileHtml(found.kind+":"+found.char.id);
     name = fromName || "発言者"; initial = initialOf(name);
-    rows = [["区分", "談話室の発言者"+(speakerNo? "（"+speakerNo+"）": "")]];
+    rows = [["区分", "談話室の発言者"]];
     note = "この子の登録票は見つからなかったよ。";
   } else {
     const list = kind === "staff"? allStaff()
@@ -17844,15 +17843,14 @@ if(key === "mayoi"){
     const c = list? list.find(x=>normalizeId(x.id)===normalizeId(id)): null;
     if(!c){
       /* 登録票がまだ読み込めていない・消えている場合も無反応にしない */
-      name = id || "発言者"; initial = initialOf(name);
-      rows = [["区分", (kind === "tsukimono"? "協力憑物": "登録職員")
-        +(id? "（"+id+"）": "")]];
+      name = "発言者"; initial = initialOf(name);
+      rows = [["区分", (kind === "tsukimono"? "協力憑物": "登録職員")]];
       note = "この子の登録票は見つからなかったよ。"
         + "読み込み中かもしれないから、少し待ってからもう一度押してみてね。";
     } else {
       name = c.name; img = mayoIconOf(c); initial = initialOf(c.name);
       if(!isPublished(c) && !isMine(c)){
-        rows = [["区分", (kind === "staff"? "特祀官": "協力憑物")+"（"+c.id+"）"]];
+        rows = [["区分", (kind === "staff"? "特祀官": "協力憑物")]];
         note = "この子の登録票は非公開だよ。";
       } else {
         yomi = c.yomi || "";
@@ -17921,7 +17919,7 @@ return posts.map(p=>'<div class="mayoi-msg">'
   + (p.time? '<span class="when">'+esc(p.time)+'</span>': '')+'</div>'
   + '<div class="bubble">'+esc(p.text)+'</div></div></div>').join("");
 }
-/* 談話室の発言一覧（目印の発言は出さない。投稿された時間も出さない） */
+/* 談話室の発言一覧（目印の発言は出さない。投稿された時間も、発言者のIDも出さない） */
 function mayoLogHtml(roomId){
 const seeds = mayoSeedTalk(roomId);
 const msgs = seeds.concat((chatMessages[roomId] || [])
@@ -17937,7 +17935,6 @@ return msgs.map(m=>'<div class="mayo-msg'+(m.mine? " mine": "")
   + (isHachibanMessage(m)? " is-hachiban": "")+'">'
 + mayoAvatarHtml(m)
 + '<div class="mayo-msg-main"><div class="who"><b>'+esc(m.from)+'</b>'
-+ ((m.speakerNo || m.no)? '（'+esc(m.speakerNo || displayParticipantId(m.no))+'）': '')
 + chatEditedHtml(m)
 + (isEditingChat(m)? '': chatEditActionsHtml(m, "mayo"))
 + '</div>'
@@ -22559,7 +22556,7 @@ const mayoRoom = mayoRooms().find(r=>r.id===roomId);
 const text = (mayoRoom? "まよちゃんねる 談話室「"+mayoRoom.title+"」\n": "\n")
 + mayoSeedTalk(roomId).concat((chatMessages[roomId]||[])
   .filter(m=>!isChatMetaMessage(m))).map(m=>
-m.from+((m.speakerNo||m.no)? "（"+(m.speakerNo||displayParticipantId(m.no))+"）": "")+"："+mayoDisplayText(m)).join("\n");
+m.from+"："+mayoDisplayText(m)).join("\n");
 const done = ()=>{ portalMsg = "ログをコピーしました。"; portalMsgErr = false; rerenderPortal(true);};
 if(navigator.clipboard){
 navigator.clipboard.writeText(text).then(done).catch(()=>{
