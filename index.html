@@ -16572,6 +16572,8 @@ let syncTimer = null;
 let syncErrorShown = false;
 let syncRefreshInFlight = false;
 let syncRefreshPromise = null;
+let syncRefreshTimer = null;
+let syncRefreshQueuedForce = false;
 let sharedBundleApplied = false; /* 共有データを一度でも画面へ反映したか */
 let syncRefreshDoneAt = 0;
 let syncRefreshFailures = 0;
@@ -16680,14 +16682,16 @@ function restoreRecruitFilesForDisplay(item){
   return item;
 }
 
-/* 共有データの応答は遅いことがあるため、読み取りとログインは
-   一度失敗しても間を置いて再試行する（パスワード違い等の
-   4xx は再試行しない）。応答が返らないまま固まらないよう
-   1回ごとに上限時間も設ける。 */
-async function supabaseRpc(name, args){
+/* 共有データの応答は遅いことがあるため、ログインなど利用者の
+   操作による読み取りは一度失敗しても間を置いて再試行する
+   （パスワード違い等の4xx は再試行しない）。定期取得は転送量を
+   抑えるため1回だけ試み、失敗したら次の定期取得まで待つ。
+   応答が返らないまま固まらないよう1回ごとに上限時間も設ける。 */
+async function supabaseRpc(name, args, options){
   const retryable = name === "shimu_get_public_state"
     || name === "shimu_get_state" || name === "shimu_login";
-  const attempts = name === "shimu_get_state" ? 4 : retryable ? 3 : 1;
+  const attempts = options && options.attempts ? options.attempts
+    : name === "shimu_get_state" ? 4 : retryable ? 3 : 1;
   let lastErr = null;
   for(let attempt = 0; attempt < attempts; attempt++){
     if(attempt) await new Promise(r => setTimeout(r, attempt * 1800));
@@ -17151,52 +17155,124 @@ function updateChatLogOnly(){
   log.innerHTML = mayoLogHtml(mayoRoomId);
   log.scrollTop = nearBottom ? log.scrollHeight : top;
 }
-async function fetchSharedBundle(){
+async function fetchSharedBundle(singleAttempt){
+  /* 定期取得・初回取得は1回だけ試みる。失敗時の短い間隔での
+     再試行はせず、ログイン中は次の定期取得まで待つ */
+  const options = singleAttempt ? { attempts:1 } : undefined;
   if(authToken){
-    const state = await supabaseRpc("shimu_get_state", { p_token:authToken });
+    const state = await supabaseRpc("shimu_get_state",
+      { p_token:authToken }, options);
     return { scope:"full", state:state,
       records:(state && state.records) || [] };
   }
-  const state = await supabaseRpc("shimu_get_public_state", {});
+  const state = await supabaseRpc("shimu_get_public_state", {}, options);
   return { scope:"public", state:state,
     records:(state && state.records) || [] };
 }
-function refreshSharedState(force){
-  /* 取得中なら、その完了を待てるよう既存の約束をそのまま返す */
-  if(syncRefreshInFlight && syncRefreshPromise) return syncRefreshPromise;
-  const p = refreshSharedStateInner(force);
+/* 共有データの定期取得はログイン中だけ2分ごとに行う。
+   未ログイン（国民向け）は初回表示の取得だけとし、定期取得は
+   しない。ログインした時点の取得は loginShared がその場で行い、
+   ログアウトしたら定期取得を止める。転送量を抑えるため、
+   画面が非表示の間は取得せず、画面に戻ったときは直近の取得から
+   1分以上空いていれば1回だけ取り直す。 */
+const SHARED_REFRESH_STAFF_MS = 2 * 60 * 1000;
+const SHARED_REFRESH_FOCUS_GAP_MS = 60 * 1000;
+function scheduleSharedRefresh(delayMs){
+  if(syncRefreshTimer) clearTimeout(syncRefreshTimer);
+  syncRefreshTimer = null;
+  if(!authToken) return; /* 未ログインでは定期取得しない */
+  const delay = delayMs == null
+    ? Math.max(0, syncRefreshDoneAt + SHARED_REFRESH_STAFF_MS
+        + 50 - Date.now())
+    : delayMs;
+  syncRefreshTimer = setTimeout(() => {
+    syncRefreshTimer = null;
+    refreshSharedState(false);
+  }, delay);
+}
+function refreshSharedOnReturn(){
+  if(document.hidden || loginBusy) return;
+  /* 非表示中に保留された即時取得（初回・ログアウト直後など）は、
+     ログインの有無にかかわらず画面に戻ったときに1回だけ行う */
+  if(syncRefreshQueuedForce){ refreshSharedState(true); return; }
+  if(!authToken) return; /* 未ログインでは取り直さない */
+  refreshSharedState(false, SHARED_REFRESH_FOCUS_GAP_MS);
+}
+function refreshSharedState(force, minGapMs){
+  /* 取得中なら、その完了を待てるよう既存の約束をそのまま返す。
+     投稿・編集・ログアウト直後などの即時取得は、取得中でも
+     取りこぼさないよう完了後にもう1回だけ行う */
+  if(syncRefreshInFlight && syncRefreshPromise){
+    if(force) syncRefreshQueuedForce = true;
+    return syncRefreshPromise;
+  }
+  const p = refreshSharedStateInner(force, minGapMs);
   syncRefreshPromise = p;
   const clear = () => { if(syncRefreshPromise === p) syncRefreshPromise = null; };
   p.then(clear, clear);
   return p;
 }
-async function refreshSharedStateInner(force){
+async function refreshSharedStateInner(force, minGapMs){
   /* 取得が遅いときに定期取得が重なって通信を圧迫しないよう、
-     同時実行を止め、前回の完了から間隔を空ける。失敗が続くほど
-     間隔を広げ、一度だけの失敗では知らせを出さない。
-     ログイン照合中も取得を止め、照合を優先する。 */
-  if(document.hidden || syncPushInFlight || syncRefreshInFlight) return;
-  if(loginBusy && !force) return;
+     同時実行を止める。定期取得はログイン中だけ2分ごとで、
+     失敗しても短い間隔で再試行せず、次の定期取得まで待つ
+     （ログイン中の一度だけの失敗では知らせを出さない）。
+     画面が非表示の間は取得せず、ログイン照合中も取得を止めて
+     照合を優先する。未ログインでは定期取得をしない。 */
+  if(syncRefreshInFlight) return;
+  if(document.hidden){
+    if(force) syncRefreshQueuedForce = true;
+    scheduleSharedRefresh(SHARED_REFRESH_STAFF_MS);
+    return;
+  }
+  if(syncPushInFlight){
+    if(force) syncRefreshQueuedForce = true;
+    scheduleSharedRefresh(30000);
+    return;
+  }
+  if(loginBusy && !force){
+    scheduleSharedRefresh(30000);
+    return;
+  }
+  /* 保留されていた即時取得は、次に取得できる機会に1回だけ行う */
+  if(syncRefreshQueuedForce){
+    syncRefreshQueuedForce = false;
+    force = true;
+  }
   if(!force){
-    const gap = syncRefreshFailures >= 2 ? 60000
-      : syncRefreshFailures === 1 ? 30000 : 12000;
-    if(Date.now() - syncRefreshDoneAt < gap) return;
+    if(!authToken) return; /* 未ログインでは定期取得しない */
+    const gap = minGapMs == null ? SHARED_REFRESH_STAFF_MS : minGapMs;
+    if(Date.now() - syncRefreshDoneAt < gap){
+      scheduleSharedRefresh();
+      return;
+    }
   }
   syncRefreshInFlight = true;
+  const tokenAtStart = authToken;
   try{
   if(syncDirty && authToken){
     await pushSync();
     if(syncDirty) return;
   }
+  /* ここから始まる取得で、保留されていた即時取得も満たされる */
+  syncRefreshQueuedForce = false;
   let bundle;
   try{
-    bundle = await fetchSharedBundle();
+    bundle = await fetchSharedBundle(true);
   }catch(e){
+    /* 取得中にログイン・ログアウトしていたら、この結果は扱わない
+       （ログイン時はその場で取得し直し、ログアウト時は保留された
+       即時取得で公開データを読み直す） */
+    if(authToken !== tokenAtStart) return;
     if(e.status === 401 && authToken){ forceLogoutExpired(); return; }
     syncRefreshFailures += 1;
-    if(syncRefreshFailures >= 2) syncFailed();
+    /* 未ログインでは定期取得をしないため、初回・ログアウト直後の
+       取得が失敗したらその時点で知らせる。ログイン中は一度だけの
+       失敗では出さず、次の定期取得で失敗が続いたら知らせる */
+    if(!authToken || syncRefreshFailures >= 2) syncFailed();
     return;
   }
+  if(authToken !== tokenAtStart) return;
   syncRefreshFailures = 0;
   syncRecovered();
   /* 取得している間に画面側で編集・送信が始まっていたら、この取得結果は
@@ -17219,10 +17295,33 @@ async function refreshSharedStateInner(force){
   }finally{
     syncRefreshInFlight = false;
     syncRefreshDoneAt = Date.now();
+    if(syncRefreshQueuedForce && !document.hidden){
+      /* 取得中に求められた即時取得を、完了後にもう1回だけ行う */
+      syncRefreshQueuedForce = false;
+      if(syncRefreshTimer) clearTimeout(syncRefreshTimer);
+      syncRefreshTimer = setTimeout(() => {
+        syncRefreshTimer = null;
+        refreshSharedState(true);
+      }, 0);
+    }else{
+      /* ログイン中だけ次回の定期取得（2分後）を予約する。
+         未ログインでは何も予約しない */
+      scheduleSharedRefresh();
+    }
   }
 }
 async function fetchAndApplyShared(){
-  const bundle = await fetchSharedBundle();
+  let bundle;
+  try{
+    bundle = await fetchSharedBundle();
+  }catch(e){
+    syncRefreshDoneAt = Date.now();
+    scheduleSharedRefresh();
+    throw e;
+  }
+  syncRefreshFailures = 0;
+  syncRefreshDoneAt = Date.now();
+  scheduleSharedRefresh();
   applySharedBundle(bundle);
   /* 読み込み時の訂正で生じた差分を消さない。運営者がログイン
      しているときは共有データへ保存し直す */
@@ -17319,6 +17418,10 @@ async function pushSync(){
     if(syncPushQueued){
       syncPushQueued = false;
       pushSync();
+    }else if(syncRefreshQueuedForce && !syncRefreshInFlight
+        && !document.hidden){
+      /* 送信中に求められた即時取得を、送信完了後に1回だけ行う */
+      setTimeout(() => refreshSharedState(true), 0);
     }
   }
 }
@@ -17393,6 +17496,7 @@ async function loginShared(id, password){
     const token = authToken;
     authToken = "";
     participantUser = null;
+    scheduleSharedRefresh(); /* 未ログインのため定期取得はしない */
     if(token) supabaseRpc("shimu_logout", { p_token:token }).catch(() => {});
     throw e;
   }
@@ -17401,6 +17505,11 @@ async function loginShared(id, password){
   if(syncDirty && participantUser && isOperator())
     scheduleSync(0);
   else syncRecovered();
+  /* ログインした時点で共有データは取得済み。次回からは
+     ログイン中だけの定期取得（2分ごと）を予約する */
+  syncRefreshFailures = 0;
+  syncRefreshDoneAt = Date.now();
+  scheduleSharedRefresh();
   return participantUser;
 }
 function logoutShared(){
@@ -17451,6 +17560,9 @@ function logoutShared(){
   ARCHIVE_RECORDS.splice(0, ARCHIVE_RECORDS.length);
   CHAT_ROOMS.splice(0, CHAT_ROOMS.length);
   if(token) supabaseRpc("shimu_logout", { p_token:token }).catch(() => {});
+  /* ログアウトしたら定期取得を止める。公開データへの読み直しは
+     この1回だけ行い、その後は未ログインのため取り直さない */
+  scheduleSharedRefresh();
   refreshSharedState(true);
 }
 function forceLogoutExpired(){
@@ -17836,8 +17948,13 @@ async function syncImportedParticipants(passwords){
   return { ok:ok, ng:ng };
 }
 function startSharedSync(){
+  /* 初回表示に必要な取得だけ行う。未ログインでは定期取得をせず、
+     ログイン中だけ2分ごとの定期取得が予約される */
   refreshSharedState(true);
-  setInterval(() => refreshSharedState(false), 15000);
+  document.addEventListener("visibilitychange", () => {
+    if(!document.hidden) refreshSharedOnReturn();
+  });
+  window.addEventListener("focus", refreshSharedOnReturn);
   document.addEventListener("focusout", () => {
     setTimeout(() => {
       if(pendingSharedState && !isEditingSharedForm() && !syncDirty){
